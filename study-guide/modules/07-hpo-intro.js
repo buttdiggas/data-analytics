@@ -7,7 +7,7 @@
   const R = (x, y, w, h, a) => SG.svg('rect', Object.assign({ x, y, width: Math.max(0, w), height: Math.max(0, h) }, a || {}));
   const C = (cx, cy, r, a) => SG.svg('circle', Object.assign({ cx, cy, r }, a || {}));
   const pick = (o) => o[SG.lens()] || o.plain;
-  const sci = (v) => { if (v === 0) return '0'; const e = Math.floor(Math.log10(Math.abs(v))); return Math.abs(e) >= 3 ? (v / Math.pow(10, e)).toFixed(0) + 'e' + (e < 0 ? '-' : '+') + String(Math.abs(e)).padStart(2, '0') : SG.fmt(v, 4); };
+  const sci = (v) => { if (v === 0) return '0'; const e = Math.floor(Math.log10(Math.abs(v))); return Math.abs(e) >= 3 ? (v / Math.pow(10, e)).toFixed(0) + 'e' + (e < 0 ? '-' : '+') + String(Math.abs(e)).padStart(2, '0') : SG.fmt(v); };
   const info = (el) => { const d = SG.h('div', { class: 'note', style: { marginTop: '6px' } }); el.appendChild(d); return d; };
 
   /* ============ VIZ 1: grid vs random search, one important HP ============ */
@@ -64,9 +64,9 @@
       const bx = narrow ? pad : 2 * pad + pw, by = narrow ? 22 + ph + 72 : 22;
       const b = panel(svg, bx, by, pw, ph, rand, 'Random search (' + rand.length + ' evals)', 'var(--c2)');
       svg.appendChild(T(pad, H - 6, (narrow ? '' : 'x-axis: ') + l[0] + ' · y-axis: ' + l[1], { 'font-size': 12, fill: 'var(--muted)' }));
-      out.innerHTML = '<b>Grid</b>: ' + a.distinct + ' distinct values of the important HP, best loss ' + SG.fmt(a.best, 3) +
-        ' &nbsp;|&nbsp; <b>Random</b>: ' + b.distinct + ' distinct values, best loss ' + SG.fmt(b.best, 3) +
-        '. True optimum 0.150 at the dashed line. The tick strip under each panel is the projection onto the important axis — the grid "wastes" ' +
+      out.innerHTML = '<b>Grid</b>: ' + a.distinct + ' distinct values of the important HP, best loss ' + SG.fmt(a.best) +
+        ' &nbsp;|&nbsp; <b>Random</b>: ' + b.distinct + ' distinct values, best loss ' + SG.fmt(b.best) +
+        '. True optimum 0.15 at the dashed line. The tick strip under each panel is the projection onto the important axis — the grid "wastes" ' +
         (grid.length - a.distinct) + ' evaluations re-testing the same ' + a.distinct + ' values of HP 1 with different (irrelevant) HP 2 values.';
     }, { height: 380 });
     el.appendChild(SG.controls(
@@ -235,7 +235,7 @@
       svg.appendChild(C(sx(st.best), sy(f(st.best)), 10, { fill: 'none', stroke: 'var(--good)', 'stroke-dasharray': '3 2' }));
       // temperature schedule
       const y2 = h1 + 22, h2 = H - y2 - 18;
-      svg.appendChild(T(pad, y2 - 6, 'Temperature T over iterations (T ← ' + alpha + '·T)', { fill: 'var(--muted)' }));
+      svg.appendChild(T(pad, y2 - 6, 'Temperature T over iterations (T ← ' + alpha + '·T)' /* 2dp exception: α up to 0.995 (see slider) */, { fill: 'var(--muted)' }));
       const n = Math.max(60, st.hist.length);
       const tx = SG.scale([0, n], [pad, pad + w]), ty = SG.scale([0, T0], [y2 + h2, y2]);
       let pd = '';
@@ -244,8 +244,9 @@
       svg.appendChild(SG.svg('path', { d: pd, fill: 'none', stroke: 'var(--c3)', 'stroke-width': 2 }));
       st.hist.forEach((hh, i) => { if (!hh.acc) svg.appendChild(L(tx(i), y2 + h2, tx(i), y2 + h2 - 5, { stroke: 'var(--bad)' })); });
       const ls = st.last;
-      out.innerHTML = 'Iteration ' + st.it + ', T = ' + SG.fmt(st.T, 3) + ', current c = ' + SG.fmt(f(st.x), 3) + ', best so far = ' + SG.fmt(f(st.best), 3) + ' (global min ≈ 0.55 at x ≈ 0).' +
-        (ls ? '<br>Last proposal: Δ = c(new) − c(old) = ' + SG.fmt(ls.d, 3) + (ls.d <= 0 ? ' ≤ 0 → always accept.' : ' > 0 → accept with p = exp(−Δ/T) = exp(−' + SG.fmt(ls.d, 3) + '/' + SG.fmt(ls.T, 3) + ') = <b>' + SG.fmt(ls.p, 3) + '</b>; drew u = ' + SG.fmt(ls.u, 3) + ' → ' + (ls.acc ? '<span style="color:var(--good)">accepted (uphill move!)</span>' : '<span style="color:var(--bad)">rejected</span>') + '.') : '') +
+      // 2dp exception: T, Δ, p and u in SA shrink towards 0 → SG.sig keeps 2 significant digits
+      out.innerHTML = 'Iteration ' + st.it + ', T = ' + SG.sig(st.T) + ', current c = ' + SG.fmt(f(st.x)) + ', best so far = ' + SG.fmt(f(st.best)) + ' (global min ≈ 0.55 at x ≈ 0).' +
+        (ls ? '<br>Last proposal: Δ = c(new) − c(old) = ' + SG.sig(ls.d) + (ls.d <= 0 ? ' ≤ 0 → always accept.' : ' > 0 → accept with p = exp(−Δ/T) = exp(−' + SG.sig(ls.d) + '/' + SG.sig(ls.T) + ') = <b>' + SG.sig(ls.p) + '</b>; drew u = ' + SG.sig(ls.u) + ' → ' + (ls.acc ? '<span style="color:var(--good)">accepted (uphill move!)</span>' : '<span style="color:var(--bad)">rejected</span>') + '.') : '') +
         '<br>Hot = exploration (uphill moves often accepted, big jumps); cold = exploitation (almost only downhill). Red ticks = rejected proposals.';
     }, { height: 340 });
     const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
@@ -254,7 +255,7 @@
       SG.button('Run / pause', () => { if (timer) stop(); else timer = setInterval(() => { step(); fg.redraw(); if (st.T < 1e-3) stop(); }, 60); }),
       SG.button('Reset', () => { stop(); reset(); fg.redraw(); }, { kind: 'ghost' }),
       SG.slider({ label: 'Start temp T₀', min: 0.1, max: 6, step: 0.1, value: T0, onInput: v => { T0 = v; stop(); reset(); fg.redraw(); } }),
-      SG.slider({ label: 'Cooling α', min: 0.8, max: 0.995, step: 0.005, value: alpha, format: v => v.toFixed(3), onInput: v => { alpha = v; stop(); reset(); fg.redraw(); } })
+      SG.slider({ label: 'Cooling α', min: 0.8, max: 0.995, step: 0.005, value: alpha, format: v => String(+v.toFixed(3)) /* 2dp exception: α = 0.995 would round to 1 (= no cooling) at 2 dp */, onInput: v => { alpha = v; stop(); reset(); fg.redraw(); } })
     ));
     return () => { stop(); fg.destroy(); };
   }
@@ -288,13 +289,14 @@
       svg.appendChild(L(sx(clamp(tw)), sy(clamp(ew)), sx(clamp(tw)), sy(clamp(tw)), { stroke: 'var(--bad)', 'stroke-width': 2 }));
       svg.appendChild(C(sx(clamp(tw)), sy(clamp(ew)), 7, { fill: 'var(--bad)' }));
       svg.appendChild(C(sx(clamp(tw)), sy(clamp(tw)), 5, { fill: 'none', stroke: 'var(--bad)', 'stroke-width': 2 }));
-      out.innerHTML = 'Winner (red): tuning estimate <b>' + SG.fmt(ew, 3) + '</b>, true CE <b>' + SG.fmt(tw, 3) + '</b> → optimism ' + SG.fmt(tw - ew, 3) +
-        '. Averaged over 300 repetitions: optimism ≈ <b>' + SG.fmt(gap, 3) + '</b>, and the winner is on average ' + SG.fmt(regret, 3) + ' worse than the truly best config. ' +
+      const small = v => Math.abs(v) >= 0.01 ? SG.fmt(v) : SG.sig(v); // 2dp exception: averages below 0.01 keep 2 significant digits instead of collapsing to 0
+      out.innerHTML = 'Winner (red): tuning estimate <b>' + SG.fmt(ew) + '</b>, true CE <b>' + SG.fmt(tw) + '</b> → optimism ' + SG.fmt(tw - ew) +
+        '. Averaged over 300 repetitions: optimism ≈ <b>' + small(gap) + '</b>, and the winner is on average ' + small(regret) + ' worse than the truly best config. ' +
         pick({ plain: 'More configs or noisier estimates → bigger winner\'s curse. Only fresh (outer) data gives an honest number.', food: 'The batch that "won" the test-kitchen tasting partly won by luck — guests will rate it lower.', football: 'The preseason star partly got lucky — expect him to regress in the regular season.', moto: 'The setup that topped one practice session partly got lucky (cool track, a tow) — expect slower laps in the race.' });
     }, { height: 340 });
     el.appendChild(SG.controls(
       SG.slider({ label: '# configs tried', min: 1, max: 300, value: n, onInput: v => { n = v; fg.redraw(); } }),
-      SG.slider({ label: 'noise of estimate (sd)', min: 0, max: 0.06, step: 0.005, value: sd, format: v => v.toFixed(3), onInput: v => { sd = v; fg.redraw(); } }),
+      SG.slider({ label: 'noise of estimate (sd)', min: 0, max: 0.06, step: 0.005, value: sd, format: v => SG.sig(v) /* exception: small sd (0.005) keeps 2 significant digits */, onInput: v => { sd = v; fg.redraw(); } }),
       SG.button('Re-draw', () => { seed++; fg.redraw(); })
     ));
     const un = SG.onLens(() => fg.redraw());
@@ -342,7 +344,7 @@
         svg.appendChild(T(x0 + 4, y0 - 4, nm[1], { 'font-weight': 'bold' }));
         let b = 1;
         res[nm[0]].forEach(p => { const v = f(p[0], p[1]); b = Math.min(b, v); const q = Math.min(1, (v - 0.29) / 0.45); svg.appendChild(C(sx(p[0]), sy(p[1]), 3.2, { fill: q < 0.15 ? 'var(--c1)' : q < 0.4 ? 'var(--c3)' : 'var(--c5)', opacity: 0.8 })); });
-        bests.push(nm[1] + ': ' + SG.fmt(b, 3));
+        bests.push(nm[1] + ': ' + SG.fmt(b));
       });
       svg.appendChild(T(pad, 14, 'x: cp ∈ [0.001, 0.5] · y: minsplit ∈ [1, 10] · dark = low CE', { fill: 'var(--muted)' }));
       out.innerHTML = 'Best surrogate CE with ' + budget + ' evals — ' + bests.join(' · ') + '. Grid: regular lattice; random: uniform scatter; GenSA: random but drifts towards small cp; ES/CMA-ES: concentrates around the promising region.';
@@ -424,6 +426,7 @@
       const pl = narrow ? 40 : 52, pr = 12, pt = 24, pb = 40;
       const n = Math.max(2, A.length);
       const ymin = Math.min(...A.map(a => a.y)) - 0.01, ymax = Math.max(...A.map(a => a.y)) + 0.01;
+      const yTicks = Math.max(1, Math.min(5, Math.floor((ymax - ymin) / 0.01 + 1e-9)));
       const lab = pick({ plain: 'classif.ce (tuning score)', food: 'off-ness of the batch (lower = tastier)', football: 'yards allowed per play (scaled)', moto: 'lap-time gap to the record (scaled)' });
       svg.appendChild(T(pl, 14, lab + ' · ' + (tuner === 'grid_search' ? 'grid (res. 7, ' + A.length + ' of 49 points)' : 'random search (' + A.length + ' evals)'), { 'font-weight': 'bold' }));
       let sx, sy;
@@ -432,19 +435,19 @@
         sx = d3.scaleLinear().domain([1, n]).range([pl, W - pr]);
         sy = d3.scaleLinear().domain([ymin, ymax]).range([H - pb, pt]);
         d3Axis(svg, sx, 'x', H - pb, narrow ? 4 : 8, d3.format('d'));
-        d3Axis(svg, sy, 'y', pl, 5, d3.format('.3f'));
+        d3Axis(svg, sy, 'y', pl, yTicks, v => SG.fmt(v)); // 2-dp ticks; tick count keeps steps >= 0.01 so labels stay distinct
         const sel = d3.select(svg);
         sel.append('g').selectAll('circle').data(A).join('circle')
           .attr('cx', d => sx(d.i)).attr('cy', d => sy(d.y)).attr('r', narrow ? 3 : 4)
           .attr('fill', d => d.y === d.best ? 'var(--c2)' : 'var(--c1)').attr('opacity', 0.8)
-          .append('title').text(d => 'eval ' + d.i + ': cp=' + SG.fmt(d.cp, 4) + ', minsplit=' + d.ms + ', ce=' + SG.fmt(d.y, 4));
+          .append('title').text(d => 'eval ' + d.i + ': cp=' + SG.sig(d.cp) /* 2dp exception: cp spans 0.001–0.5 */ + ', minsplit=' + d.ms + ', ce=' + SG.fmt(d.y));
         sel.append('path').datum(A).attr('fill', 'none').attr('stroke', 'var(--good)').attr('stroke-width', 2.5)
           .attr('d', d3.line().x(d => sx(d.i)).y(d => sy(d.best)).curve(d3.curveStepAfter));
       } else {
         sx = lin([1, n], [pl, W - pr]); sy = lin([ymin, ymax], [H - pb, pt]);
         svg.appendChild(L(pl, H - pb, W - pr, H - pb, { stroke: 'var(--muted)' })); svg.appendChild(L(pl, pt, pl, H - pb, { stroke: 'var(--muted)' }));
         axisFallback(svg, sx, 'x', H - pb, narrow ? 4 : 8, v => String(Math.round(v)));
-        axisFallback(svg, sy, 'y', pl, 4, v => v.toFixed(3));
+        axisFallback(svg, sy, 'y', pl, yTicks, v => SG.fmt(v));
         A.forEach(d => svg.appendChild(C(sx(d.i), sy(d.y), narrow ? 3 : 4, { fill: d.y === d.best ? 'var(--c2)' : 'var(--c1)', opacity: 0.8 })));
         let dd = '';
         A.forEach((d, k) => { dd += (k ? 'H' + sx(d.i) + 'V' + sy(d.best) : 'M' + sx(d.i) + ',' + sy(d.best)); });
@@ -452,8 +455,8 @@
       }
       svg.appendChild(T((pl + W - pr) / 2, H - 6, narrow ? 'evaluation #' : 'evaluation # (row of $archive)', { 'text-anchor': 'middle', fill: 'var(--muted)' }));
       const b = A.reduce((m, a) => (a.y < m.y ? a : m), A[0]);
-      out.innerHTML = 'Every dot is one row of <code>instance$archive</code>; the green staircase is the best-so-far curve. Its last value is <code>instance$result_y</code> = <b>' + SG.fmt(b.y, 4) +
-        '</b> at cp = ' + SG.fmt(b.cp, 4) + ', minsplit = ' + b.ms + ' (eval #' + b.i + '). ' +
+      out.innerHTML = 'Every dot is one row of <code>instance$archive</code>; the green staircase is the best-so-far curve. Its last value is <code>instance$result_y</code> = <b>' + SG.fmt(b.y) +
+        '</b> at cp = ' + SG.sig(b.cp) + ', minsplit = ' + b.ms + ' (eval #' + b.i + '). ' +
         (tuner === 'grid_search' && nev > 49 ? 'Grid exhausted after 49 points although n_evals = ' + nev + '. ' : '') +
         'Note: this best value was <em>selected</em> as the minimum of noisy scores — it is optimistic.';
     }, { height: 320, label: 'tuning archive scatter with best-so-far line' });
@@ -598,11 +601,11 @@
       svg.appendChild(R(gx - 9, gTop, 18, gH, { rx: 6, fill: 'var(--panel)', stroke: 'var(--muted)' }));
       const q = Math.max(0, Math.min(1, (0.6 - best.v) / 0.45));
       svg.appendChild(R(gx - 7, gTop + gH * (1 - q), 14, gH * q, { rx: 5, fill: q > 0.8 ? 'var(--good)' : q > 0.4 ? 'var(--c4)' : 'var(--bad)' }));
-      svg.appendChild(T(gx, gTop + gH + 16, 'best ' + SG.fmt(best.v, 3), { 'text-anchor': 'middle', 'font-size': narrow ? 11 : 12 }));
+      svg.appendChild(T(gx, gTop + gH + 16, 'best ' + SG.fmt(best.v), { 'text-anchor': 'middle', 'font-size': narrow ? 11 : 12 }));
       if (!narrow) svg.appendChild(T(gx, gTop + gH + 30, wd.measure, { 'text-anchor': 'middle', fill: 'var(--muted)' }));
       const distinct = new Set(pts.map(p => p[0].toFixed(5))).size;
-      out.innerHTML = 'Each ' + wd.item + ' on the board is one configuration ϑ (one practice run). The ' + wd.measure + ' shows the best loss found: <b>' + SG.fmt(best.v, 3) +
-        '</b> (optimum 0.150 on the dashed line). Distinct values tried on the axis that matters: <b>' + distinct + '</b> — ' +
+      out.innerHTML = 'Each ' + wd.item + ' on the board is one configuration ϑ (one practice run). The ' + wd.measure + ' shows the best loss found: <b>' + SG.fmt(best.v) +
+        '</b> (optimum 0.15 on the dashed line). Distinct values tried on the axis that matters: <b>' + distinct + '</b> — ' +
         (mode === 'grid' ? 'the grid re-tests the same ' + distinct + ' columns with irrelevant values of the other setting.' : 'random search tries a new value with almost every ' + wd.item + '.');
     }, { height: 360, label: 'settings board: grid vs random search' });
     el.appendChild(SG.controls(
@@ -700,9 +703,9 @@
       role(svg, 'container', { x: ox + (narrow ? 20 : 0), y: oy + (narrow ? 0 : 30), size: js * 0.8, cls: 4, state: step >= NE + 2 ? 'highlight' : 'neutral' });
       svg.appendChild(T(narrow ? ox + 50 : ox, narrow ? oy + 4 : oy + 80, narrow ? 'outer' : 'resample()/benchmark()', { 'text-anchor': narrow ? 'start' : 'middle', fill: 'var(--muted)', 'font-size': 11 }));
       const msg = step === 0 ? 'Press "Step". The AutoTuner is handed outer-train data by resample()/benchmark() — it looks like any ' + wd.learner + ' from outside.'
-        : step <= NE ? 'Inner evaluation ' + step + '/' + NE + ': the tuner proposes ϑ' + step + ', the ' + wd.learner + ' trains on the inner folds, the ' + wd.measure + ' reads ' + SG.fmt(scores[step - 1], 3) + '. Best so far: ϑ' + (bestI + 1) + '.'
+        : step <= NE ? 'Inner evaluation ' + step + '/' + NE + ': the tuner proposes ϑ' + step + ', the ' + wd.learner + ' trains on the inner folds, the ' + wd.measure + ' reads ' + SG.fmt(scores[step - 1]) + '. Best so far: ϑ' + (bestI + 1) + '.'
           : step === NE + 1 ? 'Terminator reached: ϑ' + (bestI + 1) + ' wins the inner loop and is <b>refit on ALL the training data</b> it was given — that refit model is what $predict() uses.'
-            : 'Outside the box the ' + wd.judge + ' (outer resampling) scores the AutoTuner on the outer test ' + wd.container + ' it never saw. That outer score is the honest one (vehicle: 0.3049 vs. naive 0.2848).';
+            : 'Outside the box the ' + wd.judge + ' (outer resampling) scores the AutoTuner on the outer test ' + wd.container + ' it never saw. That outer score is the honest one (vehicle: 0.3 vs. naive 0.28).';
       out.innerHTML = msg;
     }, { height: 340, label: 'AutoTuner with internal tuning loop' });
     el.appendChild(SG.controls(
@@ -744,13 +747,14 @@
         check: { type: 'tf', q: 'When benchmarking learners, the resampling should be instantiated so all learners are evaluated on the same folds.', answer: true, explain: 'Instantiating fixes the splits, so differences come from the learners and not from different data splits.' },
         html: `<p>Benchmark recap on the <b>vehicle</b> data (task: <code>TaskClassif$new(id = "vehicle", df.veh, target = "Class")</code>).</p>
 <p>A decision tree (<code>classif.rpart</code>) vs. an SVM (<code>classif.svm</code>), both with <b>default</b> settings, compared with 5-fold CV via <code>benchmark_grid()</code> + <code>benchmark()</code>.</p>
-<table><tr><th>learner</th><th>classif.ce (5-fold CV)</th></tr><tr><td>classif.rpart</td><td>0.3357</td></tr><tr><td>classif.svm</td><td>0.2317</td></tr></table>
+<table><tr><th>learner</th><th>classif.ce (5-fold CV)</th></tr><tr><td>classif.rpart</td><td>0.34</td></tr><tr><td>classif.svm</td><td>0.23</td></tr></table>
 <p>The SVM clearly wins. The slide's question: <em>"Is it possible to configure the tree such that it will be more competitive?"</em> — exactly what hyperparameter optimization answers.</p>
-<div class="note">Instantiating the resampling (<code>rsmp.cv$instantiate(task)</code>) fixes the folds, so every learner is evaluated on identical splits — a fair comparison.</div>`,
+<div class="note">Instantiating the resampling (<code>rsmp.cv$instantiate(task)</code>) fixes the folds, so every learner is evaluated on identical splits — a fair comparison.</div>
+<div class="note">🏰 <b>Dresden aside:</b> Tuning by hand is like the Waldschlößchenbrücke: it gets done eventually, it takes years, and someone always complains about the result.</div>`,
         food: `<p>Two recipes (tree = home-style cake, SVM = pastry chef's cake) were each baked with the <b>default oven settings printed on the box</b>. The pastry cake tasted better. But maybe the home-style cake was just baked at the wrong temperature — before you throw the recipe away, try tuning the oven.</p>`,
         football: `<p>Two playbooks (tree vs. SVM) ran their <b>default scheme settings</b> and were graded on the same 5 sets of game film (fixed folds). The SVM playbook gave up fewer bad plays. Before cutting the tree playbook: what if its tempo and blitz rate were simply set better?</p>`,
         moto: `<p>A naked roadster (rpart) and a sport bike (SVM) ran <b>showroom factory settings</b> over the same 5 practice sessions (instantiated folds = identical conditions). The sport bike lapped quicker. Before selling the roadster, <b>set it up</b> properly: that is the question HPO answers.</p>`,
-        keyPoints: ['Default rpart CE 0.336 vs. SVM 0.232 on vehicle (5-fold CV).', 'Defaults are rarely optimal → motivation for HPO.', 'Instantiate the resampling so all learners share the same folds.'],
+        keyPoints: ['Default rpart CE 0.34 vs. SVM 0.23 on vehicle (5-fold CV).', 'Defaults are rarely optimal → motivation for HPO.', 'Instantiate the resampling so all learners share the same folds.'],
         code: [{ caption: 'Benchmark recap (slides 3–5)', src: `library(mlr3verse)
 library(tidyverse)
 
@@ -945,10 +949,10 @@ generate_design_grid(lrn.svm$param_set$search_space(), 3)   # degree 1, 2, 3` }]
         html: `<p>All details of a tuning problem are combined in a <b>tuning instance</b>: <code>ti(task, learner, resampling, measure, search_space, terminator)</code>.</p>
 <p>Older syntax: <code>TuningInstanceSingleCrit$new(...)</code>; the printed class is <code>TuningInstanceBatchSingleCrit</code>. Printing shows the state ("Not optimized"), objective, search space and terminator.</p>
 <p>The <b>tuner</b> specifies the optimization method: <code>tuner = tnr("grid_search", resolution = 7L)</code>, then <code>tuner$optimize(instance)</code>. <code>resolution</code> (grid only) is the number of equidistant values per parameter.</p>
-<p>Slide result: 2 parameters × resolution 7 → 7 × 7 = 49 configurations, each evaluated with 5-fold CV (5 resampling iterations per configuration → 245 model fits). Best: <b>cp = 0.001, minsplit = 2, classif.ce = 0.2848</b>.</p>
+<p>Slide result: 2 parameters × resolution 7 → 7 × 7 = 49 configurations, each evaluated with 5-fold CV (5 resampling iterations per configuration → 245 model fits). Best: <b>cp = 0.001, minsplit = 2, classif.ce = 0.28</b>.</p>
 <div class="formula" data-label="Grid size and cost (slide 23)" data-tex="\\underbrace{7}_{\\text{cp}} \\times \\underbrace{7}_{\\text{minsplit}} = 49 \\text{ configs},\\qquad 49 \\times 5 \\text{ folds} = 245 \\text{ model fits}">7 × 7 = 49 configurations; 49 × 5 folds = 245 model fits</div>
 <ul><li><code>instance$result_learner_param_vals</code> — best configuration as the learner will receive it (incl. fixed values such as <code>xval = 0</code>)</li>
-<li><code>instance$result_y</code> — its estimated performance (0.2848381)</li>
+<li><code>instance$result_y</code> — its estimated performance (0.28)</li>
 <li><code>instance$result</code> — data.table with best ϑ, <code>learner_param_vals</code>, <code>x_domain</code> (values after trafo) and the score</li>
 <li><code>instance$archive</code> — every evaluated configuration with score, runtime, warnings/errors (<code>as.data.table(instance$archive)</code>)</li></ul>
 <p>The shortcut <code>tune(tuner = , task = , learner = , resampling = , measure = , search_space = , terminator = )</code> builds the instance and optimizes in one call.</p>
@@ -984,10 +988,10 @@ as.data.table(instance$archive)      # all evaluated configurations` }]
         tldr: 'The best tuning score is optimistically biased because the configuration was selected on the same data used to evaluate it.',
         check: { type: 'mc', q: 'The optimistic bias of the tuning score grows when', options: ['Fewer configurations are tried', 'The data set gets larger', 'More configurations are tried and estimates are noisier'], answer: 2, explain: 'Picking the best of many noisy estimates rewards lucky noise (winner\'s curse).' },
         html: `<p>The found configuration can be assigned to a learner and benchmarked: <code>lrn.rpart.tuned$param_set$values = instance$result_learner_param_vals</code>.</p>
-<table><tr><th>learner</th><th>classif.ce</th></tr><tr><td>classif.rpart (default)</td><td>0.3357</td></tr><tr><td>classif.svm</td><td>0.2317</td></tr><tr><td>tuned classif.rpart</td><td>0.2848</td></tr></table>
+<table><tr><th>learner</th><th>classif.ce</th></tr><tr><td>classif.rpart (default)</td><td>0.34</td></tr><tr><td>classif.svm</td><td>0.23</td></tr><tr><td>tuned classif.rpart</td><td>0.28</td></tr></table>
 <p>The tuned learner will often reach better (or at least similar) performance than the default.</p>
 <p><b>But</b> the slide warns: <em>the tuned model will likely be too optimistic (remember overfitting) as we used the same data for tuning and testing.</em></p>
-<p>Note that the benchmark value 0.2848 is identical to <code>instance$result_y</code> — the same 5 folds were used to pick ϑ and to report the score.</p>
+<p>Note that the benchmark value 0.28 is identical to <code>instance$result_y</code> — the same 5 folds were used to pick ϑ and to report the score.</p>
 <p><b>Why biased?</b> Among many configurations, the one with the best <em>estimated</em> score wins partly because its estimate happened to be lucky on these particular folds (winner's curse / selection bias).</p>
 <ul><li>Its expected score on new data is worse.</li>
 <li>The more configurations you try and the noisier the estimate, the larger the bias.</li></ul>`,
@@ -1034,12 +1038,12 @@ autoplot(bmr2) + theme_bw()` }],
         html: `<p>An <b>AutoTuner</b> is a mixture of learner and tuner: once constructed it can be used <b>like a learner</b>, and it tunes its own hyperparameters to the data at hand.</p>
 <p>Whenever <code>$train()</code> is called it automatically performs (inner) resampling, then refits the best configuration on all training data.</p>
 <p>Construct with <code>auto_tuner(learner, resampling, measure, search_space, terminator, tuner)</code> (or <code>AutoTuner$new(...)</code> as in the tutorial). The <code>resampling</code> passed here is the <b>inner</b> resampling. Putting the AutoTuner into <code>resample()</code> or <code>benchmark()</code> supplies the <b>outer</b> loop → nested resampling for free.</p>
-<table><tr><th>learner</th><th>classif.ce</th></tr><tr><td>classif.rpart</td><td>0.3357</td></tr><tr><td>classif.svm</td><td>0.2317</td></tr><tr><td>tuned classif.rpart (biased)</td><td>0.2848</td></tr><tr><td>auto rpart.tuned (nested)</td><td>0.3049</td></tr></table>
-<p>The AutoTuner's 0.3049 is worse than 0.2848 — but <b>more realistic</b>. The difference (≈ 0.02) is the optimism of the naive approach.</p>`,
+<table><tr><th>learner</th><th>classif.ce</th></tr><tr><td>classif.rpart</td><td>0.34</td></tr><tr><td>classif.svm</td><td>0.23</td></tr><tr><td>tuned classif.rpart (biased)</td><td>0.28</td></tr><tr><td>auto rpart.tuned (nested)</td><td>0.3</td></tr></table>
+<p>The AutoTuner's 0.3 is worse than 0.28 — but <b>more realistic</b>. The difference (≈ 0.02) is the optimism of the naive approach.</p>`,
         food: `<p>The AutoTuner is a <b>self-adjusting smart oven</b>: put in any new dough (training data) and it test-bakes internally, picks its own temperature and time, then bakes the real batch. You can hand that oven to the guest-tasting judges like any other oven — they grade the whole smart oven, internal test-bakes included.</p>`,
         football: `<p>The AutoTuner is a <b>coordinator who auto-adjusts his scheme for each new season</b>: give him a roster (training data) and he runs his own scrimmages, settles on a scheme, and plays it. The front office (outer resampling/benchmark) evaluates him like any other coordinator, on games he never used for tuning.</p>`,
         moto: `<p>The AutoTuner is a <b>self-adjusting semi-active suspension</b>: on a new road (training data) it runs its own test loop (inner resampling + tuner), settles on damping, then rides. The inspector (outer <code>resample()</code>/<code>benchmark()</code>) grades the whole system on roads it never calibrated on. <em>Where it breaks:</em> real suspension keeps adapting; an AutoTuner tunes once per <code>$train()</code>, then is fixed.</p>`,
-        keyPoints: ['AutoTuner = learner + tuner; $train() runs inner tuning, then refits best ϑ.', 'resampling arg of auto_tuner() = INNER loop; resample()/benchmark() = OUTER loop.', 'vehicle: AutoTuner 0.3049 vs. naive tuned 0.2848 — more realistic.'],
+        keyPoints: ['AutoTuner = learner + tuner; $train() runs inner tuning, then refits best ϑ.', 'resampling arg of auto_tuner() = INNER loop; resample()/benchmark() = OUTER loop.', 'vehicle: AutoTuner 0.3 vs. naive tuned 0.28 — more realistic.'],
         viz: [{ title: 'Lens view: the AutoTuner carries its own tuning loop', caption: 'Step through one $train() call: tuner proposes ϑ, inner folds score it, the best ϑ is refit. Only the outer judge scores from outside.', mount: sceneAutoTuner }],
         code: [{ caption: 'AutoTuner (slides 30–33)', src: `rsmp.cv3 = rsmp("cv", folds = 3L)     # inner resampling
 
@@ -1071,7 +1075,7 @@ autoplot(bmr3) + theme_bw()` }]
 <ul><li>R must be told to <b>store the models</b> during resampling/benchmarking: <code>resample(task, auto.rpart, rsmp.cv, store_models = TRUE)</code>.</li>
 <li>Then <code>extract_inner_tuning_results(rr)</code> lists the chosen ϑ* and inner score per outer iteration.</li></ul>
 <table><tr><th>iteration</th><th>cp</th><th>minsplit</th><th>inner classif.ce</th></tr>
-<tr><td>1</td><td>0.001</td><td>4</td><td>0.3087</td></tr><tr><td>2</td><td>0.001</td><td>4</td><td>0.2895</td></tr><tr><td>3</td><td>0.001</td><td>10</td><td>0.3161</td></tr><tr><td>4</td><td>0.001</td><td>4</td><td>0.3147</td></tr><tr><td>5</td><td>0.001</td><td>6</td><td>0.2899</td></tr></table>
+<tr><td>1</td><td>0.001</td><td>4</td><td>0.31</td></tr><tr><td>2</td><td>0.001</td><td>4</td><td>0.29</td></tr><tr><td>3</td><td>0.001</td><td>10</td><td>0.32</td></tr><tr><td>4</td><td>0.001</td><td>4</td><td>0.31</td></tr><tr><td>5</td><td>0.001</td><td>6</td><td>0.29</td></tr></table>
 <p>Interpretation (slide): <b>cp = 0.001 appears to be a reliable choice</b>, while the "ideal" <b>minsplit remains unclear</b> (4, 10, 6) — performance is probably flat in minsplit.</p>
 <p>Also available: <code>extract_inner_tuning_archives(rr)</code> for all inner evaluations.</p>`,
         food: `<p>Five independent test kitchens all picked <b>the same oven temperature</b> (cp) → that's a robust choice. But they disagreed on the rack height (minsplit) → it probably doesn't matter much. You need the kitchens to keep their notebooks (<code>store_models = TRUE</code>) to see this.</p>`,
@@ -1101,7 +1105,7 @@ extract_inner_tuning_results(rr)` }]
 <li><b>Easy to parallelize</b> — grid points are independent.</li></ul>
 <p>Slide example: <code>tnr("grid_search", resolution = 15L)</code> with <code>n_evals = 250</code>.</p>
 <ul><li>cp gets 15 values, but minsplit ∈ {1,…,10} has only 10 distinct integers → 15 × 10 = <b>150</b> evaluations, then the grid is exhausted ("Finished optimizing after 150 evaluation(s)").</li>
-<li>Best: cp = 0.001, minsplit = 2, CE = 0.2955.</li></ul>
+<li>Best: cp = 0.001, minsplit = 2, CE = 0.3.</li></ul>
 <div class="formula" data-label="Grid size (r = resolution, m_j = #distinct values of parameter j)" data-tex="\\#\\text{configs} = \\prod_{j=1}^{d} \\min(r, m_j) \\;\\le\\; r^{d}">#configs = Π<sub>j</sub> min(resolution, #distinct values of parameter j) ≤ r<sup>d</sup></div>
 <div class="formula" data-label="Slide example and the curse of dimensionality" data-tex="\\underbrace{15}_{\\text{cp}} \\times \\underbrace{\\min(15, 10)}_{\\text{minsplit} \\in \\{1,\\dots,10\\}} = 150, \\qquad 5^{10} \\approx 9.8 \\text{ million}">15 × min(15, 10) = 150; 10 params at resolution 5 → 5<sup>10</sup> ≈ 9.8 million</div>`,
         food: `<p><b>Grid search = trying every oven temperature in 10° steps</b> combined with every bake time in 5-minute steps. With two dials that's manageable; with ten dials (fan, steam, rack, …) you'd bake for years. And you bake a lot of obviously burnt combinations at 250 °C × 60 min.</p>`,
@@ -1132,8 +1136,8 @@ instance_grid$result_y                    # 0.2955378` }]
 <li>Easy to use — needs only little information about the search space.</li>
 <li>Weakness: all areas are equally likely, so a large part of the budget is wasted on non-promising regions.</li>
 <li><b>Extremely easy to parallelize</b> (independent random points).</li></ul>
-<p>Slide example (250 evals): best cp = 0.00469, minsplit = 4, CE = 0.2932 — a cp value off the grid lattice.</p>
-<p>Slightly better than grid search's 0.2955, but note: random used 250 evals, the grid only 150.</p>
+<p>Slide example (250 evals): best cp = 0.0047, minsplit = 4, CE = 0.29 — a cp value off the grid lattice.</p>
+<p>Slightly better than grid search's 0.3, but note: random used 250 evals, the grid only 150.</p>
 <p><b>Why random often beats grid</b> (Bergstra &amp; Bengio): if only a few hyperparameters really matter ("low effective dimensionality"), a k×k grid tries only k distinct values of the important one, while k² random points try k² distinct values. Same budget, much better coverage of the dimension that matters.</p>
 <div class="formula" data-label="Distinct values of the important HP, same budget k²" data-tex="\\text{grid } k \\times k:\\; k \\text{ values} \\qquad \\text{random: } k^{2} \\text{ values (almost surely)}">grid k×k: k distinct values · random: k² distinct values</div>`,
         food: `<p><b>Random search = random combos</b> of oven temp and bake time. If only temperature really matters, the 16-batch grid tested just 4 temperatures (each 4 times with different, irrelevant rack heights), while 16 random batches tested 16 different temperatures.</p>`,
@@ -1165,7 +1169,7 @@ instance_random$result_y                    # 0.2932196` }],
 <div class="formula" data-label="Worked example: same Δ, hot vs. cold (own numbers)" data-tex="\\Delta = 0.5:\\quad e^{-0.5/1} \\approx 0.61 \\;(T = 1),\\qquad e^{-0.5/0.1} = e^{-5} \\approx 0.0067 \\;(T = 0.1)">Δ = 0.5: exp(−0.5/1) ≈ 0.61 at T = 1, exp(−0.5/0.1) ≈ 0.0067 at T = 0.1</div>
 <p>Accepting some worse moves lets SA escape local optima; as T → 0 it becomes greedy.</p>
 <p><b>mlr3 detail:</b> although SA is popular in combinatorial optimization, <code>tnr("gensa")</code> in mlr3tuning <b>requires numeric parameters</b> — use a trafo, e.g. <code>minsplit = p_dbl(1, 10, trafo = function(x) as.integer(round(x)))</code>.</p>
-<p>Slide result (250 evals): cp = 0.00686, minsplit = 6.49 → 6, CE = 0.3061.</p>`,
+<p>Slide result (250 evals): cp = 0.0069, minsplit = 6.49 → 6, CE = 0.31.</p>`,
         food: `<p>Annealing = a cook who early in the day (hot) happily tries wild oven settings even if the last batch was better; as the day "cools", he only accepts changes that improve the cake. p = exp(−Δ/T): a slightly worse batch is often accepted in the morning, almost never in the evening.</p>`,
         football: `<p>Early in camp (hot) the coordinator accepts experimental schemes even if they looked a bit worse; as the season nears (cooling), he only keeps changes that clearly help. p = exp(−Δ/T): giving up 0.2 yards/play is often tolerated in week one, almost never in the final preseason game.</p>`,
         moto: `<p>Friday morning (hot) the crew chief keeps a setup that was 0.3 s slower, since it may open a better direction; by Saturday afternoon (cold) he only keeps faster ones. p = exp(−Δ/T), Δ = lap-time loss. mlr3's GenSA only has continuous dials, so sprocket teeth need a trafo <code>as.integer(round(x))</code>.</p>`,
@@ -1195,13 +1199,13 @@ instance_gensa$result_y                    # 0.3061469` }],
 <ul><li>Basically a <b>(μ + λ)-ES</b> whose population evolves by a sophisticated mutation procedure.</li>
 <li>Mutation uses a multivariate Gaussian <b>N(μ, Σ)</b>; the covariance matrix Σ <b>adapts itself</b> in each iteration of the evolutionary loop to the problem landscape (learns step sizes and correlated directions).</li></ul>
 <div class="formula" data-label="CMA-ES offspring sampling" data-tex="\\vartheta^{(1)}, \\dots, \\vartheta^{(\\lambda)} \\sim \\mathcal{N}(\\mu, \\Sigma),\\qquad \\Sigma \\text{ adapted every iteration}">ϑ<sup>(1)</sup>, …, ϑ<sup>(λ)</sup> ~ N(μ, Σ), Σ adapted every iteration</div>
-<p>Like GenSA it needs numeric parameters (use <code>search_space_extra</code>). Slide result (250 evals): cp = 0.00153, minsplit = 1.67 → 2, <b>CE = 0.2742</b> — the best of all four tuners on the slides.</p>
+<p>Like GenSA it needs numeric parameters (use <code>search_space_extra</code>). Slide result (250 evals): cp = 0.0015, minsplit = 1.67 → 2, <b>CE = 0.27</b> — the best of all four tuners on the slides.</p>
 <p>Tutorial 07 uses CMA-ES to tune SVM <code>cost</code> and <code>gamma</code> on log scale (continuous → ideal for CMA-ES).</p>
 <div class="note">Here μ is the parent population size / mean of the Gaussian, λ the number of offspring — not to be confused with the configuration ϑ.</div>`,
         food: `<p>CMA-ES = a test kitchen that bakes a batch of variations around its current best recipe, keeps the best ones, and <b>learns the shape of improvement</b>: "hotter AND shorter together helps" (correlation in Σ), and shrinks or grows its experiments accordingly.</p>`,
         football: `<p>CMA-ES = a staff that runs several scheme variations each week, keeps the best, and learns <b>which adjustments go together</b> ("more blitz works only with more press coverage" → correlated directions in Σ), widening or narrowing its experiments as it closes in.</p>`,
         moto: `<p>CMA-ES = a test rider who runs a batch of variations around the current best setup, keeps the fastest, and <b>learns which adjustments go together</b> ("stiffer rear only helps with one tooth shorter gearing" → correlation in Σ), widening the changes while far off and narrowing them as the lap times converge.</p>`,
-        keyPoints: ['tnr("cmaes"): (μ+λ)-ES with adaptive multivariate Gaussian N(μ, Σ).', 'Σ adapts to the landscape each iteration.', 'Strong for continuous params; slide best CE 0.2742.'],
+        keyPoints: ['tnr("cmaes"): (μ+λ)-ES with adaptive multivariate Gaussian N(μ, Σ).', 'Σ adapts to the landscape each iteration.', 'Strong for continuous params; slide best CE 0.27.'],
         code: [{ caption: 'Slides 48–50', src: `tuner_cmaes = tnr("cmaes")
 instance_cmaes = ti(
   task = task, learner = lrn.rpart.tuned, resampling = rsmp.cv,
@@ -1216,22 +1220,22 @@ instance_cmaes$result_y                    # 0.274229` }]
         id: 'compare',
         title: 'Comparing the search behaviour of the configurators',
         tldr: 'Grid forms a lattice, random search scatters uniformly, GenSA drifts, and CMA-ES concentrates on the promising region.',
-        check: { type: 'mc', q: 'Which configurator concentrated its evaluations on the promising region and reached the best tuning score?', options: ['Grid search', 'Random search', 'GenSA', 'CMA-ES'], answer: 3, explain: 'CMA-ES focused on the small-cp region and achieved the best tuning score (0.2742).' },
+        check: { type: 'mc', q: 'Which configurator concentrated its evaluations on the promising region and reached the best tuning score?', options: ['Grid search', 'Random search', 'GenSA', 'CMA-ES'], answer: 3, explain: 'CMA-ES focused on the small-cp region and achieved the best tuning score (0.27).' },
         html: `<p>The slide plots every evaluated (cp, minsplit) point of the four tuners, coloured by classif.ce:</p>
 <ul><li><b>Grid Search</b>: exhaustive search across a grid-like design.</li>
 <li><b>Random Search</b>: fully random exploration of the search space.</li>
 <li><b>GenSA</b>: random, but with a tendency towards smaller cp-values.</li>
 <li><b>CMA-ES</b>: efficient movement towards the promising region of the search space.</li></ul>
 <table><tr><th>tuner</th><th>evals</th><th>best cp</th><th>best minsplit</th><th>CE</th></tr>
-<tr><td>grid (res. 15)</td><td>150</td><td>0.001</td><td>2</td><td>0.2955</td></tr>
-<tr><td>random</td><td>250</td><td>0.00469</td><td>4</td><td>0.2932</td></tr>
-<tr><td>GenSA</td><td>250</td><td>0.00686</td><td>6</td><td>0.3061</td></tr>
-<tr><td>CMA-ES</td><td>250</td><td>0.00153</td><td>2</td><td>0.2742</td></tr></table>
+<tr><td>grid (res. 15)</td><td>150</td><td>0.001</td><td>2</td><td>0.3</td></tr>
+<tr><td>random</td><td>250</td><td>0.0047</td><td>4</td><td>0.29</td></tr>
+<tr><td>GenSA</td><td>250</td><td>0.0069</td><td>6</td><td>0.31</td></tr>
+<tr><td>CMA-ES</td><td>250</td><td>0.0015</td><td>2</td><td>0.27</td></tr></table>
 <div class="note">These are still inner/tuning scores on the same 5 folds → optimistic, and differences of ~0.01–0.02 are within noise. The pattern (small cp is good) is the robust message.</div>`,
         food: `<p>Four test kitchens with the same flour budget: one bakes a neat checkerboard of settings, one throws darts, one wanders but drifts toward low temperatures, and one quickly crowds its batches around the sweet spot. But every score is still from the <b>same test tastings</b> — optimistic, and a 0.01 difference is just one taster's mood.</p>`,
         football: `<p>Four coordinators, same number of scrimmage series: one tests a fixed chart of settings, one draws plans from a hat, one drifts toward low blitz rates, one quickly zeroes in on the winning region. All are still graded on <b>preseason film</b>: optimistic, and gaps of a few hundredths are noise.</p>`,
         moto: `<p>Four crews, same number of track sessions: one ticks off fixed clicks (grid), one draws random setup sheets (random), one drifts towards softer damping (GenSA), one quickly homes in on the fast setup window (CMA-ES). All times are still <b>practice</b> times on the same sessions: optimistic, and a tenth is within noise.</p>`,
-        keyPoints: ['Grid = lattice; random = uniform scatter; GenSA = random with drift; CMA-ES = concentrates on promising region.', 'All found small cp best; CMA-ES had the best tuning score (0.2742).'],
+        keyPoints: ['Grid = lattice; random = uniform scatter; GenSA = random with drift; CMA-ES = concentrates on promising region.', 'All found small cp best; CMA-ES had the best tuning score (0.27).'],
         viz: [{ title: 'Four tuners on an rpart-like landscape', caption: 'Surrogate cp × minsplit landscape (small cp good): grid, random, simulated annealing and a simple adaptive (μ+λ)-ES. Compare where each spends its budget.', mount: vizCompare }]
       },
       {
@@ -1255,16 +1259,16 @@ instance_cmaes$result_y                    # 0.274229` }]
         tldr: 'Learners that cannot handle NAs or factors need preprocessing (imputation, encoding) in a pipeline, turned into a GraphLearner with as_learner().',
         check: { type: 'mc', q: 'Which PipeOp makes factor features usable for an SVM?', options: ['po("imputemedian")', 'po("encode")', 'po("subsample")', 'po("imputemode")'], answer: 1, explain: 'svm cannot handle factors, so po("encode") one-hot encodes them; the impute PipeOps handle NAs.' },
         html: `<p><b>(a)</b> <code>tsk("penguins")</code>: 344 × 8, target <code>species</code> (multiclass: Adelie 44%, Gentoo 36%, Chinstrap 20% → somewhat imbalanced), 7 features — int: body_mass, flipper_length, year; dbl: bill_depth, bill_length; fct: island, sex. Contains <b>missing values</b> (2 NAs in the numeric measurements, 11 in sex).</p>
-<p><b>(b)</b> rpart with 10-fold CV (seed <code>0xC0FFEE</code>, instantiated) → CE <b>0.0550</b>.</p>
+<p><b>(b)</b> rpart with 10-fold CV (seed <code>0xC0FFEE</code>, instantiated) → CE <b>0.055</b>.</p>
 <p><b>(c)</b> ranger works, but <code>classif.kknn</code> fails: <em>"Task 'penguins' has missing values … but learner 'classif.kknn' does not support this"</em>.</p>
-<p><b>(d)</b> Impute with <b>mlr3pipelines</b>: <code>po("imputemedian")</code> (or imputemean) for numerics, <code>po("imputemode")</code> (most frequent value) for factors, chained with <code>%>>%</code>, wrapped with <code>as_learner()</code> into a <b>GraphLearner</b> → CE <b>0.0116</b>.</p>
+<p><b>(d)</b> Impute with <b>mlr3pipelines</b>: <code>po("imputemedian")</code> (or imputemean) for numerics, <code>po("imputemode")</code> (most frequent value) for factors, chained with <code>%>>%</code>, wrapped with <code>as_learner()</code> into a <b>GraphLearner</b> → CE <b>0.012</b>.</p>
 <p><b>(e)</b> <code>classif.svm</code> fails on <b>factor</b> features → add <code>po("encode")</code> (one-hot encoding: one 0/1 column per factor level) → CE <b>0.0087</b>.</p>
-<p><b>(f)</b> Benchmark with <code>rsmp("repeated_cv")</code> (10 folds × 10 repetitions = 100 iterations), seed 100: rpart 0.0537, ranger 0.0145, kknn-graph 0.0119, svm-graph <b>0.0096</b>, featureless 0.5581. kNN and SVM best; all clearly beat the featureless baseline.</p>
+<p><b>(f)</b> Benchmark with <code>rsmp("repeated_cv")</code> (10 folds × 10 repetitions = 100 iterations), seed 100: rpart 0.054, ranger 0.015, kknn-graph 0.012, svm-graph <b>0.0096</b>, featureless 0.56. kNN and SVM best; all clearly beat the featureless baseline.</p>
 <div class="note">Preprocessing inside a GraphLearner is re-fit within each resampling iteration (medians from training folds only) — no leakage.</div>`,
         food: `<p>Some recipes (kknn, SVM) refuse ingredients with missing labels or whole spices (factors). The pipeline is the <b>prep station</b>: fill missing amounts with the usual amount (median/mode imputation), grind whole spices into measurable powder (one-hot encoding), then hand to the cook. GraphLearner = prep station + cook sold as one kitchen.</p>`,
         football: `<p>Some playbooks (kknn, SVM) cannot handle incomplete scouting reports or non-numeric tags. The pipeline is the <b>film-room staff</b>: fill gaps with typical values (median/mode), turn "island = Biscoe" into yes/no checkboxes (one-hot), then hand over to the coordinator. GraphLearner = staff + coordinator graded as one unit; featureless = "always predict the most common play".</p>`,
         moto: `<p>Some bikes (kknn, SVM) will not start with a missing part or a part labelled only by name. The pipeline is the <b>prep stand</b>: fill missing readings with the typical value (imputemedian/imputemode), turn "tyre brand = Pirelli" into yes/no boxes (one-hot encoding). GraphLearner = prep stand + bike inspected as one machine; featureless = every bike laps the average time.</p>`,
-        keyPoints: ['kknn/svm cannot handle NAs → imputemedian + imputemode.', 'svm cannot handle factors → po("encode") (one-hot).', 'as_learner(graph) → GraphLearner usable in resample/benchmark.', 'repeated_cv default 10×10; SVM graph best (0.0096), featureless 0.558.'],
+        keyPoints: ['kknn/svm cannot handle NAs → imputemedian + imputemode.', 'svm cannot handle factors → po("encode") (one-hot).', 'as_learner(graph) → GraphLearner usable in resample/benchmark.', 'repeated_cv default 10×10; SVM graph best (0.0096), featureless 0.56.'],
         code: [{ caption: 'Exercise 1 solution', src: `task <- tsk("penguins")
 task
 task$data() %>% head
@@ -1430,7 +1434,7 @@ at_learners <- c(learners, at_random_search, at_cmaes)
       { q: 'Nested resampling — outer loop?', a: 'Model evaluation: estimates performance of the tuned learner on data never used for tuning.' },
       { q: 'Nested resampling — inner loop?', a: 'Model selection: within each outer training set, resampling to find the best configuration.' },
       { q: 'What is an AutoTuner?', a: 'A learner that tunes itself: $train() runs inner resampling + tuner, then refits best ϑ on all training data. Use in resample/benchmark for nested resampling.' },
-      { q: 'vehicle results: tuned rpart vs AutoTuner?', a: 'Naively tuned 0.2848 (optimistic) vs AutoTuner 0.3049 (realistic); default rpart 0.3357, SVM 0.2317.' },
+      { q: 'vehicle results: tuned rpart vs AutoTuner?', a: 'Naively tuned 0.28 (optimistic) vs AutoTuner 0.3 (realistic); default rpart 0.34, SVM 0.23.' },
       { q: 'How to check robustness of tuned HPs?', a: '<code>resample(..., store_models = TRUE)</code> then <code>extract_inner_tuning_results(rr)</code>.' },
       { q: 'Grid search pros/cons?', a: 'Exhaustive, most accurate for few params, trivially parallel; curse of dimensionality (r^d), wastes budget.' },
       { q: 'Random search pros/cons?', a: 'Baseline, little info needed, extremely parallel; wastes budget on bad regions. Better than grid when few HPs matter.' },
@@ -1451,15 +1455,15 @@ at_learners <- c(learners, at_random_search, at_cmaes)
       { type: 'num', q: 'Search space: C = p_dbl(-1,1, trafo 10^x), kernel = p_fct(c("polydot","rbfdot")), degree = p_int(1,3, depends = kernel=="polydot"). How many rows does generate_design_grid(…, 3) have?', answer: 12, tolerance: 0, explain: '3 C-values × (3 polydot degrees + 1 rbfdot row with degree NA) = 3 × 4 = 12.' },
       { type: 'num', q: 'Grid search with resolution 7 on cp = p_dbl(0.001, 0.5) and minsplit = p_int(1, 10), terminator n_evals = 50. After how many evaluations does it stop?', answer: 49, tolerance: 0, explain: '7 × 7 = 49 grid points < 50, so the grid is exhausted after 49 evaluations.', lens: { food: '7 oven temperatures × 7 bake times — then the test kitchen has nothing left to bake.', football: '7 blitz rates × 7 tempos — the chart is used up before the 50th series.', moto: '7 preload clicks × 7 sprockets — can the plan run out before the session limit does?' } },
       { type: 'num', q: 'Grid search with resolution 15 on cp = p_dbl(0.001, 0.5) and minsplit = p_int(1, 10), n_evals = 250. How many evaluations are performed?', answer: 150, tolerance: 0, explain: 'cp gets 15 values, but minsplit has only 10 distinct integers → 15 × 10 = 150 < 250.' },
-      { type: 'num', q: 'Simulated annealing: a proposal is worse by Δ = 0.5, temperature T = 1. Acceptance probability exp(−Δ/T)? (2 decimals)', answer: 0.61, tolerance: 0.01, explain: 'exp(−0.5/1) = e^(−0.5) ≈ 0.6065 ≈ 0.61.', lens: { food: 'Morning cook: a slightly worse batch is still often kept.', football: 'First week of camp: experimental schemes get a fair chance.', moto: 'Friday morning: a 0.5 s slower setup is still worth a look.' } },
-      { type: 'num', q: 'Same Δ = 0.5, but the system has cooled to T = 0.1. Acceptance probability? (4 decimals)', answer: 0.0067, tolerance: 0.0002, explain: 'exp(−0.5/0.1) = e^(−5) ≈ 0.0067 — cold SA almost never accepts worse moves.' },
+      { type: 'num', q: 'Simulated annealing: a proposal is worse by Δ = 0.5, temperature T = 1. Acceptance probability exp(−Δ/T)? (2 decimals)', answer: 0.61, tolerance: 0.01, explain: 'exp(−0.5/1) = e^(−0.5) ≈ 0.61.', lens: { food: 'Morning cook: a slightly worse batch is still often kept.', football: 'First week of camp: experimental schemes get a fair chance.', moto: 'Friday morning: a 0.5 s slower setup is still worth a look.' } },
+      { type: 'num', q: 'Same Δ = 0.5, but the system has cooled to T = 0.1. Acceptance probability? (2 significant digits)', answer: 0.0067, tolerance: 0.0002, /* 2dp exception: 0.0067 would round to 0.01 */ explain: 'exp(−0.5/0.1) = e^(−5) ≈ 0.0067 — cold SA almost never accepts worse moves.' },
       { type: 'num', q: 'Nested resampling: outer 5-fold CV, inner 3-fold CV, 50 configurations per tuning. How many model fits in total (incl. one refit per outer fold)?', answer: 755, tolerance: 0, explain: '5 × (50 × 3 + 1) = 5 × 151 = 755.', lens: { food: 'Every guest dinner: each candidate recipe gets every test tasting, then one final bake of the winner.', football: 'Every season: each candidate scheme plays every scrimmage, then one final install of the winner.', moto: 'Every race weekend: each candidate setup runs every practice session, then the winner is set up once more on the race bike.' } },
       { type: 'num', q: 'Grid search, 6 hyperparameters, resolution 10 each. How many configurations?', answer: 1000000, tolerance: 0, explain: '10^6 = 1,000,000 — the curse of dimensionality.' },
       { type: 'mc', q: 'In <code>auto_tuner(learner, resampling = rsmp("cv", folds = 3), …)</code>, the 3-fold CV is …', options: ['the outer loop', 'the inner loop', 'used only for the final refit', 'ignored when used in benchmark()'], answer: 1, explain: 'The AutoTuner\'s resampling is the inner loop for selecting ϑ; resample()/benchmark() provide the outer loop.', lens: { food: 'The smart oven\'s own internal test bakes.', football: 'The coordinator\'s private scrimmages.', moto: 'The semi-active suspension\'s internal test runs, not the inspector\'s ride.' } },
-      { type: 'tf', q: 'On the vehicle data, the naively tuned rpart (0.2848) is a realistic estimate, while the AutoTuner (0.3049) is too pessimistic.', answer: false, explain: 'Reverse: the naive one used the same folds for tuning and testing → optimistic; the AutoTuner (nested) is more realistic.', lens: { food: 'Judged by the same tasters who picked the recipe.', football: 'Graded on the same film used to pick the scheme.', moto: 'The lucky practice lap quoted as race pace.' } },
+      { type: 'tf', q: 'On the vehicle data, the naively tuned rpart (0.28) is a realistic estimate, while the AutoTuner (0.3) is too pessimistic.', answer: false, explain: 'Reverse: the naive one used the same folds for tuning and testing → optimistic; the AutoTuner (nested) is more realistic.', lens: { food: 'Judged by the same tasters who picked the recipe.', football: 'Graded on the same film used to pick the scheme.', moto: 'The lucky practice lap quoted as race pace.' } },
       { type: 'mc', q: 'Which statement about nested resampling is correct?', options: ['The outer test fold is used to choose ϑ', 'The inner loop runs on the whole data set', 'The inner loop runs only on the outer training part; the outer test fold evaluates the chosen configuration', 'Every outer fold must choose the same ϑ*'], answer: 2, explain: 'Inner = model selection inside outer-train; outer test = untouched evaluation. ϑ* may differ across folds.', lens: { food: 'Guests in the blind tasting never ate test batches.', football: 'Regular-season games never used for choosing the scheme.' , moto: 'The race never influenced the setup chosen in practice.' } },
       { type: 'multi', q: 'Select ALL valid terminators.', options: ['trm("evals", n_evals = 10)', 'trm("run_time", secs = 20)', 'trm("perf_reached", level = 0.3)', 'trm("resolution", n = 7)', 'trm("stagnation", iters = 10, threshold = 0)', 'trm("none")'], answer: [0, 1, 2, 4, 5], explain: 'resolution is a grid-search tuner argument, not a terminator. Also: clock_time, combo.' },
-      { type: 'mc', q: 'Which tuner on the slides concentrated its evaluations efficiently around the promising region?', options: ['Grid search', 'Random search', 'GenSA', 'CMA-ES'], answer: 3, explain: 'CMA-ES moved efficiently towards the promising region (best CE 0.2742). GenSA was random with a tendency towards small cp.' },
+      { type: 'mc', q: 'Which tuner on the slides concentrated its evaluations efficiently around the promising region?', options: ['Grid search', 'Random search', 'GenSA', 'CMA-ES'], answer: 3, explain: 'CMA-ES moved efficiently towards the promising region (best CE 0.27). GenSA was random with a tendency towards small cp.' },
       { type: 'mc', q: 'Why must minsplit be redefined as p_dbl(1, 10, trafo = function(x) as.integer(round(x))) for GenSA?', options: ['GenSA cannot handle bounds', 'mlr3\'s GenSA implementation requires numeric parameters', 'rpart requires doubles', 'To apply a log scale'], answer: 1, explain: 'The slide: GenSA in mlr3tuning requires numeric parameters; the trafo converts back to integer.' },
       { type: 'tf', q: 'Random search can outperform grid search with the same budget when only a few hyperparameters strongly influence performance.', answer: true, explain: 'A k×k grid tests only k values of the important parameter; k² random points test k² distinct values (Bergstra & Bengio).', lens: { food: 'If only oven temperature matters, 16 random batches test 16 temperatures.', football: 'If only blitz rate matters, 16 random plans test 16 blitz rates.', moto: 'If only preload matters, 16 random setups try 16 preloads; a 4×4 grid only 4.' } },
       { type: 'mc', q: 'What is required to inspect the inner tuning results after resample()?', options: ['store_backends = TRUE', 'store_models = TRUE', 'instantiate the resampling', 'trm("none")'], answer: 1, explain: 'resample(task, auto.rpart, rsmp.cv, store_models = TRUE), then extract_inner_tuning_results(rr).' },

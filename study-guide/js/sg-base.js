@@ -36,7 +36,13 @@
   /** Linear scale: scale([d0,d1],[r0,r1])(x) */
   function scale(dom, ran) { const [d0, d1] = dom, [r0, r1] = ran; const f = x => r0 + (x - d0) / ((d1 - d0) || 1) * (r1 - r0); f.invert = y => d0 + (y - r0) / ((r1 - r0) || 1) * (d1 - d0); return f; }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-  function fmt(x, d = 2) { return Number.isFinite(x) ? (+x.toFixed(d)).toString() : String(x); }
+  /** fmt(x, d=2) — THE number formatter for anything shown to the user: rounds to at most d decimals
+      (default 2, the site-wide cap), strips trailing zeros ("0.5", "0.25", integers stay "3"), avoids "-0". */
+  function fmt(x, d = 2) { if (!Number.isFinite(x)) return String(x); const r = +x.toFixed(d); return (Object.is(r, -0) ? 0 : r).toString(); }
+  /** sig(x, s=2) — exception formatter for small values where 2-dp rounding would destroy the meaning
+      (0.0134 -> "0.013", 0.0016 -> "0.0016", lr 0.001): |x| >= 0.1 (or 0) behaves like fmt(x, 2); smaller
+      magnitudes keep s significant digits. Use ONLY for such values (tiny gains, p-values, probabilities, cp, sd). */
+  function sig(x, s = 2) { if (!Number.isFinite(x)) return String(x); if (x === 0 || Math.abs(x) >= 0.1) return fmt(x, 2); return (+x.toPrecision(s)).toString(); }
   /** Categorical colour n (1..6) as CSS var, usable in SVG fill/stroke */
   function color(n) { return `var(--c${((n - 1) % 6 + 6) % 6 + 1})`; }
 
@@ -86,5 +92,5 @@
     modules.push(m); modules.sort((a, b) => (a.order || 0) - (b.order || 0));
   }
 
-  window.SG = { h, svg, rng, randn, scale, esc, fmt, color, fig, slider, button, select, controls, lens, setLens, onLens, registerModule, modules, version: 1 };
+  window.SG = { h, svg, rng, randn, scale, esc, fmt, sig, color, fig, slider, button, select, controls, lens, setLens, onLens, registerModule, modules, version: 1 };
 })();

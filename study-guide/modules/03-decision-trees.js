@@ -168,7 +168,7 @@
     }, { height: 320, label: 'Impurity curves' });
     const upd = () => {
       const q = 1 - p;
-      out.innerHTML = `<div class="formula">p = ${SG.fmt(p, 2)}, 1−p = ${SG.fmt(q, 2)}<br>Gini: 1 − (${SG.fmt(p, 2)}² + ${SG.fmt(q, 2)}²) = <b>${SG.fmt(gini([p, q]), 4)}</b> &nbsp;(= 2p(1−p))<br>Entropy: −(${SG.fmt(p, 2)}·log₂${SG.fmt(p, 2)} + ${SG.fmt(q, 2)}·log₂${SG.fmt(q, 2)}) = <b>${SG.fmt(entropy([p, q]), 4)}</b><br>Misclassification: 1 − max(${SG.fmt(p, 2)}, ${SG.fmt(q, 2)}) = <b>${SG.fmt(misc([p, q]), 4)}</b></div>`;
+      out.innerHTML = `<div class="formula">p = ${SG.fmt(p, 2)}, 1−p = ${SG.fmt(q, 2)}<br>Gini: 1 − (${SG.fmt(p, 2)}² + ${SG.fmt(q, 2)}²) = <b>${SG.fmt(gini([p, q]))}</b> &nbsp;(= 2p(1−p))<br>Entropy: −(${SG.fmt(p, 2)}·log₂${SG.fmt(p, 2)} + ${SG.fmt(q, 2)}·log₂${SG.fmt(q, 2)}) = <b>${SG.fmt(entropy([p, q]))}</b><br>Misclassification: 1 − max(${SG.fmt(p, 2)}, ${SG.fmt(q, 2)}) = <b>${SG.fmt(misc([p, q]))}</b></div>`;
       f.redraw();
     };
     el.appendChild(SG.controls(SG.slider({ label: 'p (class-1 share)', min: 0, max: 1, step: 0.01, value: p, format: v => v.toFixed(2), onInput: v => { p = v; upd(); } })));
@@ -226,10 +226,10 @@
     }, { height: 420, label: 'Split finder' });
     const upd = () => {
       const z = stats(st.thr), L = lab(), nm = IMPNAME[crit], fx = st.f === 0 ? L.x1 : L.x2;
-      out.innerHTML = `<div class="formula">Parent t: ${z.P[0]} ${L.c[0]} / ${z.P[1]} ${L.c[1]} → i(t) = ${SG.fmt(z.ip, 4)} (${nm})<br>` +
-        `t<sub>L</sub> (${fx} &lt; ${SG.fmt(st.thr, 2)}): ${z.L[0]} / ${z.L[1]}, |t<sub>L</sub>| = ${z.nl} → i(t<sub>L</sub>) = ${SG.fmt(z.il, 4)}<br>` +
-        `t<sub>R</sub> (${fx} ≥ ${SG.fmt(st.thr, 2)}): ${z.R[0]} / ${z.R[1]}, |t<sub>R</sub>| = ${z.nr} → i(t<sub>R</sub>) = ${SG.fmt(z.ir, 4)}<br>` +
-        `Δi(s,t) = ${SG.fmt(z.ip, 4)} − ${z.nl}/${z.n}·${SG.fmt(z.il, 4)} − ${z.nr}/${z.n}·${SG.fmt(z.ir, 4)} = <b>${SG.fmt(z.gain, 4)}</b></div>`;
+      out.innerHTML = `<div class="formula">Parent t: ${z.P[0]} ${L.c[0]} / ${z.P[1]} ${L.c[1]} → i(t) = ${SG.fmt(z.ip)} (${nm})<br>` +
+        `t<sub>L</sub> (${fx} &lt; ${SG.fmt(st.thr, 2)}): ${z.L[0]} / ${z.L[1]}, |t<sub>L</sub>| = ${z.nl} → i(t<sub>L</sub>) = ${SG.fmt(z.il)}<br>` +
+        `t<sub>R</sub> (${fx} ≥ ${SG.fmt(st.thr, 2)}): ${z.R[0]} / ${z.R[1]}, |t<sub>R</sub>| = ${z.nr} → i(t<sub>R</sub>) = ${SG.fmt(z.ir)}<br>` +
+        `Δi(s,t) = ${SG.fmt(z.ip)} − ${z.nl}/${z.n}·${SG.fmt(z.il)} − ${z.nr}/${z.n}·${SG.fmt(z.ir)} = <b>${SG.sig(z.gain)}</b></div>`; // 2dp exception: small impurity decreases (e.g. 0.0134) keep 2 significant digits via SG.sig
       f.redraw();
     };
     const toThr = ev => { if (!sc) return; const r = f.svg.getBoundingClientRect(); const v = st.f === 0 ? sc.x.invert(ev.clientX - r.left) : sc.y.invert(ev.clientY - r.top); st.thr = Math.min(10, Math.max(0, v)); upd(); };
@@ -270,10 +270,10 @@
     const f2 = SG.fig(pb, (s, W, H) => drawTree(s, W, H, { root, isLeaf, highlight: k > 0 ? splits[k - 1] : null, classNames: ['4', '6', '8'], clsPrefix: 'Cyl: ', featNames: ['Displacement', 'Miles per Gallon'], featShort: ['disp', 'mpg'] }), { height: 320, label: 'Tree diagram' });
     const upd = () => {
       f1.redraw(); f2.redraw();
-      if (k === 0) status.innerHTML = `Root node: all 32 cars, counts 4/6/8 cyl = ${root.counts.join('/')}, Gini = ${SG.fmt(root.imp, 4)}. ${splits.length} split(s) available with these settings — press <b>Next split</b>.`;
+      if (k === 0) status.innerHTML = `Root node: all 32 cars, counts 4/6/8 cyl = ${root.counts.join('/')}, Gini = ${SG.fmt(root.imp)}. ${splits.length} split(s) available with these settings — press <b>Next split</b>.`;
       else {
         const t = splits[k - 1], sp = t.split, nm = sp.f === 0 ? 'disp' : 'mpg';
-        status.innerHTML = `Split ${k}/${splits.length}: node with n = ${t.n} (${t.counts.join('/')}, Gini ${SG.fmt(t.imp, 4)}) → <b>${nm} ${t.flip ? '≥' : '<'} ${SG.fmt(sp.thr, 2)}</b>, children ${(t.flip ? t.right : t.left).counts.join('/')} | ${(t.flip ? t.left : t.right).counts.join('/')}, Δi = ${SG.fmt(sp.gain, 4)}.` +
+        status.innerHTML = `Split ${k}/${splits.length}: node with n = ${t.n} (${t.counts.join('/')}, Gini ${SG.fmt(t.imp)}) → <b>${nm} ${t.flip ? '≥' : '<'} ${SG.fmt(sp.thr, 2)}</b>, children ${(t.flip ? t.right : t.left).counts.join('/')} | ${(t.flip ? t.left : t.right).counts.join('/')}, Δi = ${SG.sig(sp.gain)}.` + // 2dp exception: small impurity decreases (e.g. 0.0134) keep 2 significant digits via SG.sig
           (k === splits.length ? `<br>Done. Leaves stopped because: ${[...new Set(leaves(root).map(l => l.stop))].join(', ')}.` : '');
       }
     };
@@ -346,11 +346,11 @@
     const f2 = SG.fig(pb, (s, W, H) => drawPartition(s, W, H, { root, isLeaf: t => leafAt(t, rows[k].a), X: tr.X, y: tr.y, dom: [[0, 1], [0, 1]], xlab: 'x₁', ylab: 'x₂', xt: [0, 0.5, 1], yt: [0, 0.5, 1], r: 3.5 }), { height: 320, label: 'Pruned partition' });
     const upd = () => {
       const r = rows[k];
-      out.innerHTML = `Subtree T<sub>${k}</sub> of ${rows.length - 1}: α = ${SG.fmt(r.a, 4)} (rpart-style cp = α / R(root) = ${SG.fmt(r.cp, 4)}) → <b>${r.leaves} leaves</b>, training error ${SG.fmt(r.tr * 100, 1)}%, test error ${SG.fmt(r.te * 100, 1)}%.` +
+      out.innerHTML = `Subtree T<sub>${k}</sub> of ${rows.length - 1}: α = ${SG.fmt(r.a)} (rpart-style cp = α / R(root) = ${SG.sig(r.cp)}) → <b>${r.leaves} leaves</b>, training error ${SG.fmt(r.tr * 100, 1)}%, test error ${SG.fmt(r.te * 100, 1)}%.` + // 2dp exception: cp values are small (0.0x), SG.sig keeps 2 significant digits
         ` Best test error at ${rows[bestK].leaves} leaves (green line). Data have 15% label noise, so ~15% is the floor no tree can beat.`;
       f1.redraw(); f2.redraw();
     };
-    el.appendChild(SG.controls(SG.slider({ label: 'prune step (↑ = larger cp)', min: 0, max: rows.length - 1, value: 0, format: v => 'cp ≈ ' + SG.fmt(rows[v].cp, 3), onInput: v => { k = v; upd(); } })));
+    el.appendChild(SG.controls(SG.slider({ label: 'prune step (↑ = larger cp)', min: 0, max: rows.length - 1, value: 0, format: v => 'cp ≈ ' + SG.sig(rows[v].cp), onInput: v => { k = v; upd(); } }))); // 2dp exception: cp values are small (0.0x), SG.sig keeps 2 significant digits
     el.appendChild(out); upd();
     return () => { f1.destroy(); f2.destroy(); };
   }
@@ -369,7 +369,7 @@
         let xx = cx - bw / 2;
         c.forEach((v, i) => { const w = tot ? bw * v / tot : 0; g.appendChild(SG.svg('rect', { x: xx, y: cy, width: w, height: 26, fill: SG.color(i + 1), 'fill-opacity': 0.75 })); xx += w; });
         g.appendChild(T(cx, cy - 6, `${title}: ${c[0]} T / ${c[1]} F`));
-        g.appendChild(T(cx, cy + 44, `i = ${SG.fmt(imp(c), 4)}`, { attrs: { 'font-weight': 600 } }));
+        g.appendChild(T(cx, cy + 44, `i = ${SG.fmt(imp(c))}`, { attrs: { 'font-weight': 600 } }));
         s.appendChild(g);
       };
       const cx = W / 2, lx = W * 0.25, rx = W * 0.75;
@@ -382,8 +382,8 @@
     const upd = () => {
       const P = [st.la + st.ra, st.lb + st.rb], Lc = [st.la, st.lb], Rc = [st.ra, st.rb], imp = IMP[st.crit], n = sum(P);
       const nl = sum(Lc), nr = sum(Rc), d = n ? imp(P) - nl / n * imp(Lc) - nr / n * imp(Rc) : 0;
-      out.innerHTML = `<div class="formula">i(t) = ${fmtTerm(P)} = <b>${SG.fmt(imp(P), 4)}</b><br>i(t<sub>L</sub>) = ${fmtTerm(Lc)} = <b>${SG.fmt(imp(Lc), 4)}</b><br>i(t<sub>R</sub>) = ${fmtTerm(Rc)} = <b>${SG.fmt(imp(Rc), 4)}</b><br>` +
-        `Δi(s,t) = i(t) − |t<sub>L</sub>|/|t|·i(t<sub>L</sub>) − |t<sub>R</sub>|/|t|·i(t<sub>R</sub>) = ${SG.fmt(imp(P), 4)} − ${nl}/${n}·${SG.fmt(imp(Lc), 4)} − ${nr}/${n}·${SG.fmt(imp(Rc), 4)} = <b>${SG.fmt(d, 4)}</b></div>` +
+      out.innerHTML = `<div class="formula">i(t) = ${fmtTerm(P)} = <b>${SG.fmt(imp(P))}</b><br>i(t<sub>L</sub>) = ${fmtTerm(Lc)} = <b>${SG.fmt(imp(Lc))}</b><br>i(t<sub>R</sub>) = ${fmtTerm(Rc)} = <b>${SG.fmt(imp(Rc))}</b><br>` +
+        `Δi(s,t) = i(t) − |t<sub>L</sub>|/|t|·i(t<sub>L</sub>) − |t<sub>R</sub>|/|t|·i(t<sub>R</sub>) = ${SG.fmt(imp(P))} − ${nl}/${n}·${SG.fmt(imp(Lc))} − ${nr}/${n}·${SG.fmt(imp(Rc))} = <b>${SG.sig(d)}</b></div>` + // 2dp exception: small impurity decreases (e.g. 0.0134) keep 2 significant digits via SG.sig
         (st.crit === 'entropy' ? '<div class="note">Convention: 0·log₂0 := 0.</div>' : '');
       f.redraw();
     };
@@ -424,7 +424,7 @@
       s.appendChild(SG.svg('line', { x1: x(lo - pad), x2: x(z.s), y1: yy(z.ma), y2: yy(z.ma), stroke: 'var(--c1)', 'stroke-width': 2.5 }));
       s.appendChild(SG.svg('line', { x1: x(z.s), x2: x(hi + pad), y1: yy(z.mb), y2: yy(z.mb), stroke: 'var(--c2)', 'stroke-width': 2.5 }));
       xs.forEach((v, i) => { const c = v < z.s ? 0 : 1; s.appendChild(SG.svg('line', { x1: x(v), x2: x(v), y1: yy(y[i]), y2: yy(c ? z.mb : z.ma), stroke: SG.color(c + 1), 'stroke-opacity': 0.35 })); dot(s, x(v), yy(y[i]), c, 4); });
-      s.appendChild(T(x(z.s) + 4, m.t + 14, `${fname} < ${SG.fmt(z.s, 3)}`, { anchor: 'start', attrs: { 'font-weight': 600 } }));
+      s.appendChild(T(x(z.s) + 4, m.t + 14, `${fname} < ${SG.fmt(z.s)}`, { anchor: 'start', attrs: { 'font-weight': 600 } }));
     }, { height: 300, label: 'Regression split' });
     const f2 = SG.fig(pb, (s, W, H) => {
       const m = { l: 52, r: 10, t: 10, b: 38 }, ls = I.ls;
@@ -439,13 +439,13 @@
     let sl;
     const upd = () => {
       const z = I.ls[ki];
-      out.innerHTML = `<div class="formula">R1 = {${fname} &lt; ${SG.fmt(z.s, 3)}}: n = ${z.na}, ŷ<sub>R1</sub> = ${SG.fmt(z.ma, 2)} &nbsp;|&nbsp; R2 = {${fname} ≥ ${SG.fmt(z.s, 3)}}: n = ${z.nb}, ŷ<sub>R2</sub> = ${SG.fmt(z.mb, 2)}<br>SSR = Σ<sub>i∈R1</sub>(y<sub>i</sub> − ŷ<sub>R1</sub>)² + Σ<sub>i∈R2</sub>(y<sub>i</sub> − ŷ<sub>R2</sub>)² = <b>${SG.fmt(z.ssr, 2)}</b> &nbsp;(best for ${fname}: ${SG.fmt(I.ls[I.best].s, 3)} with SSR ${SG.fmt(I.ls[I.best].ssr, 2)})</div>`;
+      out.innerHTML = `<div class="formula">R1 = {${fname} &lt; ${SG.fmt(z.s)}}: n = ${z.na}, ŷ<sub>R1</sub> = ${SG.fmt(z.ma, 2)} &nbsp;|&nbsp; R2 = {${fname} ≥ ${SG.fmt(z.s)}}: n = ${z.nb}, ŷ<sub>R2</sub> = ${SG.fmt(z.mb, 2)}<br>SSR = Σ<sub>i∈R1</sub>(y<sub>i</sub> − ŷ<sub>R1</sub>)² + Σ<sub>i∈R2</sub>(y<sub>i</sub> − ŷ<sub>R2</sub>)² = <b>${SG.fmt(z.ssr, 2)}</b> &nbsp;(best for ${fname}: ${SG.fmt(I.ls[I.best].s)} with SSR ${SG.fmt(I.ls[I.best].ssr, 2)})</div>`;
       f1.redraw(); f2.redraw();
     };
-    const mkSl = () => SG.slider({ label: 'candidate #', min: 0, max: I.sp.length - 1, value: ki, format: v => SG.fmt(I.sp[v], 3), onInput: v => { ki = v; upd(); } });
+    const mkSl = () => SG.slider({ label: 'candidate #', min: 0, max: I.sp.length - 1, value: ki, format: v => SG.fmt(I.sp[v]), onInput: v => { ki = v; upd(); } });
     sl = mkSl();
     const ctr = SG.controls(SG.select({ label: 'Feature', options: Object.keys(FE).map(k => ({ value: k, label: k })), value: 'wt', onChange: v => { fname = v; I = info(v); ki = I.best; const n2 = mkSl(); ctr.replaceChild(n2, sl); sl = n2; upd(); } }), sl,
-      SG.button('Jump to best', () => { ki = I.best; const inp = sl.querySelector('input'); inp.value = ki; sl.querySelector('output').textContent = SG.fmt(I.sp[ki], 3); upd(); }, { kind: 'primary' }));
+      SG.button('Jump to best', () => { ki = I.best; const inp = sl.querySelector('input'); inp.value = ki; sl.querySelector('output').textContent = SG.fmt(I.sp[ki]); upd(); }, { kind: 'primary' }));
     el.appendChild(ctr); el.appendChild(out); upd();
     return () => { f1.destroy(); f2.destroy(); };
   }
@@ -515,7 +515,7 @@
         ids.forEach((i, k) => role(s, 'item', { x: tx + 8 + cs / 2 + (k % cols) * (cs + 4), y: ty + 44 + cs / 2 + Math.floor(k / cols) * (cs + 6), size: cs, state: S[i] ? 'bad' : 'good' }));
         const gi = gini(c);
         s.appendChild(T(tx + tw / 2, ty + th + 16, `${c[0]} ${w.good} · ${c[1]} ${w.bad}`, { size: 12 }));
-        s.appendChild(T(tx + tw / 2, ty + th + 34, n ? `Gini = ${SG.fmt(gi, 3)}` : 'empty', { size: 13, attrs: { 'font-weight': 700 } }));
+        s.appendChild(T(tx + tw / 2, ty + th + 34, n ? `Gini = ${SG.fmt(gi)}` : 'empty', { size: 13, attrs: { 'font-weight': 700 } }));
         // purity meter inside container (top right)
         const mw = Math.min(70, tw * 0.3);
         s.appendChild(SG.svg('rect', { x: tx + tw - mw - 8, y: ty + 12, width: mw, height: 8, rx: 4, fill: 'var(--grid)' }));
@@ -526,8 +526,8 @@
     const upd = () => {
       const L = cnt(true), R = cnt(false), P = [L[0] + R[0], L[1] + R[1]], n = 10, nl = L[0] + L[1], nr = R[0] + R[1];
       const ip = gini(P), il = gini(L), ir = gini(R), d = ip - nl / n * il - nr / n * ir, w = words();
-      texInto(out, `\\Delta i = \\underbrace{${SG.fmt(ip, 3)}}_{i(t)} - \\tfrac{${nl}}{${n}}\\cdot ${SG.fmt(il, 3)} - \\tfrac{${nr}}{${n}}\\cdot ${SG.fmt(ir, 3)} = \\mathbf{${SG.fmt(d, 3)}}`,
-        `Δi = ${SG.fmt(ip, 3)} − ${nl}/${n}·${SG.fmt(il, 3)} − ${nr}/${n}·${SG.fmt(ir, 3)} = <b>${SG.fmt(d, 3)}</b>`,
+      texInto(out, `\\Delta i = \\underbrace{${SG.fmt(ip)}}_{i(t)} - \\tfrac{${nl}}{${n}}\\cdot ${SG.fmt(il)} - \\tfrac{${nr}}{${n}}\\cdot ${SG.fmt(ir)} = \\mathbf{${SG.sig(d)}}`, // 2dp exception: small impurity decreases (e.g. 0.0134) keep 2 significant digits via SG.sig
+        `Δi = ${SG.fmt(ip)} − ${nl}/${n}·${SG.fmt(il)} − ${nr}/${n}·${SG.fmt(ir)} = <b>${SG.sig(d)}</b>`, // 2dp exception: small impurity decreases (e.g. 0.0134) keep 2 significant digits via SG.sig
         `<div>Parent row: ${P[0]} ${w.good} / ${P[1]} ${w.bad} → Gini ${SG.fmt(ip, 2)}. The red bar in each container is its impurity (full bar = 0.5, a 50/50 mix). ${d > 0.2 ? '<b>Strong split</b> — one container is (almost) pure.' : d < 0.02 ? 'This cut barely un-mixes anything.' : 'Some progress — try to find the best cut.'}</div>`);
       f.redraw();
     };
@@ -675,7 +675,7 @@
         TL(14, '0/0/14', '8 cyl', 2)]) },
     tree: { label: 'Tutorial Ex. 2: tree(mpg ~ .)', reg: true,
       root: TN('wt < 2.26', 32, 'dev 1126', 'ŷ 20.09', 20.09, [TL(6, 'dev 44.55', 'ŷ 30.07', 30.07),
-        TN('cyl < 7', 26, 'dev 346.6', 'ŷ 17.79', 17.79, [TN('cyl < 5', 12, 'dev 42.12', 'ŷ 20.92', 20.92, [TL(5, 'dev 5.968', 'ŷ 22.58', 22.58), TL(7, 'dev 12.68', 'ŷ 19.74', 19.74)]),
+        TN('cyl < 7', 26, 'dev 346.6', 'ŷ 17.79', 17.79, [TN('cyl < 5', 12, 'dev 42.12', 'ŷ 20.92', 20.92, [TL(5, 'dev 5.97', 'ŷ 22.58', 22.58), TL(7, 'dev 12.68', 'ŷ 19.74', 19.74)]),
           TN('hp < 192.5', 14, 'dev 85.20', 'ŷ 15.10', 15.10, [TL(7, 'dev 16.59', 'ŷ 16.79', 16.79), TL(7, 'dev 28.83', 'ŷ 13.41', 13.41)])])]) },
     rpart: { label: 'Tutorial Ex. 3: lrn("regr.rpart")', reg: true,
       root: TN('cyl ≥ 5', 32, 'dev 1126.05', 'ŷ 20.09', 20.09, [TN('hp ≥ 192.5', 21, 'dev 198.47', 'ŷ 16.65', 16.65, [TL(7, 'dev 28.83', 'ŷ 13.41', 13.41), TL(14, 'dev 59.87', 'ŷ 18.26', 18.26)]),
@@ -768,12 +768,12 @@
       s.appendChild(SG.svg('line', { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: 'var(--muted)' }));
       const gb = C[gBest.k][gBest.i];
       s.appendChild(SG.svg('line', { x1: m.l, x2: W - m.r, y1: y(gb.d), y2: y(gb.d), stroke: 'var(--good)', 'stroke-dasharray': '5 4' }));
-      s.appendChild(T(W - m.r, y(gb.d) - 5, `best of all features: ${gBest.k} < ${SG.fmt(gb.t, 2)} (Δi ${SG.fmt(gb.d, 3)})`.slice(0, small ? 34 : 80), { anchor: 'end', fill: 'var(--muted)' }));
+      s.appendChild(T(W - m.r, y(gb.d) - 5, `best of all features: ${gBest.k} < ${SG.fmt(gb.t, 2)} (Δi ${SG.fmt(gb.d)})`.slice(0, small ? 34 : 80), { anchor: 'end', fill: 'var(--muted)' }));
       cs.forEach((z, i) => {
         const x0 = m.l + i * bw + bw * 0.12, w0 = Math.max(1, bw * 0.76), hgt = Math.max(0, y(0) - y(Math.max(0, z.d)));
         const col = i === sel ? 'var(--accent)' : i === bi ? 'var(--good)' : 'var(--c1)';
         const r = SG.svg('rect', { x: x0, y: y(0) - hgt, width: w0, height: hgt, fill: col, 'fill-opacity': i === sel || i === bi ? 0.95 : 0.6, rx: 2, style: 'cursor:pointer' });
-        r.appendChild(SG.svg('title', {}, `${fn} < ${SG.fmt(z.t, 3)}: Δi = ${SG.fmt(z.d, 4)}`));
+        r.appendChild(SG.svg('title', {}, `${fn} < ${SG.fmt(z.t)}: Δi = ${SG.fmt(z.d)}`));
         r.addEventListener('click', () => { sel = i; sfx('click'); upd(); });
         s.appendChild(r);
         if (animate && d3) d3.select(r).attr('y', y(0)).attr('height', 0).transition().delay(i * 12).duration(380).attr('y', y(0) - hgt).attr('height', hgt);
@@ -785,8 +785,8 @@
     }, { height: 320, label: 'Impurity decrease per candidate threshold' });
     const upd = () => {
       const z = C[fn][sel];
-      texInto(out, `\\Delta i(\\text{${fn}} < ${SG.fmt(z.t, 2)}) = ${SG.fmt(ip, 4)} - \\tfrac{${z.nl}}{32}\\cdot ${SG.fmt(z.il, 4)} - \\tfrac{${z.nr}}{32}\\cdot ${SG.fmt(z.ir, 4)} = \\mathbf{${SG.fmt(z.d, 4)}}`,
-        `Δi(${fn} &lt; ${SG.fmt(z.t, 2)}) = ${SG.fmt(ip, 4)} − ${z.nl}/32·${SG.fmt(z.il, 4)} − ${z.nr}/32·${SG.fmt(z.ir, 4)} = <b>${SG.fmt(z.d, 4)}</b>`,
+      texInto(out, `\\Delta i(\\text{${fn}} < ${SG.fmt(z.t, 2)}) = ${SG.fmt(ip)} - \\tfrac{${z.nl}}{32}\\cdot ${SG.fmt(z.il)} - \\tfrac{${z.nr}}{32}\\cdot ${SG.fmt(z.ir)} = \\mathbf{${SG.fmt(z.d)}}`,
+        `Δi(${fn} &lt; ${SG.fmt(z.t, 2)}) = ${SG.fmt(ip)} − ${z.nl}/32·${SG.fmt(z.il)} − ${z.nr}/32·${SG.fmt(z.ir)} = <b>${SG.fmt(z.d)}</b>`,
         `<div>t<sub>L</sub> = ${z.L.join('/')} (4/6/8 cyl), t<sub>R</sub> = ${z.R.join('/')}. Green bar = best threshold for this feature; dashed line = best over all four features — that is the root split CART picks (disp &lt; 266.9, as on the slide). Click any bar.</div>`);
       f.redraw();
     };
@@ -856,7 +856,7 @@
     goals: [
       'Explain why a tree is called a tree and use root / inner node / leaf / branch / depth correctly.',
       'Compute p̂ₜ(Cₖ), Gini, entropy and misclassification impurity by hand for any node.',
-      'Compute the impurity decrease Δi(s,t) of a split and pick the best split (reproduce the fruit/Gini example: 0.0134 vs 0.48).',
+      'Compute the impurity decrease Δi(s,t) of a split and pick the best split (reproduce the fruit/Gini example: ≈ 0.013 vs 0.48).',
       'Describe recursive partitioning, the stopping criteria (pure node, maxdepth, minsplit/minbucket, minimal decrease cp, χ²-test) and how they shape the tree.',
       'Explain overfitting of trees and how cost-complexity pruning trades tree size against error.',
       'Implement the first split of a regression tree with SSR (Tutorial Ex. 1) and read tree/rpart print-outs (Ex. 2–3).',
@@ -880,7 +880,8 @@
 <p><b>Reminder: classification.</b> Given (training) data</p>
 <div class="formula" data-label="Training data: n observations × (p features + 1 target)" data-tex="Z = \\begin{bmatrix} X_{11} & \\cdots & X_{1p} & Y_1 \\\\ \\vdots & \\ddots & \\vdots & \\vdots \\\\ X_{n1} & \\cdots & X_{np} & Y_n \\end{bmatrix} \\in \\mathbb{R}^{n \\times (p+1)}">Z = [X<sub>11</sub> … X<sub>1p</sub> Y<sub>1</sub>; … ; X<sub>n1</sub> … X<sub>np</sub> Y<sub>n</sub>] ∈ ℝ<sup>n×(p+1)</sup></div>
 <p>with features (input vectors) X<sub>i1</sub>, …, X<sub>ip</sub> ∈ ℝ, i = 1, …, n, and target variable Y<sub>i</sub> ∈ {C<sub>1</sub>, …, C<sub>G</sub>} (G classes; also called response or outcome).</p>
-<p><b>Goal:</b> find a model f : ℝ<sup>p</sup> → {C<sub>1</sub>, …, C<sub>G</sub>} such that f(x<sub>i1</sub>, …, x<sub>ip</sub>) = y<sub>i</sub>.</p>`,
+<p><b>Goal:</b> find a model f : ℝ<sup>p</sup> → {C<sub>1</sub>, …, C<sub>G</sub>} such that f(x<sub>i1</sub>, …, x<sub>ip</sub>) = y<sub>i</sub>.</p>
+<div class="note">🏰 <b>Dresden aside:</b> A decision tree works like asking a Dresden tram driver for directions: one yes/no question at a time until you reach your stop (a leaf).</div>`,
         food: `<p>Learners are an apprentice’s training styles: cook the most-ordered dish (majority vote), copy the most similar past order (nearest neighbour), or follow a yes/no flowchart (a <b>decision tree</b>). Z is the order book: one row per order, p columns of properties (X), last column the right dish category (Y, one of G). f maps a new order to its category.</p>`,
         football: `<p>Learners are different analysts: one always predicts the most common play (majority vote), one finds the most similar past snap (nearest neighbour), one builds a yes/no <b>call sheet</b> (decision tree). Z is the play-by-play log: one row per snap, p feature columns (down, distance …), target Y (run or pass, G = 2). f maps a new situation to a play call.</p>`,
         moto: `<p>Learners are ways to train an inspector: fail whatever failed most often (majority vote), judge like the most similar past bike (nearest neighbour), or follow the wall flowchart (a <b>decision tree</b>). Z is the logbook: n bikes, p measurements (X), verdict Y ∈ {passed, failed} (G = 2); f turns measurements into a verdict. Where it breaks: real inspectors use judgement that never reached the logbook.</p>`,
@@ -971,11 +972,11 @@
       {
         id: 'math-foundations', title: 'Mathematical foundations for split criteria',
         tldr: "Split criteria are built on class proportions p̂ₜ(Cₖ) within a node, which always sum to 1.",
-        check: { type: 'mc', q: "The mtcars root has 11/7/14 cars with 4/6/8 cylinders. What is p̂(8 cyl)?", options: ["14/18 = 0.778","11/32 = 0.344","1/3","14/32 = 0.4375"], answer: 3, explain: "p̂ₜ(Cₖ) = count of class Cₖ in the node divided by |t| = 14/32." },
+        check: { type: 'mc', q: "The mtcars root has 11/7/14 cars with 4/6/8 cylinders. What is p̂(8 cyl)?", options: ["14/18 ≈ 0.78","11/32 ≈ 0.34","1/3","14/32 ≈ 0.44"], answer: 3, explain: "p̂ₜ(Cₖ) = count of class Cₖ in the node divided by |t| = 14/32." },
         html: `<p>Most criteria rely on the <b>proportion</b> (relative frequency) of observations of class C<sub>k</sub> in the current node t:</p>
 <div class="formula" data-label="Proportion of class Cₖ in node t" data-tex="\\hat{p}_t(C_k) = \\frac{1}{|t|} \\sum_{x_i \\in t} \\mathbb{1}(y_i = C_k), \\qquad C_k = C_1, \\dots, C_G">p̂<sub>t</sub>(C<sub>k</sub>) = (1/|t|) · Σ<sub>x<sub>i</sub> ∈ t</sub> 𝟙(y<sub>i</sub> = C<sub>k</sub>), &nbsp; C<sub>k</sub> = C<sub>1</sub>, …, C<sub>G</sub></div>
 <p>Here 𝟙 is the <b>indicator function</b>: 𝟙(condition) = 1 if the condition is true, 0 if it is false. |t| is the number of observations in node t.</p>
-<p>Example: root of mtcars with 11/7/14 cars → p̂(4 cyl) = 11/32 = 0.344, p̂(6) = 7/32 = 0.219, p̂(8) = 14/32 = 0.4375. The proportions always sum to 1.</p>`,
+<p>Example: root of mtcars with 11/7/14 cars → p̂(4 cyl) = 11/32 ≈ 0.34, p̂(6) = 7/32 ≈ 0.22, p̂(8) = 14/32 ≈ 0.44. The proportions always sum to 1.</p>`,
         food: `<p>p̂<sub>t</sub>(apple) = the fraction of apples in this bowl: score each fruit 1 if apple, 0 otherwise (the indicator), add up, divide by the bowl’s size |t|. A bowl of 6 apples and 2 pears: p̂(apple) = 6/8 = 0.75, p̂(pear) = 0.25; the shares always sum to 1. Every impurity score takes these shares as its ingredients.</p>`,
         football: `<p>p̂<sub>t</sub>(pass) = share of passes in this film group: tally 1 per pass, 0 per run (the indicator), divide by the number of snaps |t|. 20 third-down snaps with 15 passes: p̂(pass) = 0.75, p̂(run) = 0.25; the tendencies always sum to 1. Gini and entropy need only this tendency sheet.</p>`,
         moto: `<p>p̂<sub>t</sub>(failed) = share of failed bikes in bay t: tick 1 per failed bike, 0 per passed one (the indicator), add up, divide by the bay’s size |t|. A bay of 12 bikes with 3 failed: p̂(failed) = 3/12 = 0.25, p̂(passed) = 0.75; the shares always sum to 1.</p>`,
@@ -1110,16 +1111,16 @@ split quality: SSR = Σ<sub>i: x<sub>i</sub>∈R<sub>1</sub></sub>(y<sub>i</sub>
 <div class="formula" data-label="Step 1: Gini of the root (3 fruits, 2 non-fruits)" data-tex="i(\\text{root}) = 1 - \\Bigl(\\bigl(\\tfrac{3}{5}\\bigr)^2 + \\bigl(\\tfrac{2}{5}\\bigr)^2\\Bigr) = 1 - (0.36 + 0.16) = 0.48">i(root) = 1 − ( (3/5)² + (2/5)² ) = 1 − (0.36 + 0.16) = 0.48</div>
 <p><b>Step 2 — identify the best split option:</b> Δi(color = green, root) = ? and Δi(size = small, root) = ?</p>
 <p><b>color = green?</b> → left (green): T, F; right (red): T, T, F</p>
-<div class="formula" data-label="Split color = green?" data-tex="\\begin{aligned} i(\\text{root}_l) &= 1 - 0.25 - 0.25 = 0.5 \\\\ i(\\text{root}_r) &= 1 - \\bigl(\\tfrac{2}{3}\\bigr)^2 - \\bigl(\\tfrac{1}{3}\\bigr)^2 = 0.4444 \\\\ \\Delta i(\\text{color = green}, \\text{root}) &= 0.48 - \\tfrac{2}{5}\\cdot i(\\text{root}_l) - \\tfrac{3}{5}\\cdot i(\\text{root}_r) = 0.48 - 0.2 - 0.2667 = \\mathbf{0.0134} \\end{aligned}">i(root<sub>l</sub>) = 1 − 0.25 − 0.25 = 0.5<br>i(root<sub>r</sub>) = 1 − (2/3)² − (1/3)² = 0.4444<br>Δi(color = green, root) = 0.48 − 2/5 · i(root<sub>l</sub>) − 3/5 · i(root<sub>r</sub>) = 0.48 − 0.2 − 0.2667 = <b>0.0134</b></div>
+<div class="formula" data-label="Split color = green?" data-tex="\\begin{aligned} i(\\text{root}_l) &= 1 - 0.25 - 0.25 = 0.5 \\\\ i(\\text{root}_r) &= 1 - \\bigl(\\tfrac{2}{3}\\bigr)^2 - \\bigl(\\tfrac{1}{3}\\bigr)^2 = \\tfrac{4}{9} \\approx 0.44 \\\\ \\Delta i(\\text{color = green}, \\text{root}) &= 0.48 - \\tfrac{2}{5}\\cdot i(\\text{root}_l) - \\tfrac{3}{5}\\cdot i(\\text{root}_r) = 0.48 - 0.2 - \\tfrac{4}{15} \\approx \\mathbf{0.013} \\end{aligned}">i(root<sub>l</sub>) = 1 − 0.25 − 0.25 = 0.5<br>i(root<sub>r</sub>) = 1 − (2/3)² − (1/3)² = 4/9 ≈ 0.44<br>Δi(color = green, root) = 0.48 − 2/5 · i(root<sub>l</sub>) − 3/5 · i(root<sub>r</sub>) = 0.48 − 0.2 − 4/15 ≈ <b>0.013</b></div>
 <p><b>size = small?</b> → the two small objects are both non-fruits, the three large ones are all fruits: both children are pure.</p>
 <div class="formula" data-label="Split size = small? (both children pure)" data-tex="\\begin{aligned} i(\\text{root}_l) &= 1 - 1 - 0 = 0, \\qquad i(\\text{root}_r) = 1 - 0 - 1 = 0 \\\\ \\Delta i(\\text{size = small}, \\text{root}) &= 0.48 - \\tfrac{3}{5}\\cdot i(\\text{root}_l) - \\tfrac{2}{5}\\cdot i(\\text{root}_r) = \\mathbf{0.48} \\end{aligned}">i(root<sub>l</sub>) = 1 − 1 − 0 = 0 &nbsp;&nbsp; i(root<sub>r</sub>) = 1 − 0 − 1 = 0<br>Δi(size = small, root) = 0.48 − 3/5 · i(root<sub>l</sub>) − 2/5 · i(root<sub>r</sub>) = <b>0.48</b></div>
 <p>⇒ <b>choose the 2nd split (size = small) as root node</b>, as it has the largest decrease of impurity (it even removes all impurity).</p>
-<p><b>Why do we not check Δi(color = red, root)?</b> Because color is binary here: “color = red?” produces exactly the same two groups as “color = green?”, only with left and right swapped — Δi is identical (0.0134). For a binary split, testing one level is enough.</p>
-<div class="note">Slide detail: the slide’s size-tree drawing shows the children as “T,T,T” | “F,F” with weights 3/5 and 2/5 (i.e. listed as fruit | non-fruit). From the table, the <em>small</em> objects are the two non-fruits. Since both children are pure, the weighting order does not change the result: Δi = 0.48 either way. Exact arithmetic gives 0.48 − 0.2 − 0.26667 = 0.01333; the slide’s 0.0134 comes from using the rounded 0.4444 (0.48 − 0.2 − 0.26664 = 0.01336). Both are fine.</div>`,
+<p><b>Why do we not check Δi(color = red, root)?</b> Because color is binary here: “color = red?” produces exactly the same two groups as “color = green?”, only with left and right swapped — Δi is identical (≈ 0.013). For a binary split, testing one level is enough.</p>
+<div class="note">Slide detail: the slide’s size-tree drawing shows the children as “T,T,T” | “F,F” with weights 3/5 and 2/5 (i.e. listed as fruit | non-fruit). From the table, the <em>small</em> objects are the two non-fruits. Since both children are pure, the weighting order does not change the result: Δi = 0.48 either way. Exact arithmetic gives 0.48 − 0.2 − 4/15 = 1/75 ≈ 0.013; the slide’s 0.0134 comes from rounding i(root<sub>r</sub>) = 4/9 to four decimals before subtracting. Both are fine.</div>`,
         food: `<p>Five items, 3 fruit and 2 not. “Is it green?” leaves one bowl half fruit and one ⅔ fruit, still messy (Δi ≈ 0.013). “Is it small?” gives one all-non-fruit bowl and one all-fruit bowl (Δi = 0.48, all mess removed), so it tops the flowchart. “Is it red?” would only swap the bowls of the green question.</p>`,
         football: `<p>Five snaps, 3 passes and 2 runs (root Gini 0.48). Check A, “Is the TE lined up tight?”, leaves mixed groups (Δi ≈ 0.013). Check B, “Is it short yardage?”, separates runs from passes perfectly (Δi = 0.48) and tops the call sheet. Asking “Is the TE <em>not</em> tight?” would just mirror check A: same groups, same score.</p>`,
         moto: `<p>Five bikes: 3 passed, 2 failed (root Gini 0.48). Test A, “Is the paint green?”, leaves both rows mixed (½ and ⅔ passed, Δi ≈ 0.013). Test B, “Is the tread small (worn)?”, puts the 2 failed bikes in one bay and the 3 passed in the other (both pure, Δi = 0.48) and tops the flowchart. “Is the paint red?” would only swap test A’s rows.</p>`,
-        keyPoints: ['i(root) = 1 − (3/5)² − (2/5)² = 0.48.', 'color = green: children 0.5 and 0.4444 → Δi = 0.0134.', 'size = small: pure children → Δi = 0.48 → chosen as root split.', 'color = red is the mirror of color = green → same Δi, no need to check.'],
+        keyPoints: ['i(root) = 1 − (3/5)² − (2/5)² = 0.48.', 'color = green: children 0.5 and 4/9 ≈ 0.44 → Δi ≈ 0.013.', 'size = small: pure children → Δi = 0.48 → chosen as root split.', 'color = red is the mirror of color = green → same Δi, no need to check.'],
         viz: [{ title: 'Impurity calculator with worked formula', caption: 'Set the child class counts and follow the worked formula; presets reproduce the slide’s two splits and the banana example.', mount: vizCalc }]
       },
       /* -------------------------------------------------- 14 */
@@ -1200,15 +1201,15 @@ split quality: SSR = Σ<sub>i: x<sub>i</sub>∈R<sub>1</sub></sub>(y<sub>i</sub>
 <h4>Tutorial Ex. 2 — package <code>tree</code> (regression on mpg)</h4>
 <p><code>tree.mtcars &lt;- tree(mpg ~ ., data = mtcars)</code> prints <code>node), split, n, deviance, yval</code>; <b><code>*</code> denotes a terminal node (leaf)</b>. deviance = SSR in the node; yval = mean mpg (prediction).</p>
 <table><tr><th>node</th><th>split</th><th>n</th><th>deviance</th><th>yval</th></tr>
-<tr><td>1</td><td>root</td><td>32</td><td>1126.000</td><td>20.09</td></tr>
-<tr><td>2</td><td>wt &lt; 2.26</td><td>6</td><td>44.550</td><td>30.07 *</td></tr>
-<tr><td>3</td><td>wt &gt; 2.26</td><td>26</td><td>346.600</td><td>17.79</td></tr>
-<tr><td>6</td><td>cyl &lt; 7</td><td>12</td><td>42.120</td><td>20.92</td></tr>
-<tr><td>12</td><td>cyl &lt; 5</td><td>5</td><td>5.968</td><td>22.58 *</td></tr>
-<tr><td>13</td><td>cyl &gt; 5</td><td>7</td><td>12.680</td><td>19.74 *</td></tr>
-<tr><td>7</td><td>cyl &gt; 7</td><td>14</td><td>85.200</td><td>15.10</td></tr>
-<tr><td>14</td><td>hp &lt; 192.5</td><td>7</td><td>16.590</td><td>16.79 *</td></tr>
-<tr><td>15</td><td>hp &gt; 192.5</td><td>7</td><td>28.830</td><td>13.41 *</td></tr></table>
+<tr><td>1</td><td>root</td><td>32</td><td>1126</td><td>20.09</td></tr>
+<tr><td>2</td><td>wt &lt; 2.26</td><td>6</td><td>44.55</td><td>30.07 *</td></tr>
+<tr><td>3</td><td>wt &gt; 2.26</td><td>26</td><td>346.6</td><td>17.79</td></tr>
+<tr><td>6</td><td>cyl &lt; 7</td><td>12</td><td>42.12</td><td>20.92</td></tr>
+<tr><td>12</td><td>cyl &lt; 5</td><td>5</td><td>5.97</td><td>22.58 *</td></tr>
+<tr><td>13</td><td>cyl &gt; 5</td><td>7</td><td>12.68</td><td>19.74 *</td></tr>
+<tr><td>7</td><td>cyl &gt; 7</td><td>14</td><td>85.2</td><td>15.10</td></tr>
+<tr><td>14</td><td>hp &lt; 192.5</td><td>7</td><td>16.59</td><td>16.79 *</td></tr>
+<tr><td>15</td><td>hp &gt; 192.5</td><td>7</td><td>28.83</td><td>13.41 *</td></tr></table>
 <p>Node numbering: children of node k are 2k and 2k+1.</p>
 <p>(c) <b>Not all features are used</b> — only <code>wt</code>, <code>cyl</code>, <code>hp</code>: a tree picks the features that give the largest SSR reduction at each split (<b>automatic feature selection</b>). The first split equals our hand-made <code>get_first_split()</code> result (wt, 2.26).</p>
 <h4>Tutorial Ex. 3 — <code>rpart</code> via mlr3</h4>
@@ -1266,7 +1267,7 @@ split quality: SSR = Σ<sub>i: x<sub>i</sub>∈R<sub>1</sub></sub>(y<sub>i</sub>
       { q: 'Two requirements for an impurity measure', a: 'Maximal when all classes are equally likely in the node; minimal when all observations belong to one class.' },
       { q: 'Maximum Gini / entropy for 2 classes', a: 'Gini 0.5, entropy 1 (both at p = 0.5); misclassification 0.5' },
       { q: 'Root Gini in the slide fruit example (3 true, 2 false)', a: '1 − (3/5)² − (2/5)² = 0.48' },
-      { q: 'Δi(color = green) vs Δi(size = small) in the fruit example', a: '0.0134 vs 0.48 → size = small is chosen as root split' },
+      { q: 'Δi(color = green) vs Δi(size = small) in the fruit example', a: '≈ 0.013 vs 0.48 → size = small is chosen as root split' },
       { q: 'Why not check color = red?', a: 'It produces the same two groups as color = green (swapped) → identical Δi.' },
       { q: 'Root / leaf definitions (slide)', a: 'Root: set of observations before the first decision. Leaf: set of observations after the last decision.' },
       { q: 'Which branch is TRUE on the slides?', a: 'Left = TRUE, right = FALSE.' },
@@ -1287,13 +1288,13 @@ split quality: SSR = Σ<sub>i: x<sub>i</sub>∈R<sub>1</sub></sub>(y<sub>i</sub>
       { q: 'Regression tree impurity', a: 'Squared error around node mean (variance / SSR); split minimizes SSR of the two children.' }
     ],
     quiz: [
-      { type: 'num', q: 'A node contains 3 objects of class “true” and 2 of class “false”. Compute its Gini impurity (2 decimals).', answer: 0.48, tolerance: 0.005, explain: '1 − (3/5)² − (2/5)² = 1 − 0.36 − 0.16 = 0.48.', lens: { food: 'A bowl with 3 apples and 2 pears.', football: '3 passes and 2 runs in a film group.', moto: 'A row of 5 bikes: 3 passed, 2 failed inspection.' } },
-      { type: 'num', q: 'Fruit example: split color = green gives left (T,F) and right (T,T,F); root Gini 0.48. Compute Δi (3 decimals).', answer: 0.0133, tolerance: 0.0015, explain: 'i(L) = 0.5, i(R) = 1 − 4/9 − 1/9 = 0.4444. Δi = 0.48 − 2/5·0.5 − 3/5·0.4444 = 0.48 − 0.2 − 0.2667 ≈ 0.013 (slide: 0.0134).', lens: { food: '“Is it green?” leaves one bowl half fruit and one two-thirds fruit — still messy.', football: 'A check that leaves both film groups still mixed barely helps.', moto: 'Test “paint green?” leaves both rows of bikes mixed — small Δi.' } },
-      { type: 'num', q: 'Compute the entropy impurity (log₂) of a node with 3 vs 2 observations (3 decimals).', answer: 0.971, tolerance: 0.002, explain: '−(0.6·log₂0.6 + 0.4·log₂0.4) = −(0.6·(−0.737) + 0.4·(−1.322)) = 0.442 + 0.529 = 0.971.', lens: { food: 'How many yes/no questions to guess a random item from a 3-apple/2-pear bowl?', football: 'How unpredictable is a group of 3 passes and 2 runs?', moto: 'How many yes/no questions to guess a random bike’s verdict in a 3-passed/2-failed row?' } },
-      { type: 'num', q: 'mtcars root node has 11 / 7 / 14 cars with 4 / 6 / 8 cylinders. Compute its Gini impurity (3 decimals).', answer: 0.643, tolerance: 0.002, explain: '1 − (11² + 7² + 14²)/32² = 1 − 366/1024 = 0.643.' },
-      { type: 'num', q: 'mtcars root (11/7/14): misclassification impurity? (4 decimals)', answer: 0.5625, tolerance: 0.001, explain: '1 − max p = 1 − 14/32 = 0.5625.' },
-      { type: 'num', q: 'mtcars root (Gini 0.6426) is split by disp < 266.9 into 11/7/0 (n = 18) and 0/0/14. Compute Δi (2 decimals).', answer: 0.38, tolerance: 0.01, explain: 'i(L) = 1 − (121 + 49)/324 = 0.4753, i(R) = 0. Δi = 0.6426 − 18/32·0.4753 − 0 = 0.6426 − 0.2674 = 0.375 ≈ 0.38.', lens: { food: 'One bowl becomes pure — weight the other bowl by its share 18/32.', football: 'One film group is pure; weight the other by its 18 of 32 snaps.', moto: 'One garage bay is pure (14 big-engine vehicles); weight the other by 18/32.' } },
-      { type: 'num', q: 'What is the maximal Gini impurity for G = 4 classes? (2 decimals)', answer: 0.75, tolerance: 0.005, explain: 'All p = 1/4: 1 − 4·(1/16) = 1 − 1/G = 0.75.' },
+      { type: 'num', q: 'A node contains 3 objects of class “true” and 2 of class “false”. Compute its Gini impurity (2 decimals).', answer: 0.48, tolerance: 0.01, explain: '1 − (3/5)² − (2/5)² = 1 − 0.36 − 0.16 = 0.48.', lens: { food: 'A bowl with 3 apples and 2 pears.', football: '3 passes and 2 runs in a film group.', moto: 'A row of 5 bikes: 3 passed, 2 failed inspection.' } },
+      { type: 'num', q: 'Fruit example: split color = green gives left (T,F) and right (T,T,F); root Gini 0.48. Compute Δi (2 significant digits, e.g. 0.0xx).', answer: 0.013, tolerance: 0.002 /* 2dp exception: tiny Δi, 2 significant digits */, explain: 'i(L) = 0.5, i(R) = 1 − 4/9 − 1/9 = 4/9 ≈ 0.44. Δi = 0.48 − 2/5·0.5 − 3/5·4/9 = 0.48 − 0.2 − 4/15 ≈ 0.013 (slide: 0.0134).', lens: { food: '“Is it green?” leaves one bowl half fruit and one two-thirds fruit — still messy.', football: 'A check that leaves both film groups still mixed barely helps.', moto: 'Test “paint green?” leaves both rows of bikes mixed — small Δi.' } },
+      { type: 'num', q: 'Compute the entropy impurity (log₂) of a node with 3 vs 2 observations (round to 2 decimals).', answer: 0.97, tolerance: 0.01, explain: '−(0.6·log₂0.6 + 0.4·log₂0.4) ≈ −(0.6·(−0.74) + 0.4·(−1.32)) ≈ 0.44 + 0.53 = 0.97.', lens: { food: 'How many yes/no questions to guess a random item from a 3-apple/2-pear bowl?', football: 'How unpredictable is a group of 3 passes and 2 runs?', moto: 'How many yes/no questions to guess a random bike’s verdict in a 3-passed/2-failed row?' } },
+      { type: 'num', q: 'mtcars root node has 11 / 7 / 14 cars with 4 / 6 / 8 cylinders. Compute its Gini impurity (round to 2 decimals).', answer: 0.64, tolerance: 0.01, explain: '1 − (11² + 7² + 14²)/32² = 1 − 366/1024 ≈ 0.64.' },
+      { type: 'num', q: 'mtcars root (11/7/14): misclassification impurity? (round to 2 decimals)', answer: 0.56, tolerance: 0.01, explain: '1 − max p = 1 − 14/32 = 18/32 ≈ 0.56.' },
+      { type: 'num', q: 'mtcars root (Gini 1 − 366/1024 ≈ 0.64) is split by disp < 266.9 into 11/7/0 (n = 18) and 0/0/14. Compute Δi (2 decimals).', answer: 0.38, tolerance: 0.01, explain: 'i(L) = 1 − (121 + 49)/324 ≈ 0.48, i(R) = 0. Δi = i(root) − 18/32·i(L) − 0 ≈ 0.64 − 0.27 ≈ 0.38 (keep full precision until the end; rounding the intermediates first gives 0.37, also accepted).', lens: { food: 'One bowl becomes pure — weight the other bowl by its share 18/32.', football: 'One film group is pure; weight the other by its 18 of 32 snaps.', moto: 'One garage bay is pure (14 big-engine vehicles); weight the other by 18/32.' } },
+      { type: 'num', q: 'What is the maximal Gini impurity for G = 4 classes? (2 decimals)', answer: 0.75, tolerance: 0.01, explain: 'All p = 1/4: 1 − 4·(1/16) = 1 − 1/G = 0.75.' },
       { type: 'mc', q: 'Which criterion does CART use?', options: ['Entropy', 'Gini impurity', 'χ²-test', 'Misclassification rate'], answer: 1, explain: 'CART uses Gini; C4.5 uses entropy; CHAID uses the χ²-test.' },
       { type: 'mc', q: 'Which tree type uses the χ²-test?', options: ['CART', 'C4.5', 'CHAID', 'rpart'], answer: 2, explain: 'CHAID = CHI-squared Automatic Interaction Detection.' },
       { type: 'mc', q: 'In the fruit example, why is Δi(color = red, root) not computed?', options: ['Red objects are always fruits', 'It gives the same partition as color = green (mirrored), so the same Δi', 'Gini cannot handle the value red', 'Because red is the majority value'], answer: 1, explain: 'For a binary feature, “red?” and “green?” split into identical groups with left/right swapped.' },

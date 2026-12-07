@@ -78,7 +78,7 @@
       // sigma circle around current
       const rad = Math.abs(sx(LO + sigma) - sx(LO));
       ov.appendChild(SG.svg('circle', { cx: sx(x[0]), cy: sy(x[1]), r: rad, fill: 'none', stroke: 'var(--accent)', 'stroke-dasharray': '4 3' }));
-      info.innerHTML = `k = <b>${k}</b> · parent x<sub>k</sub> = (${SG.fmt(x[0], 2)}, ${SG.fmt(x[1], 2)}) · f(x<sub>k</sub>) = <b>${SG.fmt(fx, 3)}</b> · σ = ${SG.fmt(sigma, 3)} · success rate = ${k ? SG.fmt(100 * succTotal / k, 0) : 0}%` +
+      info.innerHTML = `k = <b>${k}</b> · parent x<sub>k</sub> = (${SG.fmt(x[0], 2)}, ${SG.fmt(x[1], 2)}) · f(x<sub>k</sub>) = <b>${SG.fmt(fx)}</b> · σ = ${SG.fmt(sigma)} · success rate = ${k ? SG.fmt(100 * succTotal / k, 0) : 0}%` +
         (last ? (last.ok ? ' · last offspring <b style="color:var(--good)">accepted</b>' : ' · last offspring <b style="color:var(--bad)">rejected (✕)</b>') : '');
       if (chart) chart.redraw();
     }
@@ -89,7 +89,7 @@
       const g = grid(st.fn), cw = side / g.N;
       for (let i = 0; i < g.N; i++) for (let j = 0; j < g.N; j++) {
         const t = (g.vals[i * g.N + j] - g.mn) / (g.mx - g.mn || 1);
-        s.appendChild(SG.svg('rect', { x: ox + i * cw, y: oy + side - (j + 1) * cw, width: cw + 0.6, height: cw + 0.6, fill: 'var(--c1)', 'fill-opacity': SG.fmt(0.08 + 0.85 * t, 3) }));
+        s.appendChild(SG.svg('rect', { x: ox + i * cw, y: oy + side - (j + 1) * cw, width: cw + 0.6, height: cw + 0.6, fill: 'var(--c1)', 'fill-opacity': SG.fmt(0.08 + 0.85 * t) }));
       }
       s.appendChild(SG.svg('rect', { x: ox, y: oy, width: side, height: side, fill: 'none', stroke: 'var(--grid)' }));
       if (W >= 520) { s.appendChild(txt(ox + 4, oy + side - 6, 'light = low f (good, minimising)', { 'font-size': 12 })); }
@@ -176,7 +176,7 @@
       const mean = pop.reduce((a, b) => a + b.f, 0) / pop.length;
       const nSurv = offs.filter(o => pop.includes(o)).length;
       info.innerHTML = (!st.plus && st.lambda < st.mu) ? '<b>(μ,λ) needs λ ≥ μ</b> — otherwise you cannot pick μ survivors from only λ offspring. Raise λ or switch to (μ+λ).' :
-        `generation g = <b>${gen}</b> · best f = <b>${SG.fmt(best.f, 3)}</b> at x = ${SG.fmt(best.x, 2)} · mean f = ${SG.fmt(mean, 3)} · offspring that survived: ${nSurv}/${offs.length} · strategy ${st.plus ? '(μ+λ): survivors from P ∪ P′ (elitist)' : '(μ,λ): survivors only from P′ (parents die)'}`;
+        `generation g = <b>${gen}</b> · best f = <b>${SG.fmt(best.f)}</b> at x = ${SG.fmt(best.x, 2)} · mean f = ${SG.fmt(mean)} · offspring that survived: ${nSurv}/${offs.length} · strategy ${st.plus ? '(μ+λ): survivors from P ∪ P′ (elitist)' : '(μ,λ): survivors only from P′ (parents die)'}`;
       F.redraw();
     }
     upd();
@@ -247,7 +247,7 @@
       });
     }, { height: 280, label: 'bitstring crossover and mutation' });
     function upd() {
-      info.innerHTML = `Fitness: <b>${P.name}</b> (maximise). ${st.mode === 'one' ? `1-point crossover after position ${cut}: offspring 1 = parent 1[1..${cut}] + parent 2[${cut + 1}..${P.n}], offspring 2 the other way round.` : 'Uniform crossover: the mask picks, for every gene, which parent offspring 1 inherits from; offspring 2 is the complement.'} Bit-flip mutation: each bit flips independently with p = ${SG.fmt(st.p, 3)} → expected ${SG.fmt(st.p * P.n, 2)} flips per offspring, P(no flip) = (1−p)<sup>n</sup> = ${SG.fmt(Math.pow(1 - st.p, P.n), 3)}. Red-framed bits were flipped. Click parent bits to edit them.`;
+      info.innerHTML = `Fitness: <b>${P.name}</b> (maximise). ${st.mode === 'one' ? `1-point crossover after position ${cut}: offspring 1 = parent 1[1..${cut}] + parent 2[${cut + 1}..${P.n}], offspring 2 the other way round.` : 'Uniform crossover: the mask picks, for every gene, which parent offspring 1 inherits from; offspring 2 is the complement.'} Bit-flip mutation: each bit flips independently with p = ${SG.fmt(st.p)} → expected ${SG.fmt(st.p * P.n, 2)} flips per offspring, P(no flip) = (1−p)<sup>n</sup> = ${SG.sig(Math.pow(1 - st.p, P.n))}. Red-framed bits were flipped. Click parent bits to edit them.`; // 2dp exception: P(no flip) can be tiny (e.g. 0.0016) -> 2 significant digits
       F.redraw();
     }
     pSl = SG.slider({ label: 'mutation p', min: 0, max: 0.5, step: 0.01, value: 0.1, format: v => v.toFixed(2), onInput: v => { st.p = v; upd(); } });
@@ -363,7 +363,7 @@
     function upd() {
       run();
       const best = a => Math.min(...a), worst = a => Math.max(...a);
-      info.innerHTML = `20 independent (1+1)-ES runs per configuration on <b>${FNS[st.fn].label}</b> (minimise), budget ${st.iters} iterations, ${st.fixed ? 'identical start (−4, 5) — only the random seed differs' : 'random start points'}. Config A: best ${SG.fmt(best(res.A), 3)}, worst ${SG.fmt(worst(res.A), 3)}. Config B: best ${SG.fmt(best(res.B), 3)}, worst ${SG.fmt(worst(res.B), 3)}. One single run could have told you either story — compare <b>distributions / medians</b>, not single values.`;
+      info.innerHTML = `20 independent (1+1)-ES runs per configuration on <b>${FNS[st.fn].label}</b> (minimise), budget ${st.iters} iterations, ${st.fixed ? 'identical start (−4, 5) — only the random seed differs' : 'random start points'}. Config A: best ${SG.fmt(best(res.A))}, worst ${SG.fmt(worst(res.A))}. Config B: best ${SG.fmt(best(res.B))}, worst ${SG.fmt(worst(res.B))}. One single run could have told you either story — compare <b>distributions / medians</b>, not single values.`;
       F.redraw();
     }
     el.appendChild(info);
@@ -476,7 +476,7 @@
         const cw = side / fd.N;
         for (let j = 0; j < fd.N; j++) for (let i = 0; i < fd.N; i += 1) {
           const t = (fd.vals[j * fd.N + i] - fd.mn) / (fd.mx - fd.mn || 1);
-          s.appendChild(SG.svg('rect', { x: ox + i * cw, y: oy + j * cw, width: cw + 0.5, height: cw + 0.5, fill: 'var(--c1)', 'fill-opacity': SG.fmt(0.05 + 0.8 * t, 3) }));
+          s.appendChild(SG.svg('rect', { x: ox + i * cw, y: oy + j * cw, width: cw + 0.5, height: cw + 0.5, fill: 'var(--c1)', 'fill-opacity': SG.fmt(0.05 + 0.8 * t) }));
         }
       }
       s.appendChild(SG.svg('rect', { x: ox, y: oy, width: side, height: side, fill: 'none', stroke: 'var(--grid)' }));
@@ -493,7 +493,7 @@
     function setG(v) { st.g = v; const i = gSl.querySelector('input'), o = gSl.querySelector('output'); if (i) i.value = v; if (o) o.textContent = String(v); upd(); }
     function upd() {
       const h = hist[st.g];
-      info.innerHTML = `Generation <b>${st.g}</b> of a real ${st.plus ? '(μ+λ)' : '(μ,λ)'}-EA (μ = ${st.mu}, λ = ${st.lambda}, binary tournament, intermediate recombination α = 0.5, Gaussian mutation σ = ${SG.fmt(st.sigma, 2)}). Filled dots = the ${st.mu} current ${lensNoun()}, hollow = previous generation, ring = best. Best f = <b>${SG.fmt(h.best, 3)}</b>, spread (mean distance to centre) = ${SG.fmt(h.div, 2)}. The cloud starts uniform (initialisation) and is pulled into a basin by selection.`;
+      info.innerHTML = `Generation <b>${st.g}</b> of a real ${st.plus ? '(μ+λ)' : '(μ,λ)'}-EA (μ = ${st.mu}, λ = ${st.lambda}, binary tournament, intermediate recombination α = 0.5, Gaussian mutation σ = ${SG.fmt(st.sigma, 2)}). Filled dots = the ${st.mu} current ${lensNoun()}, hollow = previous generation, ring = best. Best f = <b>${SG.fmt(h.best)}</b>, spread (mean distance to centre) = ${SG.fmt(h.div, 2)}. The cloud starts uniform (initialisation) and is pulled into a basin by selection.`;
       F.redraw();
     }
     const playBtn = SG.button('▶ Play generations', () => {
@@ -807,7 +807,8 @@
         html: `<p>Many ML algorithms are very sensitive to <b>"external" parameters</b>: the configuration of their <b>hyperparameters</b> (λ) and the choice of <b>input features</b> (S). The chosen setting can severely affect performance. Very often we lack detailed information about the underlying optimisation problem — no formula, no gradient — so we must optimise a <b>black box</b>:</p>
 <div class="formula" data-label="The black-box problem" data-tex="(\\lambda, S) \\;\\longrightarrow\\; \\boxed{\\text{black box: train + evaluate ML algorithm}} \\;\\longrightarrow\\; f(\\lambda, S) = \\text{performance}">hyperparameter configuration λ and/or feature subset S &nbsp;→&nbsp; [ black box: train + evaluate ML algorithm ] &nbsp;→&nbsp; model quality / performance f(λ, S)</div>
 <p>We can only <em>query</em> the box: put in a configuration, get out a number (e.g. CV error). Each query can be expensive (one full resampling!). The course places this in chapter 5 "Improving supervised ML models": (evolutionary) optimisation → hyperparameter optimisation → feature selection.</p>
-<div class="note">In Tutorial Ex. 3 we "know" f only to have a solvable exercise — in applied optimisation, f is more likely to be a black-box function.</div>`,
+<div class="note">In Tutorial Ex. 3 we "know" f only to have a solvable exercise — in applied optimisation, f is more likely to be a black-box function.</div>
+<div class="note">🏰 <b>Dresden aside:</b> The rebuilt Frauenkirche mixes original blackened stones with new ones. Recombination, Saxon style.</div>`,
         food: `<p>The black box is the <b>taste panel</b>: hand in a recipe (oven temperature, salt = hyperparameters; which ingredients = feature subset) and get back only a <b>score</b>. No formula says "add 2 g salt for +0.3 points", and every tasting costs a full cook (expensive evaluation).</p>`,
         football: `<p>The black box is <b>the game itself</b>: the coordinator submits a play design (formation, routes = hyperparameters; personnel package = feature subset) and sees only the <b>yards gained</b>. Nobody hands him the derivative of yards with respect to route depth, and each test costs a practice rep or a real down.</p>`,
         moto: `<p>The black box is the <b>track + lap timer</b>: roll out a setup (preload, rebound clicks, gearing = hyperparameters λ; which parts are fitted = feature subset S) and get back only the <b>lap time</b>. No "−0.02 s per click" (no gradient), and every reading costs laps and tyres (expensive evaluation). Where it breaks: a rider can <em>feel</em> why a bike is slow; a black box gives only the number.</p>`,
@@ -1243,8 +1244,8 @@
       { type: 'num', q: 'Tutorial Ex. 3: f(x) = x1+x3+x1x2+x3x4+x5x6−3x1x2x3. Compute f(111111).', answer: 2, tolerance: 0, explain: '1+1+1+1+1−3 = 2.' },
       { type: 'num', q: 'Population fitness 3, 0, 2, 3. Probability (in %) that the third individual (f=2) is selected by fitness-proportional selection?', answer: 25, tolerance: 0.1, explain: '2 / (3+0+2+3) = 2/8 = 25%.' },
       { type: 'num', q: 'Compute f(111110) for the tutorial fitness function.', answer: 1, tolerance: 0, explain: 'x1+x3 = 2, x1x2 = 1, x3x4 = 1, x5x6 = 0, −3·1 = −3 → 1.' },
-      { type: 'num', q: 'Tournament selection with k = 2 (with replacement) in a population of n = 4 with distinct fitness. Probability that the best individual wins one tournament? (decimal, 4 digits)', answer: 0.4375, tolerance: 0.001, explain: '1 − P(best not drawn twice) = 1 − (3/4)² = 1 − 0.5625 = 0.4375.', lens: {"food":"Draw two recipe cards (with replacement); the best recipe loses only if it is drawn in neither pick.","football":"Two plays pulled from the hat; the best play misses out only if neither pull is it.","moto":"Two setup sheets drawn at random; the fastest setup goes out unless both draws miss it."} },
-      { type: 'num', q: 'Bit-flip mutation with p = 1/n on n = 10 bits: probability that NO bit is flipped? (3 decimals)', answer: 0.349, tolerance: 0.002, explain: '(1 − 0.1)<sup>10</sup> = 0.9<sup>10</sup> ≈ 0.3487 (≈ 1/e for large n).', lens: {"food":"Ten ingredient switches, each toggled with 10 % chance — how likely is the recipe untouched?","football":"Ten on/off play features, each toggled with 10 % chance — chance the play is unchanged?","moto":"Ten on/off options on the bike, each toggled with 10 % chance — chance the mechanic touches nothing?"} },
+      { type: 'num', q: 'Tournament selection with k = 2 (with replacement) in a population of n = 4 with distinct fitness. Probability that the best individual wins one tournament? (decimal, 2 decimals)', answer: 0.44, tolerance: 0.005, explain: '1 − P(best not drawn twice) = 1 − (3/4)² = 1 − 9/16 = 7/16 ≈ 0.44.', lens: {"food":"Draw two recipe cards (with replacement); the best recipe loses only if it is drawn in neither pick.","football":"Two plays pulled from the hat; the best play misses out only if neither pull is it.","moto":"Two setup sheets drawn at random; the fastest setup goes out unless both draws miss it."} },
+      { type: 'num', q: 'Bit-flip mutation with p = 1/n on n = 10 bits: probability that NO bit is flipped? (2 decimals)', answer: 0.35, tolerance: 0.005, explain: '(1 − 0.1)<sup>10</sup> = 0.9<sup>10</sup> ≈ 0.35 (≈ 1/e ≈ 0.37 for large n).', lens: {"food":"Ten ingredient switches, each toggled with 10 % chance — how likely is the recipe untouched?","football":"Ten on/off play features, each toggled with 10 % chance — chance the play is unchanged?","moto":"Ten on/off options on the bike, each toggled with 10 % chance — chance the mechanic touches nothing?"} },
       { type: 'num', q: 'Intermediate recombination of ρ = 3 parents 2, 5, 8 (1-dimensional). Offspring value?', answer: 5, tolerance: 0, explain: '(2+5+8)/3 = 5.' },
       { type: 'num', q: 'Weighted recombination with α = (0.2, 0.8) of parents p1 = 10, p2 = 0. Offspring?', answer: 2, tolerance: 0, explain: '0.2·10 + 0.8·0 = 2; weights sum to 1.', lens: {"food":"Chili: 20 % of recipe A's 10 g plus 80 % of recipe B's 0 g.","football":"Route depth: 20 % of play A's 10 yards plus 80 % of play B's 0.","moto":"Preload: 20 % of setup A's 10 mm plus 80 % of setup B's 0 mm."} },
       { type: 'mc', q: '1-point crossover after position 3 of 101100 and 111111 gives…', options: ['101111 and 111100', '101100 and 111111', '111100 and 101100', '100111 and 111011'], answer: 0, explain: 'Heads 101 / 111 keep, tails 111 / 100 swapped → 101|111 and 111|100 (Tutorial 3c).', lens: {"food":"Starters of recipe 1 + mains of recipe 2, and the twin the other way round.","football":"Pre-snap package of play 1 + post-snap of play 2, and vice versa.","moto":"Front end (settings 1–3) from bike A + rear end from bike B — and the twin the other way."} },

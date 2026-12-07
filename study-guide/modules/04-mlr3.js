@@ -214,7 +214,7 @@
         });
         if (step >= 5) {
           const err = pred.filter(p => p.resp !== p.truth).length;
-          s.appendChild(T(SG, { x: c3 + 6, y: top + 4 + 4 * rh * 1.4 + 24, 'font-weight': 700 }, `classif.ce = ${err}/${pred.length} = ${SG.fmt(err / pred.length, 3)}`));
+          s.appendChild(T(SG, { x: c3 + 6, y: top + 4 + 4 * rh * 1.4 + 24, 'font-weight': 700 }, `classif.ce = ${err}/${pred.length} = ${SG.fmt(err / pred.length)}`));
           s.appendChild(T(SG, { x: c3 + 6, y: top + 4 + 4 * rh * 1.4 + 44, fill: 'var(--muted)' }, narrow ? 'test rows only' : 'scored on unseen test rows'));
         }
       }
@@ -346,7 +346,7 @@
         });
       });
       const n = pts.length, mx = cx0 + 30 + cw * 2 + (narrow ? 14 : 30);
-      const rows = [`classif.ce  = ${fp + fn}/${n} = ${SG.fmt((fp + fn) / n, 3)}`, `classif.acc = ${SG.fmt((tp + tn) / n, 3)}`, `TPR = ${tp}/${tp + fn} = ${SG.fmt(tp / (tp + fn), 2)}`, `FPR = ${fp}/${fp + tn} = ${SG.fmt(fp / (fp + tn), 2)}`];
+      const rows = [`classif.ce  = ${fp + fn}/${n} = ${SG.fmt((fp + fn) / n)}`, `classif.acc = ${SG.fmt((tp + tn) / n)}`, `TPR = ${tp}/${tp + fn} = ${SG.fmt(tp / (tp + fn), 2)}`, `FPR = ${fp}/${fp + tn} = ${SG.fmt(fp / (fp + tn), 2)}`];
       rows.forEach((txt, i) => s.appendChild(T(SG, { x: mx, y: cy0 + 22 + i * 20, 'font-family': 'monospace', 'font-size': narrow ? 11 : 13 }, txt)));
       codeLine.textContent = `prediction$set_threshold(${SG.fmt(t, 2)})   # response = "pos" if prob.pos > ${SG.fmt(t, 2)}\nprediction$confusion\nprediction$score(msrs(c("classif.ce", "classif.tpr", "classif.fpr")))`;
     }, { height: 300, label: 'threshold widget' });
@@ -444,7 +444,7 @@
     }, { height: 260, label: 'vehicle confusion matrix' });
     function explain() {
       const total = 846, corr = 206 + 166 + 62 + 190;
-      let t = `Correct = diagonal = 206+166+62+190 = <b>${corr}</b>; classif.acc = ${corr}/${total} = <b>0.7376</b>; classif.ce = ${total - corr}/${total} = <b>0.2624</b> (matches the slide).`;
+      let t = `Correct = diagonal = 206+166+62+190 = <b>${corr}</b>; classif.acc = ${corr}/${total} ≈ <b>0.74</b>; classif.ce = ${total - corr}/${total} ≈ <b>0.26</b> (matches the slide).`;
       if (hi) {
         const [i, j] = hi, rowSum = M[i].reduce((a, b) => a + b, 0);
         t = `<b>${M[i][j]}</b> vehicles that truly are <b>${cls[i]}</b> were predicted as <b>${cls[j]}</b> (${SG.fmt(100 * M[i][j] / rowSum, 1)} % of the ${rowSum} true ${cls[i]}s). ` + (i === j ? 'Diagonal → correct.' : 'Off-diagonal → error.') + '<br>' + t;
@@ -637,7 +637,7 @@
     }, { height: 300, label: 'histogram of predicted probabilities per true class with threshold' });
     function render() {
       const c = confusionAt(pts, t), tpr = c.tp / (c.tp + c.fn), fpr = c.fp / (c.fp + c.tn);
-      out.innerHTML = `TPR = TP/(TP+FN) = ${c.tp}/${c.tp + c.fn} = <b>${SG.fmt(tpr, 3)}</b> · FPR = FP/(FP+TN) = ${c.fp}/${c.fp + c.tn} = <b>${SG.fmt(fpr, 3)}</b> · ce = ${c.fp + c.fn}/200 = <b>${SG.fmt((c.fp + c.fn) / 200, 3)}</b><br><span style="color:var(--muted)">Each histogram row is one true class. Moving t never changes the bars (the model is fixed) — it only moves the cut, trading FN for FP.</span>`;
+      out.innerHTML = `TPR = TP/(TP+FN) = ${c.tp}/${c.tp + c.fn} = <b>${SG.fmt(tpr)}</b> · FPR = FP/(FP+TN) = ${c.fp}/${c.fp + c.tn} = <b>${SG.fmt(fpr)}</b> · ce = ${c.fp + c.fn}/200 = <b>${SG.fmt((c.fp + c.fn) / 200)}</b><br><span style="color:var(--muted)">Each histogram row is one true class. Moving t never changes the bars (the model is fixed) — it only moves the cut, trading FN for FP.</span>`;
       f.redraw();
     }
     el.appendChild(SG.controls(SG.slider({ label: 'threshold t', min: 0.05, max: 0.95, step: 0.01, value: 0.5, format: v => v.toFixed(2), onInput: v => { t = v; render(); } })));
@@ -686,7 +686,7 @@
         g.appendChild(SG.svg('rect', { x: L, y, width: Math.max(0, x(v) - L), height: bh, rx: 3, fill: m.min ? 'var(--bad)' : SG.color(i % 2 ? 3 : 1), 'fill-opacity': 0.75 }));
         const rv = ref[i].v;
         if (Number.isFinite(rv)) g.appendChild(SG.svg('line', { x1: x(rv), x2: x(rv), y1: y - 2, y2: y + bh + 2, stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': '3 2' }));
-        g.appendChild(T(SG, { x: x(v) + 4, y: y + bh / 2 + 4, 'font-size': 12, 'font-weight': 700 }, (Number.isFinite(m.v) ? SG.fmt(m.v, 3) : 'NaN') + (m.min ? ' ↓' : ' ↑')));
+        g.appendChild(T(SG, { x: x(v) + 4, y: y + bh / 2 + 4, 'font-size': 12, 'font-weight': 700 }, (Number.isFinite(m.v) ? SG.fmt(m.v) : 'NaN') + (m.min ? ' ↓' : ' ↑')));
         g.addEventListener('click', () => { sel = i; render(); SG.sfx && SG.sfx.play('click'); });
         s.appendChild(g);
       });
@@ -694,7 +694,7 @@
     }, { height: 320, label: 'bar chart of measures for one prediction' });
     function render() {
       const M = measuresAt(confusionAt(pts, t)), m = M[sel];
-      out.innerHTML = `<code>prediction$score(msr("${m.key}"))</code> = ${m.f} = <b>${Number.isFinite(m.v) ? SG.fmt(m.v, 4) : 'NaN'}</b> ${m.min ? '(lower is better ↓)' : '(higher is better ↑)'}<br><span style="color:var(--muted)">Same 200 test rows, same model — only the threshold moves. Dashed ticks = values at t = 0.5. ce and acc always sum to 1; TPR rises while TNR falls as t drops.</span>`;
+      out.innerHTML = `<code>prediction$score(msr("${m.key}"))</code> = ${m.f} = <b>${Number.isFinite(m.v) ? SG.fmt(m.v) : 'NaN'}</b> ${m.min ? '(lower is better ↓)' : '(higher is better ↑)'}<br><span style="color:var(--muted)">Same 200 test rows, same model — only the threshold moves. Dashed ticks = values at t = 0.5. ce and acc always sum to 1; TPR rises while TNR falls as t drops.</span>`;
       f.redraw();
     }
     el.appendChild(SG.controls(SG.slider({ label: 'threshold t', min: 0.05, max: 0.95, step: 0.01, value: 0.5, format: v => v.toFixed(2), onInput: v => { t = v; render(); } })));
@@ -1194,9 +1194,9 @@
         check: { type: 'tf', q: "After changing a learner's predict_type to \"prob\", you have to re-train before predicting.", answer: true, explain: "Changes to the learner require re-training. Changing the threshold on a Prediction does not." },
         html: `<p>To get class probabilities the <b>predict type</b> must be <code>"prob"</code> — ideally declared when constructing the learner: <code>lrn("classif.rpart", predict_type = "prob")</code>. Default is <code>"response"</code> (class labels only).</p>
 <div class="formula">lrn.rpart$predict_type &nbsp;→ "response"<br>lrn.rpart$predict_type = "prob"<br>lrn.rpart$train(task = task) &nbsp;# re-train!</div>
-<p>The lecture stresses: <b>changes to the learner require re-training the model</b>. Afterwards predictions contain extra columns <code>prob.bus prob.opel prob.saab prob.van</code>, e.g. row 3: truth saab, response opel, prob.opel = 0.577, prob.saab = 0.423 (= the leaf's class proportions — node 10 of the tree).</p>
+<p>The lecture stresses: <b>changes to the learner require re-training the model</b>. Afterwards predictions contain extra columns <code>prob.bus prob.opel prob.saab prob.van</code>, e.g. row 3: truth saab, response opel, prob.opel ≈ 0.58, prob.saab ≈ 0.42 (= the leaf's class proportions — node 10 of the tree).</p>
 <p>For regression, <code>predict_type = "se"</code> extracts standard errors (if supported). The learner print lists supported types: <code>Predict Types: [response] and prob</code>.</p>
-<div class="formula" data-label="Probabilities sum to 1 (rpart: leaf class proportions)" data-tex="\\sum_{k=1}^{g} \\hat{\\pi}_k(\\mathbf{x}) = 1, \\qquad \\hat{\\pi}_k(\\mathbf{x}) = \\frac{n_{k,\\text{leaf}}}{n_{\\text{leaf}}} \\quad \\text{e.g. } 0.577 + 0.423 = 1">Σₖ π̂ₖ(x) = 1, π̂ₖ(x) = n_k,leaf / n_leaf (e.g. 0.577 + 0.423 = 1)</div>
+<div class="formula" data-label="Probabilities sum to 1 (rpart: leaf class proportions)" data-tex="\\sum_{k=1}^{g} \\hat{\\pi}_k(\\mathbf{x}) = 1, \\qquad \\hat{\\pi}_k(\\mathbf{x}) = \\frac{n_{k,\\text{leaf}}}{n_{\\text{leaf}}} \\quad \\text{e.g. } 0.58 + 0.42 = 1">Σₖ π̂ₖ(x) = 1, π̂ₖ(x) = n_k,leaf / n_leaf (e.g. 0.58 + 0.42 = 1)</div>
 <div class="formula" data-label="Threshold rule ($set_threshold(t), binary)" data-tex="\\hat{y} = \\begin{cases} \\text{positive} & \\text{if } \\hat{\\pi}_{\\text{pos}}(\\mathbf{x}) > t \\\\ \\text{negative} & \\text{otherwise} \\end{cases} \\qquad (t = 0.5 \\text{ by default})">ŷ = positive if π̂_pos(x) &gt; t, else negative (t = 0.5 by default)</div>
 <p><b>Thresholds</b> (binary):</p>
 <ul><li>response = positive class if prob.positive exceeds the threshold (default 0.5; an exact tie is broken randomly);</li>
@@ -1225,7 +1225,7 @@
 <tr><td>saab</td><td>23</td><td>112</td><td><b>62</b></td><td>20</td></tr>
 <tr><td>van</td><td>0</td><td>3</td><td>6</td><td><b>190</b></td></tr></table>
 <p>Diagonal = correct (624 of 846). Saab is most often confused with opel (112!).</p>
-<div class="formula" data-label="Accuracy straight from the confusion matrix C" data-tex="\\mathrm{acc} = \\frac{\\operatorname{tr}(C)}{n} = \\frac{\\sum_k C_{kk}}{\\sum_{k,l} C_{kl}} = \\frac{206 + 166 + 62 + 190}{846} = \\frac{624}{846} \\approx 0.7376">acc = trace(C)/n = (206+166+62+190)/846 = 624/846 ≈ 0.7376</div>
+<div class="formula" data-label="Accuracy straight from the confusion matrix C" data-tex="\\mathrm{acc} = \\frac{\\operatorname{tr}(C)}{n} = \\frac{\\sum_k C_{kk}}{\\sum_{k,l} C_{kl}} = \\frac{206 + 166 + 62 + 190}{846} = \\frac{624}{846} \\approx 0.74">acc = trace(C)/n = (206+166+62+190)/846 = 624/846 ≈ 0.74</div>
 <div class="trap">Orientation: the lecture's <code>table(truth, response)</code> has truth in rows. <code>pred$confusion</code> in mlr3 prints <b>response in rows, truth in columns</b>. Always read the dimnames.</div>`,
         food: `<p><code>as.data.table(pred)</code> = the <b>plain list of plates</b>: ticket number, ordered, served, the chef's confidence. The confusion matrix = the critic's tally “ordered X, got Y”: 112 guests who ordered saab got opel, two dishes that look almost the same.</p>`,
         football: `<p><code>as.data.table(pred)</code> = the <b>call sheet log</b>: play number, what the offense ran (truth), what we called (response), our confidence. The confusion matrix = the film-room tally “they ran X, we called Y”: 112 saab plays were read as opel, two concepts from one formation.</p>`,
@@ -1239,13 +1239,13 @@
         id: 'performance',
         title: 'Building block: Performance ($score, msr, mlr_measures)',
         tldr: "prediction$score(msr(...)) computes measures like classif.ce and acc; it needs the true target values.",
-        check: { type: 'mc', q: "222 of 846 vehicles are misclassified. What is classif.ce?", options: ["0.7376","0.2624","222","0.5"], answer: 1, explain: "ce = wrong / n = 222/846 ≈ 0.2624; acc = 1 − ce ≈ 0.7376." },
+        check: { type: 'mc', q: "222 of 846 vehicles are misclassified. What is classif.ce?", options: ["0.74","0.26","222","0.5"], answer: 1, explain: "ce = wrong / n = 222/846 ≈ 0.26; acc = 1 − ce ≈ 0.74." },
         html: `<p><b>Performance measures</b> assess the model's quality by quantifying the differences between predicted and true target values:</p>
 <div class="formula">pred.task$score(msr("classif.ce")) &nbsp;→ classif.ce 0.2624113<br>pred.task$score(msrs(c("classif.ce", "classif.acc"))) &nbsp;→ 0.2624113 &nbsp;0.7375887</div>
-<div class="formula" data-label="Classification error (classif.ce)" data-tex="\\mathrm{ce} = \\frac{1}{n}\\sum_{i=1}^{n} \\mathbb{I}\\left[\\,y^{(i)} \\neq \\hat{y}^{(i)}\\right] = \\frac{222}{846} \\approx 0.2624">ce = (1/n) Σ I[y⁽ⁱ⁾ ≠ ŷ⁽ⁱ⁾] = 222/846 ≈ 0.2624</div>
-<div class="formula" data-label="Accuracy (classif.acc)" data-tex="\\mathrm{acc} = \\frac{1}{n}\\sum_{i=1}^{n} \\mathbb{I}\\left[\\,y^{(i)} = \\hat{y}^{(i)}\\right] = 1 - \\mathrm{ce} = \\frac{624}{846} \\approx 0.7376">acc = 1 − ce = 624/846 ≈ 0.7376</div>
+<div class="formula" data-label="Classification error (classif.ce)" data-tex="\\mathrm{ce} = \\frac{1}{n}\\sum_{i=1}^{n} \\mathbb{I}\\left[\\,y^{(i)} \\neq \\hat{y}^{(i)}\\right] = \\frac{222}{846} \\approx 0.26">ce = (1/n) Σ I[y⁽ⁱ⁾ ≠ ŷ⁽ⁱ⁾] = 222/846 ≈ 0.26</div>
+<div class="formula" data-label="Accuracy (classif.acc)" data-tex="\\mathrm{acc} = \\frac{1}{n}\\sum_{i=1}^{n} \\mathbb{I}\\left[\\,y^{(i)} = \\hat{y}^{(i)}\\right] = 1 - \\mathrm{ce} = \\frac{624}{846} \\approx 0.74">acc = 1 − ce = 624/846 ≈ 0.74</div>
 <div class="formula" data-label="Binary rates (positive class declared)" data-tex="\\mathrm{TPR} = \\frac{TP}{TP + FN}, \\qquad \\mathrm{FPR} = \\frac{FP}{FP + TN}, \\qquad \\mathrm{precision} = \\frac{TP}{TP + FP}, \\qquad F_1 = \\frac{2\\,\\mathrm{precision}\\cdot\\mathrm{TPR}}{\\mathrm{precision} + \\mathrm{TPR}}">TPR = TP/(TP+FN), FPR = FP/(FP+TN), precision = TP/(TP+FP), F1 = 2·prec·TPR/(prec+TPR)</div>
-<p><b>classif.ce</b> (classification error) = (# wrong)/n = 222/846 = 0.2624; <b>classif.acc</b> = 1 − ce = 624/846 = 0.7376. Without an argument, <code>$score()</code> uses the default measure (<code>classif.ce</code> for classification, <code>regr.mse</code> for regression).</p>
+<p><b>classif.ce</b> (classification error) = (# wrong)/n = 222/846 ≈ 0.26; <b>classif.acc</b> = 1 − ce = 624/846 ≈ 0.74. Without an argument, <code>$score()</code> uses the default measure (<code>classif.ce</code> for classification, <code>regr.mse</code> for regression).</p>
 <p><b>Performance can only be measured if true target values are known</b> (not on <code>predict_newdata()</code> output without truth).</p>
 <p><b>Which measures exist?</b> <code>mlr_measures |&gt; as.data.table()</code> lists key, task_type, packages, predict_type, task_properties:</p>
 <table><tr><th>key</th><th>predict_type</th><th>task_properties</th></tr>
@@ -1304,9 +1304,9 @@
 <li><code>minbucket</code>: min. obs in a leaf.</li></ul>
 <div class="formula" data-label="Root mean squared error (regr.rmse)" data-tex="\\mathrm{RMSE} = \\sqrt{\\frac{1}{n}\\sum_{i=1}^{n}\\left(y^{(i)} - \\hat{y}^{(i)}\\right)^2} \\qquad \\text{rpart: } 3.02, \\;\\; \\text{featureless: } 5.93">RMSE = √((1/n) Σ (y⁽ⁱ⁾ − ŷ⁽ⁱ⁾)²) — rpart 3.02, featureless 5.93</div>
 <div class="formula" data-label="Featureless regression baseline" data-tex="\\hat{y}_{\\text{featureless}} = \\bar{y} = \\frac{1}{n}\\sum_{i=1}^{n} y^{(i)} = 20.09 \\;\\Rightarrow\\; \\mathrm{RMSE} = \\sqrt{\\tfrac{1}{n}\\textstyle\\sum (y^{(i)} - \\bar{y})^2} = \\text{population SD of mpg}">ŷ = ȳ = 20.09 for every car ⇒ RMSE = population SD of mpg</div>
-<p><b>(d)</b> Training RMSE: <code>msr("regr.rmse")</code>; <code>pred_rpart$score(measure_rmse)</code> → <b>3.021207</b>.</p>
-<p><b>(e)</b> The <b>featureless learner</b> ignores all features and predicts a statistic of the target — for regression by default the <b>mean of the training target</b> (20.09062 for every car).</p>
-<p>Its RMSE is <b>5.93203</b> — higher than the tree's, so the tree captures real patterns in the features. (Note: its RMSE equals the population SD of mpg.)</p>
+<p><b>(d)</b> Training RMSE: <code>msr("regr.rmse")</code>; <code>pred_rpart$score(measure_rmse)</code> → <b>3.02</b>.</p>
+<p><b>(e)</b> The <b>featureless learner</b> ignores all features and predicts a statistic of the target — for regression by default the <b>mean of the training target</b> (≈ 20.09 for every car).</p>
+<p>Its RMSE is <b>≈ 5.93</b> — higher than the tree's, so the tree captures real patterns in the features. (Note: its RMSE equals the population SD of mpg.)</p>
 <p>Featureless = a <b>very simple baseline</b> to check that sophisticated methods learn something reasonable, or to test complex pipelines with a trivial learner.</p>`,
         food: `<p>The <b>featureless chef</b> ignores every ingredient and always serves the house average (mean mpg); any real chef (rpart) must beat that score, 3.02 vs 5.93. Two tree-chefs from different schools (tree vs rpart) with different minimum-portion rules (minsplit/minbucket) write different notebooks for the same tickets.</p>`,
         football: `<p>The <b>featureless coordinator</b> ignores the film and predicts the league-average gain (mean mpg) on every play. If the film-studying coordinator (rpart) can't beat that grade (RMSE 3.02 vs 5.93), film study adds nothing. Different rules on how many snaps a tendency needs (minsplit/minbucket) → different game plans from the same tape.</p>`,
@@ -1375,7 +1375,7 @@
       { q: 'How to list all available measures?', a: '<code>as.data.table(mlr_measures)</code> (key, task_type, packages, predict_type, task_properties).' },
       { q: 'What does <code>prediction$set_threshold(0.3)</code> do?', a: 'Re-derives responses from stored probabilities: positive if prob &gt; 0.3 — more positives, no re-training.' },
       { q: 'What does the featureless learner predict (regression)?', a: 'The mean of the target in the training data, for every observation — a simple baseline.' },
-      { q: 'Tutorial Ex. 3: training RMSE of regr.rpart vs regr.featureless on mtcars?', a: '3.021207 vs 5.93203 → the tree learns real structure.' },
+      { q: 'Tutorial Ex. 3: training RMSE of regr.rpart vs regr.featureless on mtcars?', a: '≈ 3.02 vs ≈ 5.93 → the tree learns real structure.' },
       { q: 'Why does the rpart tree differ from the tree-package tree on mtcars?', a: 'Different implementations, different defaults (e.g. minsplit, minbucket) → different structures.' }
     ],
 
@@ -1399,13 +1399,13 @@
       { type: 'mc', q: 'You call <code>learner$predict_newdata(newdata = df[, -ncol(df)])</code>. What is in the truth column?', options: ['The true classes', 'NA', 'The predicted classes', 'Probabilities'], answer: 1, explain: 'The target is not supplied, so truth is &lt;NA&gt; (slide 26).', lens: { food: 'Brand-new guests have no reference ticket.', football: 'Game day: nobody hands you the answers.', moto: 'Race day on a new track: no official result yet.' } },
       { type: 'tf', q: 'You can compute classif.ce on a prediction whose truth column is entirely NA.', answer: false, explain: 'Performance can only be measured if true target values are known.' },
       { type: 'mc', q: 'After <code>lrn.rpart$predict_type = "prob"</code> on an already trained learner, the lecture says you should…', options: ['Do nothing', 'Re-train the model', 'Re-create the task', 'Call $set_threshold()'], answer: 1, explain: '"Note that changes to the learner require to re-train the model."' },
-      { type: 'num', q: 'Lecture confusion matrix diagonal: 206, 166, 62, 190 out of 846 observations. Compute classif.ce (round to 4 decimals).', answer: 0.2624, tolerance: 0.0005, explain: 'Correct = 624, wrong = 222; ce = 222/846 = 0.2624 (slide 31: 0.2624113).' },
-      { type: 'num', q: 'Same matrix: compute classif.acc (round to 4 decimals).', answer: 0.7376, tolerance: 0.0005, explain: 'acc = 624/846 = 0.7376 = 1 − ce.' },
-      { type: 'num', q: 'Saab row of the confusion matrix: 23, 112, 62, 20 (bus, opel, saab, van). What fraction of true saabs is predicted as opel? (round to 2 decimals)', answer: 0.52, tolerance: 0.01, explain: 'Row sum 217; 112/217 = 0.516 → saab is more often predicted as opel than correctly.' },
+      { type: 'num', q: 'Lecture confusion matrix diagonal: 206, 166, 62, 190 out of 846 observations. Compute classif.ce (round to 2 decimals).', answer: 0.26, tolerance: 0.005, explain: 'Correct = 624, wrong = 222; ce = 222/846 ≈ 0.26 (slide 31 shows R’s unrounded value).' },
+      { type: 'num', q: 'Same matrix: compute classif.acc (round to 2 decimals).', answer: 0.74, tolerance: 0.005, explain: 'acc = 624/846 ≈ 0.74 = 1 − ce.' },
+      { type: 'num', q: 'Saab row of the confusion matrix: 23, 112, 62, 20 (bus, opel, saab, van). What fraction of true saabs is predicted as opel? (round to 2 decimals)', answer: 0.52, tolerance: 0.01, explain: 'Row sum 217; 112/217 ≈ 0.52 → saab is more often predicted as opel than correctly.' },
       { type: 'num', q: 'Binary test set, prob.pos of 6 observations: 0.9 (pos), 0.6 (neg), 0.45 (pos), 0.3 (neg), 0.2 (pos), 0.1 (neg). After <code>set_threshold(0.4)</code>, how many are misclassified?', answer: 2, tolerance: 0, explain: 'Predicted pos: 0.9 ✓, 0.6 ✗ (neg), 0.45 ✓. Predicted neg: 0.3 ✓, 0.2 ✗ (pos), 0.1 ✓ → 2 errors (ce = 2/6).', lens: { food: 'Flag the dish as containing nuts only if the chef is more than 40 % sure.', football: 'Call the blitz only above 40 % confidence.', moto: 'Pull a bike from the grid only if fail-prob exceeds 0.4.' } },
       { type: 'mc', q: 'Which measure requires predict_type "prob" and a two-class task?', options: ['classif.ce', 'classif.acc', 'classif.auc', 'classif.bacc'], answer: 2, explain: 'mlr_measures: classif.auc has predict_type prob and task_properties twoclass.' },
       { type: 'mc', q: 'How do you get the plain predictions (row_ids, truth, response, prob.*) as a table?', options: ['pred$table()', 'as.data.table(pred)', 'pred$model', 'summary(pred)'], answer: 1, explain: 'as.data.table removes the extra object information (slide 29).' },
-      { type: 'num', q: 'Tutorial Ex. 3: training RMSE of regr.rpart is 3.021207 and of regr.featureless 5.93203. By what factor is the featureless error larger? (2 decimals)', answer: 1.96, tolerance: 0.01, explain: '5.93203 / 3.021207 = 1.963 — the tree roughly halves the error of the "always predict the mean" baseline.' },
+      { type: 'num', q: 'Tutorial Ex. 3: training RMSE of regr.rpart is ≈ 3.02 and of regr.featureless ≈ 5.93. By what factor is the featureless error larger? (2 decimals)', answer: 1.96, tolerance: 0.01, explain: '5.93 / 3.02 ≈ 1.96 — the tree roughly halves the error of the "always predict the mean" baseline.' },
       { type: 'mc', q: 'What does <code>lrn("regr.featureless")</code> predict by default?', options: ['The median of each feature', 'The mean of the target in the training data', 'Zero', 'A random training target'], answer: 1, explain: 'Featureless learners predict a statistic of the target; for regression the mean by default (20.09 for mpg).', lens: { food: 'The chef who always serves the house average.', football: 'Always predicting the league-average gain.', moto: 'The tuner who ignores every sensor and quotes the fleet-average.' } },
       { type: 'mc', q: 'Why does <code>lrn("regr.rpart")</code> grow a different mtcars tree than <code>tree::tree()</code>?', options: ['mlr3 shuffles the data', 'Different implementations use different defaults (e.g. minsplit, minbucket)', 'rpart uses classification', 'tree() ignores cyl'], answer: 1, explain: 'Tutorial solution: different default settings such as minsplit/minbucket lead to different structures.' },
       { type: 'tf', q: 'In mlr3, <code>learner$train(task)</code> returns the trained model, which you must assign: <code>model = learner$train(task)</code>.', answer: false, explain: 'R6 methods modify the learner in place; the model is stored in <code>learner$model</code>.' },

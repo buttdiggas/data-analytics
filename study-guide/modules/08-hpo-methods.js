@@ -94,7 +94,8 @@
       txt(s, m.l + 4, H - 4, W < 520 ? '0' : 'λ = 0', { fill: 'var(--muted)' });
       txt(s, W - m.r - 30, H - 4, W < 520 ? '1' : 'λ = 1', { fill: 'var(--muted)' });
       const best = X[Y.indexOf(st.fmin)];
-      info.innerHTML = `<b>Iteration ${iter}</b> · ${X.length} evaluations · best so far f<sub>min</sub> = ${SG.fmt(st.fmin, 3)} at λ = ${SG.fmt(best, 3)} · next proposal λ* = <b>${SG.fmt(xn, 3)}</b> (μ = ${SG.fmt(st.pred[st.bi].mu, 3)}, σ = ${SG.fmt(st.pred[st.bi].sd, 3)}). True global minimum of the hidden function ≈ ${SG.fmt(Math.min(...GRID.map(objective)), 3)}.`;
+      // 2dp exception: GP σ shrink towards 0 near evaluated points → SG.sig keeps 2 significant digits
+      info.innerHTML = `<b>Iteration ${iter}</b> · ${X.length} evaluations · best so far f<sub>min</sub> = ${SG.fmt(st.fmin)} at λ = ${SG.fmt(best)} · next proposal λ* = <b>${SG.fmt(xn)}</b> (μ = ${SG.fmt(st.pred[st.bi].mu)}, σ = ${SG.sig(st.pred[st.bi].sd)}). True global minimum of the hidden function ≈ ${SG.fmt(Math.min(...GRID.map(objective)))}.`;
     }, { height: 380, label: 'Bayesian optimization with a Gaussian process surrogate' });
     const kap = SG.slider({ label: 'κ (LCB only)', min: 0, max: 5, step: 0.1, value: kappa, format: v => v.toFixed(1), onInput: v => { kappa = v; f.redraw(); } });
     el.appendChild(SG.controls(
@@ -133,7 +134,8 @@
       s.appendChild(SG.svg('circle', { cx: xs(xn), cy: ys(lc[bi]), r: 6, fill: 'var(--accent)' }));
       txt(s, clamp(xs(xn) + 6, 0, W - 120), m.t + 28, 'next sample', { fill: 'var(--accent)' });
       const mode = xn <= 0.4 ? 'EXPLOITATION — it stays near the best evaluated points (low mean wins).' : 'EXPLORATION — it jumps into the unexplored region where σ is large.';
-      info.innerHTML = `κ = ${kappa.toFixed(1)} → next λ = <b>${SG.fmt(xn, 3)}</b> (μ = ${SG.fmt(pred[bi].mu, 3)}, σ = ${SG.fmt(pred[bi].sd, 3)}): <b>${mode}</b> ` +
+      // 2dp exception: GP σ shrink towards 0 near evaluated points → SG.sig keeps 2 significant digits
+      info.innerHTML = `κ = ${kappa.toFixed(1)} → next λ = <b>${SG.fmt(xn)}</b> (μ = ${SG.fmt(pred[bi].mu)}, σ = ${SG.sig(pred[bi].sd)}): <b>${mode}</b> ` +
         `${lensWord('Chef: κ = how much he values tasting an untried spice region vs. refining the best dish.', 'OC: κ = how much he values probing an untested part of the defense vs. re-running the proven play.', '')}`;
     }, { height: 300, label: 'exploration versus exploitation' });
     el.appendChild(SG.controls(SG.slider({ label: 'κ exploration weight', min: 0, max: 5, step: 0.1, value: 0, format: v => v.toFixed(1), onInput: v => { kappa = v; f.redraw(); } })));
@@ -171,7 +173,7 @@
         const distinct = new Set(pts.map(p => p[0].toFixed(4))).size;
         res.push({ name, distinct, best: Math.max(...pts.map(p => g(p[0]))) });
       });
-      info.innerHTML = res.map(o => `<b>${o.name}</b>: ${o.distinct} distinct values of the important x₁, best score found = ${SG.fmt(o.best, 3)}`).join('<br>') +
+      info.innerHTML = res.map(o => `<b>${o.name}</b>: ${o.distinct} distinct values of the important x₁, best score found = ${SG.fmt(o.best)}`).join('<br>') +
         '<br>Same budget, but random search tests many more distinct values of the parameter that actually matters.';
     }, { height: 330, label: 'grid versus random search' });
     el.appendChild(SG.controls(
@@ -275,7 +277,7 @@
     const f = SG.fig(el, (s, W, H) => {
       const hb = hyperband(R, eta);
       // models per budget level (across brackets)
-      const lv = new Map(); hb.br.forEach(b => b.rounds.forEach(o => { const key = SG.fmt(o.r, 3); lv.set(key, (lv.get(key) || 0) + o.n); }));
+      const lv = new Map(); hb.br.forEach(b => b.rounds.forEach(o => { const key = SG.fmt(o.r); lv.set(key, (lv.get(key) || 0) + o.n); }));
       const keys = [...lv.keys()].sort((a, b) => +a - +b);
       const m = { l: W < 520 ? 10 : 40, r: 10, t: 20, b: 26 };
       const bw = (W - m.l - m.r) / keys.length; const mx = Math.max(...lv.values());
@@ -288,9 +290,9 @@
         txt(s, x + bw * 0.35 - 12, H - 8, 'r=' + k, { fill: 'var(--muted)', 'font-size': W < 520 ? 11 : 12 });
       });
       const tables = hb.br.map(b => `<div style="display:inline-block;vertical-align:top;margin:0 12px 10px 0"><b>bracket s = ${b.s}</b><br>` +
-        `<small>n = ⌈${hb.smax + 1}/${b.s + 1}·${eta}<sup>${b.s}</sup>⌉ = ${b.n}, r = ${R}·${eta}<sup>−${b.s}</sup> = ${SG.fmt(b.r, 3)}</small>` +
+        `<small>n = ⌈${hb.smax + 1}/${b.s + 1}·${eta}<sup>${b.s}</sup>⌉ = ${b.n}, r = ${R}·${eta}<sup>−${b.s}</sup> = ${SG.fmt(b.r)}</small>` +
         `<table><tr><th>stage</th><th>budget r<sub>i</sub></th><th>n<sub>i</sub></th></tr>` +
-        b.rounds.map((o, i) => `<tr><td>${i + 1}</td><td>${SG.fmt(o.r, 3)}</td><td>${o.n}</td></tr>`).join('') +
+        b.rounds.map((o, i) => `<tr><td>${i + 1}</td><td>${SG.fmt(o.r)}</td><td>${o.n}</td></tr>`).join('') +
         `</table><small>bracket budget Σ n<sub>i</sub>r<sub>i</sub> = ${SG.fmt(b.budget, 2)}</small></div>`).join('');
       const tot = hb.br.reduce((a, b) => a + b.budget, 0);
       out.innerHTML = `<div class="formula" data-label="Hyperband with your R and η" data-tex="s_{\\max} = \\lfloor \\log_{${eta}} ${R} \\rfloor = ${hb.smax}">s<sub>max</sub> = ⌊log<sub>${eta}</sub> ${R}⌋ = ${hb.smax}</div><div class="formula">s<sub>max</sub> = ⌊log<sub>η</sub> R⌋ = ⌊log<sub>${eta}</sub> ${R}⌋ = ${hb.smax}; &nbsp; n = ⌈(s<sub>max</sub>+1)/(s+1) · η<sup>s</sup>⌉; &nbsp; r = R·η<sup>−s</sup>; &nbsp; stage i: n<sub>i</sub> = ⌊n·η<sup>−i</sup>⌋, r<sub>i</sub> = r·η<sup>i</sup></div>` +
@@ -350,8 +352,8 @@
             const best = Math.min(...al.map(c => mean.get(c.id)));
             const out = al.filter(c => mean.get(c.id) - best > CD);
             out.forEach(c => { c.alive = false; c.elimAt = step; });
-            log.push(`after I${step}: Friedman T = ${SG.fmt(T, 2)} > χ²<sub>${k - 1}</sub> = ${crit} → significant; CD = ${SG.fmt(CD, 2)}; eliminated ${out.length ? out.map(c => '#' + c.id).join(', ') : 'none'}`);
-          } else log.push(`after I${step}: Friedman T = ${SG.fmt(T, 2)} ≤ ${crit} → no significant difference, nobody cut`);
+            log.push(`after I${step}: Friedman T = ${SG.fmt(T, 2)} > χ²<sub>${k - 1}</sub> = ${SG.fmt(crit)} → significant; CD = ${SG.fmt(CD, 2)}; eliminated ${out.length ? out.map(c => '#' + c.id).join(', ') : 'none'}`);
+          } else log.push(`after I${step}: Friedman T = ${SG.fmt(T, 2)} ≤ ${SG.fmt(crit)} → no significant difference, nobody cut`);
         }
       }
     }
@@ -394,7 +396,8 @@
       });
       const alive = confs.filter(c => c.alive).length;
       const done = step >= NI || alive <= 1;
-      info.innerHTML = `<p>Instances evaluated: ${step}/${NI} · alive: ${alive}/${NC} · first test after I${FIRST}. ${elites ? `Sampling sd this race = ${SG.fmt(sdHist, 3)} (shrinks each iteration).` : 'Race 1: configurations sampled uniformly.'} ${done ? '<b>Race over → press “Next iteration”.</b>' : ''}</p>` +
+      // 2dp exception: sampling sd shrink towards 0 near evaluated points → SG.sig keeps 2 significant digits
+      info.innerHTML = `<p>Instances evaluated: ${step}/${NI} · alive: ${alive}/${NC} · first test after I${FIRST}. ${elites ? `Sampling sd this race = ${SG.sig(sdHist)} (shrinks each iteration).` : 'Race 1: configurations sampled uniformly.'} ${done ? '<b>Race over → press “Next iteration”.</b>' : ''}</p>` +
         (log.length ? '<small>' + log.slice(-4).join('<br>') + '</small>' : '');
     }, { height: 420, label: 'irace race matrix' });
     el.appendChild(SG.controls(
@@ -463,7 +466,7 @@
         sel.append('rect').attr('x', 2).attr('y', 2).attr('rx', 6).attr('width', Math.max(2, cw - 4)).attr('height', Math.max(2, rh - 4))
           .attr('fill', 'var(--c4)').attr('fill-opacity', c => op(c.v)).attr('stroke', 'var(--grid)');
         sel.append('text').attr('x', cw / 2).attr('y', rh / 2 + 4).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', 'var(--ink)').text(label);
-        sel.append('title').text(c => `bracket s=${c.s}, stage ${c.i + 1}: n_i=${c.n} configs × r_i=${SG.fmt(c.r, 3)} = ${SG.fmt(c.n * c.r, 3)}`);
+        sel.append('title').text(c => `bracket s=${c.s}, stage ${c.i + 1}: n_i=${c.n} configs × r_i=${SG.fmt(c.r)} = ${SG.fmt(c.n * c.r)}`);
       } else {
         cells.forEach(c => {
           const x = m.l + c.col * cw, y = m.t + c.row * rh;
@@ -522,9 +525,10 @@
       if (d3 && !narrow) { const g = d3.select(s).append('g').attr('transform', `translate(0,${bot})`); g.call(d3.axisBottom(xs).ticks(5)); g.selectAll('text').attr('fill', 'var(--muted)'); g.selectAll('line,path').attr('stroke', 'var(--grid)'); }
       const pe = pred[ie], pl = pred[il];
       info.innerHTML = `Solid = EI (no tuning knob), dashed = −LCB with κ = ${kappa.toFixed(1)}. ` +
-        `EI picks λ = <b>${SG.fmt(GRID[ie], 3)}</b> (μ = ${SG.fmt(pe.mu, 3)}, σ = ${SG.fmt(pe.sd, 3)}); LCB picks λ = <b>${SG.fmt(GRID[il], 3)}</b> (μ = ${SG.fmt(pl.mu, 3)}, σ = ${SG.fmt(pl.sd, 3)}). ` +
+        // 2dp exception: GP σ shrink towards 0 near evaluated points → SG.sig keeps 2 significant digits
+        `EI picks λ = <b>${SG.fmt(GRID[ie])}</b> (μ = ${SG.fmt(pe.mu)}, σ = ${SG.sig(pe.sd)}); LCB picks λ = <b>${SG.fmt(GRID[il])}</b> (μ = ${SG.fmt(pl.mu)}, σ = ${SG.sig(pl.sd)}). ` +
         (Math.abs(GRID[ie] - GRID[il]) < 0.02 ? 'They agree here.' : 'They disagree: change κ and see LCB move between exploiting (κ small → near the best dot) and exploring (κ large → the widest band).') +
-        ` f<sub>min</sub> = ${SG.fmt(fmin, 3)}.`;
+        ` f<sub>min</sub> = ${SG.fmt(fmin)}.`;
     }, { height: 360, label: 'expected improvement versus lower confidence bound' });
     el.appendChild(SG.controls(SG.slider({ label: 'κ for LCB', min: 0, max: 5, step: 0.1, value: kappa, format: v => v.toFixed(1), onInput: v => { kappa = v; f.redraw(); } })));
     el.appendChild(info);
@@ -588,7 +592,7 @@
       const ys = d3 ? d3.scaleLinear().domain([0, ymax * 1.05]).range([H - m.b, m.t]) : SG.scale([0, ymax * 1.05], [H - m.b, m.t]);
       if (d3) {
         const gx = d3.select(s).append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(xs).ticks(narrow ? 4 : 6));
-        const gy = d3.select(s).append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(ys).ticks(narrow ? 3 : 5).tickFormat(d3.format('.2f')));
+        const gy = d3.select(s).append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(ys).ticks(narrow ? 3 : 5).tickFormat(v => SG.fmt(v)));
         [gx, gy].forEach(g => { g.selectAll('text').attr('fill', 'var(--muted)').attr('font-size', 12); g.selectAll('line,path').attr('stroke', 'var(--grid)'); });
       } else frame(s, m.l, W - m.r, m.t, H - m.b);
       txt(s, (m.l + W - m.r) / 2, H - 4, narrow ? 'budget (full evals)' : 'budget spent (in full-evaluation units)', { 'text-anchor': 'middle', fill: 'var(--muted)' });
@@ -600,8 +604,8 @@
         s.appendChild(SG.svg('line', { x1: lx, x2: lx + 18, y1: ly - 4, y2: ly - 4, stroke: a.c, 'stroke-width': 3 }));
         txt(s, lx + 24, ly, a.name);
       });
-      const at = t => cache.map(a => { const i = Math.round(t * 4); const v = a.mean[i]; return `${a.name}: ${v === null ? '—' : SG.fmt(v, 3)}`; }).join(' · ');
-      info.innerHTML = `Mean over ${runs} simulated runs on the 1-D toy loss used above (true optimum f* = ${SG.fmt(FSTAR, 3)}). ` +
+      const at = t => cache.map(a => { const i = Math.round(t * 4); const v = a.mean[i]; return `${a.name}: ${v === null ? '—' : SG.fmt(v)}`; }).join(' · ');
+      info.innerHTML = `Mean over ${runs} simulated runs on the 1-D toy loss used above (true optimum f* = ${SG.fmt(FSTAR)}). ` +
         `Low-fidelity evaluations (budget b = r/R) are biased by (1−b)·0.45·sin(9λ+2) + noise, so they are informative but imperfect. ` +
         `At budget 10 → ${at(10)}. At budget 30 → ${at(30)}. ` +
         `Typical pattern: BO wins on cheap-to-model smooth losses once its 4-point initial design is done; Hyperband gets a usable incumbent early because most of its evaluations are cheap; random search improves slowest. Your exam answer is still the slide recommendation list — this is one toy problem.`;
@@ -690,8 +694,9 @@
       const lx = xs(next);
       s.appendChild(SG.svg('line', { x1: lx, x2: lx, y1: ya(ei[bi]) + 34, y2: bandY - isz / 2, stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
       SG.scene.role(s, 'learner', { x: clamp(lx, 30, W - 30), y: Math.max(top + 10, ya(ei[bi]) + 6), size: Math.min(56, H * 0.17), state: 'highlight', label: narrow ? null : 'next: λ=' + SG.fmt(next, 2) });
-      info.innerHTML = `${X.length} ${SG.esc(w.items)} evaluated; best loss so far f<sub>min</sub> = ${SG.fmt(fmin, 3)}. The ${SG.esc(w.learner)} does not wander at random: the model says the largest expected gain is at λ = <b>${SG.fmt(next, 3)}</b> ` +
-        `(EI = ${SG.fmt(ei[bi], 3)}, μ = ${SG.fmt(pred[bi].mu, 3)}, σ = ${SG.fmt(pred[bi].sd, 3)}) — ${pred[bi].sd > 0.15 ? 'an exploring move into an uncertain gap' : 'an exploiting move next to a good result'}. Press <b>Evaluate there</b>: the hill collapses at that spot (σ → 0) and moves elsewhere.`;
+      info.innerHTML = `${X.length} ${SG.esc(w.items)} evaluated; best loss so far f<sub>min</sub> = ${SG.fmt(fmin)}. The ${SG.esc(w.learner)} does not wander at random: the model says the largest expected gain is at λ = <b>${SG.fmt(next)}</b> ` +
+        // 2dp exception: EI and GP σ shrink towards 0 near evaluated points → SG.sig keeps 2 significant digits
+        `(EI = ${SG.sig(ei[bi])}, μ = ${SG.fmt(pred[bi].mu)}, σ = ${SG.sig(pred[bi].sd)}) — ${pred[bi].sd > 0.15 ? 'an exploring move into an uncertain gap' : 'an exploiting move next to a good result'}. Press <b>Evaluate there</b>: the hill collapses at that spot (σ → 0) and moves elsewhere.`;
     }, { height: 330, label: 'Bayesian optimization in the current lens world' });
     el.appendChild(SG.controls(
       SG.button('Evaluate there', () => { if (next === null) return; X = X.concat([next]); Y = Y.concat([objective(next)]); f.redraw(); SG.sfx && SG.sfx.play('spark'); }, { kind: 'primary' }),
@@ -729,8 +734,8 @@
       if (T > crit) {
         const CD = QALPHA[Math.min(k, 10)] * Math.sqrt(k * (k + 1) / (6 * step)); const best = Math.min(...mr);
         const out = al.filter((c, j) => mr[j] - best > CD); out.forEach(c => { c.alive = false; c.elimAt = step; });
-        msg = `After instance ${step}: Friedman T = ${SG.fmt(T, 2)} > χ²<sub>${k - 1}</sub> = ${crit} → eliminated ${out.length ? out.map(c => '#' + (c.i + 1)).join(', ') : 'none (no one beyond CD = ' + SG.fmt(CD, 2) + ')'}.`;
-      } else msg = `After instance ${step}: Friedman T = ${SG.fmt(T, 2)} ≤ ${crit} → not significantly different, everyone keeps racing.`;
+        msg = `After instance ${step}: Friedman T = ${SG.fmt(T, 2)} > χ²<sub>${k - 1}</sub> = ${SG.fmt(crit)} → eliminated ${out.length ? out.map(c => '#' + (c.i + 1)).join(', ') : 'none (no one beyond CD = ' + SG.fmt(CD, 2) + ')'}.`;
+      } else msg = `After instance ${step}: Friedman T = ${SG.fmt(T, 2)} ≤ ${SG.fmt(crit)} → not significantly different, everyone keeps racing.`;
     }
     reset();
     const info = SG.h('div', { class: 'note' });
@@ -1269,7 +1274,7 @@ autoplot(bmr, measure = msr("regr.rmse"))` }]
       { type: 'mc', q: 'Which statement about the svm parameter degree is correct?', options: ['It is categorical', 'It is only active if kernel == "polynomial"', 'It is binary', 'It is the budget parameter'], answer: 1, explain: 'A dependent (conditional) hyperparameter.' },
       { type: 'order', q: 'Order the steps of one Bayesian optimization iteration.', items: ['Fit the surrogate model on all evaluated configurations', 'Optimize the acquisition function on the surrogate', 'Evaluate the proposed configuration (expensive)', 'Add the result to the archive and check the budget'], explain: 'Surrogate → acquisition → evaluate → update/repeat until budget depleted.' },
       { type: 'mc', q: 'What must the surrogate in BO provide besides a prediction?', options: ['Gradients', 'An uncertainty estimate', 'Feature importance', 'A closed-form optimum'], answer: 1, explain: 'Acquisition functions such as EI or LCB need σ(λ).' },
-      { type: 'num', q: 'Surrogate predicts μ = 1.0 and σ = 0.5 at λ, best observed f_min = 1.0. Compute EI(λ) (round to 3 decimals).', answer: 0.199, tolerance: 0.002, explain: 'z = 0 → EI = (f_min−μ)Φ(0) + σφ(0) = 0 + 0.5·0.3989 = 0.199.', lens: { food: 'The taste model says this recipe is exactly as good as your best on average, but it could surprise you — that uncertainty alone is worth σφ(0).', football: 'Projected yards equal your best play so far; the upside comes only from the uncertainty.', moto: 'Predicted lap time equals your best lap; the expected gain comes purely from how unsure the crew chief is.' } },
+      { type: 'num', q: 'Surrogate predicts μ = 1.0 and σ = 0.5 at λ, best observed f_min = 1.0. Compute EI(λ) (round to 2 decimals).', answer: 0.2, tolerance: 0.005, explain: 'z = 0 → EI = (f_min−μ)Φ(0) + σφ(0) = 0 + 0.5·0.4 ≈ 0.2.', lens: { food: 'The taste model says this recipe is exactly as good as your best on average, but it could surprise you — that uncertainty alone is worth σφ(0).', football: 'Projected yards equal your best play so far; the upside comes only from the uncertainty.', moto: 'Predicted lap time equals your best lap; the expected gain comes purely from how unsure the crew chief is.' } },
       { type: 'num', q: 'LCB with μ = 0.40, σ = 0.15, κ = 2. Compute LCB (round to 2 decimals).', answer: 0.1, tolerance: 0.005, explain: 'LCB = μ − κσ = 0.40 − 0.30 = 0.10.', lens: { food: 'Optimistic rating = predicted score minus two "unsure" margins.', football: 'Optimistic projection = expected yards allowed minus two standard deviations of doubt.', moto: 'Optimistic lap time = predicted lap minus κ times the uncertainty.' } },
       { type: 'mc', q: 'Point A: μ = 0.3, σ = 0.01. Point B: μ = 0.5, σ = 0.3. With LCB and κ = 2, which is chosen (minimize LCB)?', options: ['A (LCB 0.28)', 'B (LCB −0.10)', 'Both equal', 'Neither'], answer: 1, explain: 'A: 0.3−0.02 = 0.28; B: 0.5−0.6 = −0.10 → B, an exploration step.', lens: { food: 'The untested spice region could be much better.', football: 'The untested formation has the biggest upside.', moto: 'The untested gearing might be a second a lap faster — its wide σ makes it worth a run.' } },
       { type: 'tf', q: 'EI automatically trades off exploration and exploitation.', answer: true, explain: 'High σ and low μ both increase EI.' },

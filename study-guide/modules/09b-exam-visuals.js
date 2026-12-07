@@ -198,7 +198,7 @@
       });
     }
     s.appendChild(G(3, T(W / 2, H - 46, `SSTot ${SG.fmt(sst, 2)} = SSReg ${SG.fmt(ssr, 2)} + SSRes ${SG.fmt(sse, 2)}`, { bold: true }),
-      T(W / 2, H - 22, `R² = 1 − SSRes/SSTot = ${SG.fmt(1 - sse / sst, 3)}`, { fill: 'var(--muted)' })));
+      T(W / 2, H - 22, `R² = 1 − SSRes/SSTot = ${SG.fmt(1 - sse / sst)}`, { fill: 'var(--muted)' })));
   }
 
   /* 4 — under/overfitting U-curve */
@@ -546,7 +546,7 @@
       explain: 'B draws with replacement: some observations appear several times (digits) and the never-drawn ones (out-of-bag) are the test set. A is 5-fold CV, C is holdout.',
       draw(s, W) { const ps = panels(W, 3, 30, 60); resPanel(s, ps[0], 'cv'); resPanel(s, ps[1], 'boot'); resPanel(s, ps[2], 'holdout'); } },
     { q: 'Parent node: 4● 4○. Which split has the <b>lower weighted Gini</b> impurity?', options: ['A', 'B', 'They are equal'], answer: 1,
-      explain: 'A: both children 3:1 → Gini 0.375 each → weighted 0.375. B: left 4:2 → Gini 0.444 × 6/8 = 0.333, right pure → 0. B is lower (bigger Δi).',
+      explain: 'A: both children 3:1 → Gini 3/8 ≈ 0.38 each → weighted ≈ 0.38. B: left 4:2 → Gini 0.44 × 6/8 = 0.33, right pure → 0. B is lower (bigger Δi).',
       draw(s, W) { const ps = panels(W, 2); splitPanel(s, ps[0], [3, 1], [1, 3]); splitPanel(s, ps[1], [4, 2], [0, 2]); } },
     { q: 'Two-class impurity curves. Which one is <b>entropy</b>?', options: ['A', 'B', 'C'], answer: 0,
       explain: 'Entropy is the highest curve with maximum 1 at p = 0.5. B is Gini (max 0.5, smooth), C is misclassification (piecewise linear tent).',
@@ -686,8 +686,8 @@
       explain: 'B lies above A everywhere and bends towards the ideal corner (0,1), so it encloses more area (larger AUC). The dashed diagonal is the random baseline.' },
     { type: 'mc', q: '[Visual] What does the marked point (0, 1) of the ROC plot represent?' + svROC([[4, 'var(--c1)', '', 0.5]], true), options: ['A random classifier', 'Predicting everything positive', 'The perfect classifier: TPR = 1, FPR = 0', 'Predicting everything negative'], answer: 2,
       explain: 'Top-left = no false negatives and no false positives. (1,1) is "all positive", (0,0) is "all negative".' },
-    { type: 'mc', q: '[Visual] Slide layout (rows = predicted, columns = true). What is the recall?' + svCM({ TP: 40, FP: 10, FN: 20, TN: 30 }), options: ['0.8', '0.667', '0.75', '0.5'], answer: 1,
-      explain: 'Recall = TP/(TP+FN) = 40/(40+20) = 0.667, the left column. (0.8 would be precision = 40/50.)' },
+    { type: 'mc', q: '[Visual] Slide layout (rows = predicted, columns = true). What is the recall?' + svCM({ TP: 40, FP: 10, FN: 20, TN: 30 }), options: ['0.8', '0.67', '0.75', '0.5'], answer: 1,
+      explain: 'Recall = TP/(TP+FN) = 40/(40+20) ≈ 0.67, the left column. (0.8 would be precision = 40/50.)' },
     { type: 'mc', q: '[Visual] Blue = training error, orange = test error. Which marked complexity is the best choice?' + svU([[0.08, 'A'], [sweet, 'B'], [0.93, 'C']]), options: ['A', 'B', 'C', 'Wherever training error is lowest'], answer: 1,
       explain: 'Choose complexity where the test (generalisation) error is minimal: B. A underfits, C overfits even though its training error is lowest.' },
     { type: 'mc', q: '[Visual] Which partition of a 2-D feature space can a single decision tree produce?', options: [svPart('diag'), svPart('tree'), svPart('circle'), svPart('curve')], answer: 1,
@@ -708,8 +708,8 @@
       explain: 'learner$train(task) fits the model in place and stores it in learner$model (NULL before training).' },
     { type: 'mc', q: '[Visual] The red squares are drawn between each point and the fitted line. Their total area is…' + svSSRes(), options: ['SSTot', 'SSReg', 'SSRes', 'R²'], answer: 2,
       explain: 'SSRes = Σ(yᵢ − ŷᵢ)², the squared vertical distances to the fitted line. SSTot measures distances to ȳ, SSReg the distances of ŷᵢ to ȳ.' },
-    { type: 'mc', q: '[Visual] Gini impurity of a node with 6 ● and 2 ○?' + SV('0 0 240 50', `<rect x="70" y="8" width="100" height="32" rx="6" fill="var(--panel)" stroke="var(--ink)"/>` + st(120, 29, '6 ●  2 ○', { size: 13, bold: true }), 'node'), options: ['0.25', '0.375', '0.5', '0.625'], answer: 1,
-      explain: '1 − (6/8)² − (2/8)² = 1 − 0.5625 − 0.0625 = 0.375.' }
+    { type: 'mc', q: '[Visual] Gini impurity of a node with 6 ● and 2 ○?' + SV('0 0 240 50', `<rect x="70" y="8" width="100" height="32" rx="6" fill="var(--panel)" stroke="var(--ink)"/>` + st(120, 29, '6 ●  2 ○', { size: 13, bold: true }), 'node'), options: ['0.25', '0.38', '0.5', '0.63'], answer: 1,
+      explain: '1 − (6/8)² − (2/8)² = 1 − 9/16 − 1/16 = 6/16 ≈ 0.38.' }
   ];
 
   const CARDS = [
@@ -1080,7 +1080,7 @@
         }
       });
       const t = cnt, prec = t.TP / ((t.TP + t.FP) || 1), rec = t.TP / ((t.TP + t.FN) || 1), fpr = t.FP / ((t.FP + t.TN) || 1), acc = (t.TP + t.TN) / (t.TP + t.FP + t.FN + t.TN);
-      const fmt = v => SG.fmt(v, 3);
+      const fmt = v => SG.fmt(v);
       const rows = [
         ['Precision (row: of all flagged ' + w.bad + ', truly ' + w.bad + ')', '\\mathrm{prec} = \\frac{TP}{TP+FP} = \\frac{' + t.TP + '}{' + (t.TP + t.FP) + '} = ' + fmt(prec), 'prec = TP/(TP+FP) = ' + t.TP + '/' + (t.TP + t.FP) + ' = ' + fmt(prec)],
         ['Recall / TPR (column: of all truly ' + w.bad + ', flagged)', '\\mathrm{tpr} = \\frac{TP}{TP+FN} = \\frac{' + t.TP + '}{' + (t.TP + t.FN) + '} = ' + fmt(rec), 'tpr = TP/(TP+FN) = ' + t.TP + '/' + (t.TP + t.FN) + ' = ' + fmt(rec)],

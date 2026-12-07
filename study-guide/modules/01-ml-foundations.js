@@ -288,7 +288,7 @@
       s.appendChild(SG.svg('line', { x1: x(4), y1: y(fx(4)), x2: x(8.2), y2: y(fx(8.2)), stroke: 'var(--c1)', 'stroke-width': 2.5, 'clip-path': cp }));
       pts.forEach(p => s.appendChild(SG.svg('circle', { cx: x(p.x), cy: y(p.y), r: 3.8, fill: 'var(--panel)', stroke: 'var(--ink)' })));
       const R2 = mse(pts, fx), R1 = mae(pts, fx), best = mse(pts, t => ols.a + ols.b * t);
-      out.innerHTML = `f<sub>θ</sub>(x) = θ<sub>0</sub> + θ<sub>1</sub>x = ${SG.fmt(a, 2)} + ${SG.fmt(b, 2)}·x &nbsp;→&nbsp; <b>R(θ) = (1/n) Σ (y<sub>i</sub> − ŷ<sub>i</sub>)² = ${SG.fmt(R2, 3)}</b> (squared loss), with absolute loss R(θ) = ${SG.fmt(R1, 3)}. Lowest possible squared-loss risk here: ${SG.fmt(best, 3)} at θ = (${SG.fmt(ols.a, 2)}, ${SG.fmt(ols.b, 2)}).`;
+      out.innerHTML = `f<sub>θ</sub>(x) = θ<sub>0</sub> + θ<sub>1</sub>x = ${SG.fmt(a, 2)} + ${SG.fmt(b, 2)}·x &nbsp;→&nbsp; <b>R(θ) = (1/n) Σ (y<sub>i</sub> − ŷ<sub>i</sub>)² = ${SG.fmt(R2)}</b> (squared loss), with absolute loss R(θ) = ${SG.fmt(R1)}. Lowest possible squared-loss risk here: ${SG.fmt(best)} at θ = (${SG.fmt(ols.a, 2)}, ${SG.fmt(ols.b, 2)}).`;
     }, { height: 320, label: 'Empirical risk explorer' });
     el.appendChild(out);
     const sa = SG.slider({ label: 'θ₀ (intercept)', min: -12, max: 6, step: 0.1, value: a, format: v => SG.fmt(v, 1), onInput: v => { a = v; f.redraw(); } });
@@ -382,7 +382,7 @@
         s.appendChild(SG.svg('text', { x: x0 + 34, y: H - 6, 'font-size': 12, fill: 'var(--muted)' }, 'degree 0 … 11'));
       }
       const e = errs[deg], verdict = deg <= 1 ? 'UNDERFIT — too simple, misses the curve (high train AND test error)' : deg <= 5 ? 'good balance — captures the pattern, not the noise' : deg <= 8 ? 'starting to OVERFIT — wiggles to chase noise' : 'OVERFIT — near-interpolates the 12 training points; test error explodes';
-      info.innerHTML = `Degree <b>${deg}</b> polynomial (${deg + 1} parameters θ, fitted by least squares). Training MSE = <b>${SG.fmt(e.tr, 4)}</b>, test MSE (40 unseen points) = <b>${SG.fmt(e.te, 3)}</b>. ${verdict}. The degree is a <em>hyperparameter</em>: training error alone always rewards more complexity.`;
+      info.innerHTML = `Degree <b>${deg}</b> polynomial (${deg + 1} parameters θ, fitted by least squares). Training MSE = <b>${/* 2dp exception: near-zero training MSE of high degrees keeps 2 significant digits */ e.tr >= 0.01 ? SG.fmt(e.tr) : e.tr < 0.0005 ? '≈ 0' : SG.sig(e.tr)}</b>, test MSE (40 unseen points) = <b>${SG.fmt(e.te)}</b>. ${verdict}. The degree is a <em>hyperparameter</em>: training error alone always rewards more complexity.`;
     }, { height: 320, label: 'Polynomial degree under- vs overfitting' });
     el.appendChild(info);
     el.appendChild(SG.controls(
@@ -1058,8 +1058,8 @@
 <li><b>(i)</b> contingency table <code>table(sol, y_test)</code>; <b>(j)</b> interpret.</li></ol>
 <table><tr><th>pred \\ truth</th><th>setosa</th><th>versicolor</th><th>virginica</th></tr>
 <tr><td>setosa</td><td>9</td><td>0</td><td>0</td></tr><tr><td>versicolor</td><td>0</td><td>7</td><td>1</td></tr><tr><td>virginica</td><td>0</td><td>0</td><td>13</td></tr></table>
-<div class="formula" data-tex="\\hat{y} = \\text{majority class among } y_{(1)}, \\dots, y_{(k)} \\qquad \\mathrm{acc} = \\frac{9 + 7 + 13}{30} = \\frac{29}{30} \\approx 0.967" data-label="kNN prediction and the Tutorial 01 accuracy">ŷ = majority class among the k nearest neighbours; acc = (9 + 7 + 13)/30 = 29/30 ≈ 0.967</div>
-<p><b>(j)</b> Accuracy = (9 + 7 + 13) / 30 = 29/30 ≈ <b>0.967</b> (error 1/30 ≈ 0.033).</p>
+<div class="formula" data-tex="\\hat{y} = \\text{majority class among } y_{(1)}, \\dots, y_{(k)} \\qquad \\mathrm{acc} = \\frac{9 + 7 + 13}{30} = \\frac{29}{30} \\approx 0.97" data-label="kNN prediction and the Tutorial 01 accuracy">ŷ = majority class among the k nearest neighbours; acc = (9 + 7 + 13)/30 = 29/30 ≈ 0.97</div>
+<p><b>(j)</b> Accuracy = (9 + 7 + 13) / 30 = 29/30 ≈ <b>0.97</b> (error 1/30 ≈ 0.03).</p>
 <p>Rows = predictions, columns = truth: the single error is in row <em>versicolor</em>, column <em>virginica</em> — a <b>virginica</b> flower predicted as <b>versicolor</b>.</p>
 <ul><li>setosa: perfect (9/9).</li>
 <li>versicolor: every true one found (7/7), but only 7 of the 8 “versicolor” predictions are right.</li>
@@ -1069,7 +1069,7 @@
         food: `<p>kNN is the apprentice who, facing a new order, finds the <b>k most similar past orders</b> (closest in ingredient amounts = Euclidean distance) and predicts the verdict most of them got. The 4:1 split = 120 practice orders he may study, 30 sealed orders the critic tests him on. Where it breaks: he never writes a recipe card, he just keeps the whole book (“lazy” learner).</p>`,
         football: `<p>kNN is the scout who compares a new prospect with the <b>k most similar past prospects</b> (closest combine numbers) and projects what most of them became: “his 5 closest comps were all starters → starter”. Train/test split = study 120 past players, then be graded blind on 30 others; the contingency table is the GM's report card.</p>`,
         moto: `<p>kNN is the mechanic who looks up the <b>k most similar bikes in the logbook</b> (Euclidean distance) and says “4 of my 5 closest matches failed inspection → this one fails” (majority vote). The 4:1 split = 120 bikes he may look up, 30 with sealed verdicts. Where it breaks: unscaled features, since mileage in km dwarfs pad thickness in mm (iris avoids this: all four features are in cm).</p>`,
-        keyPoints: ['Split 150 → 120 train / 30 test (4:1), seed for reproducibility.', 'Euclidean distance √Σ(pⱼ−qⱼ)²; k nearest via topn().', 'Prediction = majority class among k neighbours.', 'Accuracy from table = trace / n = 29/30 ≈ 0.967.'],
+        keyPoints: ['Split 150 → 120 train / 30 test (4:1), seed for reproducibility.', 'Euclidean distance √Σ(pⱼ−qⱼ)²; k nearest via topn().', 'Prediction = majority class among k neighbours.', 'Accuracy from table = trace / n = 29/30 ≈ 0.97.'],
         code: [
           { caption: '(a)+(b) data, plot, 4:1 split', src: 'library(tidyverse)\ndf <- iris\nggplot(data = df) +\n  geom_point(aes(x = Sepal.Length/Sepal.Width,\n                 y = Petal.Length/Petal.Width,\n                 color = Species)) +\n  labs(title = "Iris Data", x = "Sepal Proportion", y = "Petal Proportion") +\n  theme(plot.title = element_text(hjust = 0.5))\n\nset.seed(10L)\ntest_idx  = sample(1:150, 30)\ntrain_idx = setdiff(1:150, test_idx)\nX_test  = df[test_idx, -5]\ny_test  = df[test_idx, 5]\nX_train = df[train_idx, -5]\ny_train = df[train_idx, 5]' },
           { caption: '(c)–(f) distance, neighbours, prediction for the first test flower', src: 'dist = function(p, q) {\n  (p - q)**2 %>% sum %>% sqrt\n}\n\nv_dist = apply(X_train, 1, dist, q = X_test[1,])   # or a for loop over 1:120\n\nlibrary(kit)\nnn = topn(v_dist, n = 3, decreasing = FALSE)\nnn_spec = y_train[nn]          # virginica virginica virginica\n\nsort_tab = table(nn_spec) %>% sort(decreasing = TRUE)\nprediction = names(sort_tab[1])\nprediction == y_test[1]        # TRUE' },
@@ -1136,7 +1136,7 @@
       { q: 'Euclidean distance in R (Tutorial 01)', a: '<code>dist = function(p,q) (p - q)**2 %>% sum %>% sqrt</code>' },
       { q: 'kNN prediction rule', a: 'Find the k training observations with smallest distance to x; predict the majority class among them.' },
       { q: 'Tutorial 01 split', a: 'set.seed(10L); test_idx = sample(1:150, 30); train_idx = setdiff(1:150, test_idx) → 120 train / 30 test (4:1).' },
-      { q: 'Tutorial 01 kNN result (k = 5)', a: 'Table diag 9, 7, 13; one virginica predicted as versicolor; accuracy 29/30 ≈ 0.967.' }
+      { q: 'Tutorial 01 kNN result (k = 5)', a: 'Table diag 9, 7, 13; one virginica predicted as versicolor; accuracy 29/30 ≈ 0.97.' }
     ],
     quiz: [
       { type: 'mc', q: 'Which property decides whether a supervised task is classification or regression?', options: ['The number of features p', 'The space 𝒴 of the target variable', 'Whether the features are numeric', 'The number of observations n'], answer: 1, explain: 'Slide: “The space 𝒴 of the target variable defines the type of the supervised learning task.”', lens: { food: 'Is the critic\'s verdict a yes/no or a score?', football: 'First down yes/no vs yards gained.', moto: 'Passed/failed inspection vs lap time in seconds.' } },
@@ -1157,7 +1157,7 @@
       { type: 'num', q: 'Same data (y = 2, 4, 6; ŷ = 3, 4, 4): compute the MAE.', answer: 1, tolerance: 0.01, explain: '|−1| + 0 + |2| = 3 → 3/3 = 1.' },
       { type: 'num', q: 'A constant model ŷ = c is fitted to y = (1, 2, 3, 10) by minimising MSE. What is c?', answer: 4, tolerance: 0.01, explain: 'Squared loss is minimised by the mean: (1+2+3+10)/4 = 4. (Under absolute loss any median value in [2, 3] is optimal — the loss changes the model, and the outlier 10 pulls the mean.)', lens: { food: 'One guest\'s outlier score (10) pulls the average up under squared loss.', football: 'One 10-yard outlier run drags the mean yards per carry up.', moto: 'One outlier lap value (10) drags the mean up; the median ignores it.' } },
       { type: 'num', q: 'Euclidean distance between iris rows p = (5.1, 3.5, 1.4, 0.2) and q = (4.9, 3.0, 1.4, 0.2)? Round to 2 decimals.', answer: 0.54, tolerance: 0.01, explain: '√(0.2² + 0.5² + 0 + 0) = √(0.04 + 0.25) = √0.29 ≈ 0.54.', lens: { food: 'How far apart two recipes are: square each ingredient difference, add, take the root.', football: 'How similar two prospects are: square each combine-stat difference, add, take the root.', moto: 'How similar two bikes are: square each measurement difference, add, take the root.' } },
-      { type: 'num', q: 'Tutorial 01 contingency table (k = 5): diagonal 9, 7, 13 and one error among 30 test flowers. Accuracy? (3 decimals)', answer: 0.967, tolerance: 0.002, explain: '(9 + 7 + 13)/30 = 29/30 = 0.967.' },
+      { type: 'num', q: 'Tutorial 01 contingency table (k = 5): diagonal 9, 7, 13 and one error among 30 test flowers. Accuracy? (round to 2 decimals)', answer: 0.97, tolerance: 0.01, explain: '(9 + 7 + 13)/30 = 29/30 ≈ 0.97.' },
       { type: 'num', q: 'iris has 150 observations. With a 4:1 train/test split, how many training observations?', answer: 120, tolerance: 0, explain: '4/5 · 150 = 120 train, 30 test (sample(1:150, 30) for test).' },
       { type: 'mc', q: 'In <code>table(sol, y_test)</code> the 1 is in row “versicolor”, column “virginica”. What happened?', options: ['A versicolor flower predicted as virginica', 'A virginica flower predicted as versicolor', 'A setosa misclassified', 'Nothing — it is a diagonal entry'], answer: 1, explain: 'First argument (sol, predictions) → rows; second (y_test, truth) → columns. Truth virginica, predicted versicolor.' },
       { type: 'mc', q: 'What does <code>kit::topn(v_dist, n = 3, decreasing = FALSE)</code> return?', options: ['The 3 largest distances', 'The indices of the 3 smallest distances', 'The 3 nearest species names', 'A sorted vector'], answer: 1, explain: 'topn returns positions; decreasing = FALSE → smallest distances = nearest neighbours; y_train[nn] then gives their species.' },

@@ -162,8 +162,8 @@
       [1, 20, 40, 60, 80, 100].forEach(v => txt(s, x(v), B1 + 14, String(v), { 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 11 }));
       line(s, L, y(Math.exp(-1)), W - R, y(Math.exp(-1)), { stroke: 'var(--c2)', 'stroke-dasharray': '5 4' });
       line(s, L, y(1 - Math.exp(-1)), W - R, y(1 - Math.exp(-1)), { stroke: 'var(--c1)', 'stroke-dasharray': '5 4' });
-      txt(s, W - R - 2, y(Math.exp(-1)) - 4, '1/e ≈ 0.368 (OOB)', { 'text-anchor': 'end', fill: 'var(--c2)' });
-      txt(s, W - R - 2, y(1 - Math.exp(-1)) + 14, '1 − 1/e ≈ 0.632 (in-bag)', { 'text-anchor': 'end', fill: 'var(--c1)' });
+      txt(s, W - R - 2, y(Math.exp(-1)) - 4, '1/e ≈ 0.37 (OOB)', { 'text-anchor': 'end', fill: 'var(--c2)' });
+      txt(s, W - R - 2, y(1 - Math.exp(-1)) + 14, '1 − 1/e ≈ 0.63 (in-bag)', { 'text-anchor': 'end', fill: 'var(--c1)' });
       let p1 = '', p2 = '';
       for (let m = 1; m <= NMAX; m++) { const q = Math.pow(1 - 1 / m, m); p1 += (m === 1 ? 'M' : 'L') + x(m) + ',' + y(q); p2 += (m === 1 ? 'M' : 'L') + x(m) + ',' + y(1 - q); }
       s.appendChild(SG.svg('path', { d: p1, fill: 'none', stroke: 'var(--c2)', 'stroke-width': 2 }));
@@ -184,8 +184,8 @@
       // Monte Carlo check
       const r2 = SG.rng(999 + n); let tot = 0; const B = 2000;
       for (let b = 0; b < B; b++) { const seen = new Uint8Array(n); for (let i = 0; i < n; i++) seen[Math.floor(r2() * n)] = 1; let z = 0; for (let i = 0; i < n; i++) if (!seen[i]) z++; tot += z / n; }
-      info.innerHTML = `P(obs. i never drawn) = (1 − 1/n)<sup>n</sup> = (1 − 1/${n})<sup>${n}</sup> = <b>${SG.fmt(q, 4)}</b> &nbsp;⇒&nbsp; P(in-bag) = 1 − ${SG.fmt(q, 4)} = <b>${SG.fmt(1 - q, 4)}</b><br>` +
-        `Limit n→∞: 1/e = 0.3679, 1 − 1/e = 0.6321 · Monte-Carlo (2000 bootstrap samples): OOB share = <b>${SG.fmt(tot / B, 4)}</b><br>` +
+      info.innerHTML = `P(obs. i never drawn) = (1 − 1/n)<sup>n</sup> = (1 − 1/${n})<sup>${n}</sup> = <b>${SG.fmt(q)}</b> &nbsp;⇒&nbsp; P(in-bag) = 1 − ${SG.fmt(q)} = <b>${SG.fmt(1 - q)}</b><br>` +
+        `Limit n→∞: 1/e ≈ 0.37, 1 − 1/e ≈ 0.63 · Monte-Carlo (2000 bootstrap samples): OOB share = <b>${SG.fmt(tot / B)}</b><br>` +
         `This one drawn sample (bottom strip): ${n - oob} unique in-bag, <b>${oob}</b> OOB (${SG.fmt(oob / n * 100, 1)}%).`;
     }, { height: 360, label: 'bootstrap probability' });
     el.appendChild(SG.controls(
@@ -220,7 +220,7 @@
         football: { under: 'Underfitting: a playbook of one run play — it fails in practice AND on Sunday.', sweet: 'Sweet spot: the game plan generalises to opponents it has not seen on film.', over: 'Overfitting: a game plan tuned to beat exactly the scout team — it falls apart against every real opponent.' },
         moto: { under: 'Underfitting: one flat fuel map for every rpm — the bike runs rough on the dyno AND on the road.', sweet: 'Sweet spot: the engine map runs clean on tracks it was never tuned on.', over: 'Overfitting: a map tuned to one track on one cold morning — perfect there, it stutters and pings everywhere else.' }
       }[l] || { under: 'Underfitting: too simple — both training and test error are high.', sweet: 'Sweet spot: test error is (near) minimal for this data.', over: 'Overfitting: training error keeps dropping, test error rises.' };
-      comment.innerHTML = `<b>degree ${deg}</b>: training MSE ${SG.fmt(data.trainE[deg], 3)}, test MSE ${SG.fmt(data.testE[deg], 3)} (best test degree: ${best}). ${T[zone]}`;
+      comment.innerHTML = `<b>degree ${deg}</b>: training MSE ${SG.fmt(data.trainE[deg])}, test MSE ${SG.fmt(data.testE[deg])} (best test degree: ${best}). ${T[zone]}`;
     };
     const F = SG.fig(el, (s, W, H) => {
       const narrow = W < 520;
@@ -290,7 +290,7 @@
       const L = W < 520 ? 70 : 120, R = 16, x = SG.scale([0, 0.6], [L, W - R]);
       [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].forEach(v => { line(s, x(v), 10, x(v), H - 26); txt(s, x(v), H - 10, String(v), { 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 11 }); });
       line(s, x(res.trueErr), 10, x(res.trueErr), H - 26, { stroke: 'var(--good)', 'stroke-width': 2, 'stroke-dasharray': '6 3' });
-      txt(s, x(res.trueErr) + 4, 22, `"true" error ≈ ${SG.fmt(res.trueErr, 3)}`, { fill: 'var(--good)' });
+      txt(s, x(res.trueErr) + 4, 22, `"true" error ≈ ${SG.fmt(res.trueErr)}`, { fill: 'var(--good)' });
       const rowsDef = [[res.hold, `holdout ${SG.fmt(ratio * 100, 0)}/${SG.fmt(100 - ratio * 100, 0)}`, 'var(--c2)'], [res.cv, '10-fold CV', 'var(--c1)']];
       const rr = SG.rng(77);
       rowsDef.forEach(([v, lab, c], k) => {
@@ -303,7 +303,7 @@
         v.forEach(e => s.appendChild(SG.svg('circle', { cx: x(e), cy: yc + (rr() - 0.5) * bh * 1.6, r: 3, fill: c, 'fill-opacity': 0.75 })));
       });
       txt(s, L, H - 26 + 0, '', {});
-      info.innerHTML = `kNN (k = 5) on n = ${n} simulated 2-class observations, measure = classification error. 50 holdout estimates: mean ${SG.fmt(mean(res.hold), 3)}, <b>SD ${SG.fmt(sd(res.hold), 3)}</b>, range ${SG.fmt(Math.min(...res.hold), 2)}–${SG.fmt(Math.max(...res.hold), 2)}. 50 replications of 10-fold CV: mean ${SG.fmt(mean(res.cv), 3)}, <b>SD ${SG.fmt(sd(res.cv), 3)}</b>. "True" error = model trained on all n, evaluated on 1500 fresh points.`;
+      info.innerHTML = `kNN (k = 5) on n = ${n} simulated 2-class observations, measure = classification error. 50 holdout estimates: mean ${SG.fmt(mean(res.hold))}, <b>SD ${SG.fmt(sd(res.hold))}</b>, range ${SG.fmt(Math.min(...res.hold), 2)}–${SG.fmt(Math.max(...res.hold), 2)}. 50 replications of 10-fold CV: mean ${SG.fmt(mean(res.cv))}, <b>SD ${SG.fmt(sd(res.cv))}</b>. "True" error = model trained on all n, evaluated on 1500 fresh points.`;
     }, { height: 280, label: 'holdout variance' });
     el.appendChild(SG.controls(
       SG.slider({ label: 'n', min: 40, max: 200, step: 20, value: n, onInput: v => { n = v; compute(); F.redraw(); } }),
@@ -353,7 +353,7 @@
       });
       txt(s, L, H - 2, '◆ = aggregate (mean over iterations) — like bmr$aggregate()', { 'font-size': 11, fill: 'var(--muted)' });
       table.innerHTML = `<table><thead><tr><th>learner_id</th><th>resampling_id</th><th>iters</th><th>classif.${meas}</th><th>SD</th></tr></thead><tbody>` +
-        res.map(l => `<tr><td>${l.id}</td><td>${strat}</td><td>${res.iters}</td><td>${SG.fmt(mean(l.scores), 4)}</td><td>${SG.fmt(sd(l.scores), 4)}</td></tr>`).join('') +
+        res.map(l => `<tr><td>${l.id}</td><td>${strat}</td><td>${res.iters}</td><td>${SG.fmt(mean(l.scores))}</td><td>${SG.fmt(sd(l.scores))}</td></tr>`).join('') +
         `</tbody></table><p class="note">Simulated "circle" task (n = 200, ${SG.fmt(res.prev * 100, 0)}% positive class, 8% label noise). Learners are real JS re-implementations: featureless = majority class of the training set; rpart-like CART (Gini, maxdepth 5, minsplit 20, minbucket 7); kNN with k = 7 as a stand-in for kknn. Same instantiated folds for all learners (fair comparison). Numbers are illustrative, not mlr3 output.</p>`;
     }, { height: 330, label: 'benchmark boxplot' });
     el.appendChild(SG.controls(
@@ -430,9 +430,9 @@
       });
       s.appendChild(SG.svg('path', { d: curve(means), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }));
       means.forEach(([cx, cy]) => diamond(s, cx, cy, 'var(--ink)'));
-      const rows = ks.map((k, i) => `<tr><td>${k >= n ? 'LOO (k = n = 40)' : 'k = ' + k}</td><td>${SG.fmt((k - 1) / k * n, 1)}</td><td>${(mean(res.diffs[i]) >= 0 ? '+' : '') + SG.fmt(mean(res.diffs[i]), 3)}</td><td>${SG.fmt(sd(res.diffs[i]), 3)}</td></tr>`).join('');
+      const rows = ks.map((k, i) => `<tr><td>${k >= n ? 'LOO (k = n = 40)' : 'k = ' + k}</td><td>${SG.fmt((k - 1) / k * n, 1)}</td><td>${(mean(res.diffs[i]) >= 0 ? '+' : '') + (Math.abs(mean(res.diffs[i])) >= 0.01 ? SG.fmt(mean(res.diffs[i])) : SG.sig(mean(res.diffs[i])))}</td><td>${SG.fmt(sd(res.diffs[i]))}</td></tr>`).join(''); // 2dp exception: bias column uses SG.sig — near-zero biases (+0.0014) would all read 0 at 2 dp
       info.innerHTML = `<table><thead><tr><th>folds</th><th>train size (k−1)/k·n</th><th>bias (◆)</th><th>SD (┃)</th></tr></thead><tbody>${rows}</tbody></table>` +
-        `Simulation: ${R} data sets of n = ${n} (2-class "circle" task, 8 % label noise), learner 5-NN, measure classif.ce. "True" error = 5-NN trained on all ${n} rows, scored on 1 500 fresh points (mean ${SG.fmt(res.trueMean, 3)}). Each dot = one CV estimate minus that data set's true error. Small k trains on far fewer rows than n ⇒ <b>pessimistic</b> (dots above the line); larger k pulls the bias toward 0 but costs k model fits.`;
+        `Simulation: ${R} data sets of n = ${n} (2-class "circle" task, 8 % label noise), learner 5-NN, measure classif.ce. "True" error = 5-NN trained on all ${n} rows, scored on 1 500 fresh points (mean ${SG.fmt(res.trueMean)}). Each dot = one CV estimate minus that data set's true error. Small k trains on far fewer rows than n ⇒ <b>pessimistic</b> (dots above the line); larger k pulls the bias toward 0 but costs k model fits.`;
     }, { height: 340, label: 'bias and variance of CV estimate vs number of folds' });
     el.appendChild(SG.controls(SG.button('New simulation (30 new data sets)', () => { seed += 11; compute(); F.redraw(); SG.sfx && SG.sfx.play('click'); }, { kind: 'primary' })));
     el.appendChild(info);
@@ -471,7 +471,7 @@
         txt(s, x(m), H - B + 44 + (i % 2) * 13, narrow ? short : lab, { 'text-anchor': i === 3 ? 'start' : 'middle', 'font-size': 11, fill: c });
       });
       const fin = errAt(N);
-      info.innerHTML = `Data set size n = <b>${N}</b>. Expected test error of 5-NN when trained on: holdout 2/3 (${Math.round(2 / 3 * N)} rows) <b>${SG.fmt(errAt(2 / 3 * N), 3)}</b> · 5-fold CV (${Math.round(0.8 * N)}) <b>${SG.fmt(errAt(0.8 * N), 3)}</b> · 10-fold CV (${Math.round(0.9 * N)}) <b>${SG.fmt(errAt(0.9 * N), 3)}</b> · LOO (${N - 1}) ≈ final model (${N}) <b>${SG.fmt(fin, 3)}</b>. ` +
+      info.innerHTML = `Data set size n = <b>${N}</b>. Expected test error of 5-NN when trained on: holdout 2/3 (${Math.round(2 / 3 * N)} rows) <b>${SG.fmt(errAt(2 / 3 * N))}</b> · 5-fold CV (${Math.round(0.8 * N)}) <b>${SG.fmt(errAt(0.8 * N))}</b> · 10-fold CV (${Math.round(0.9 * N)}) <b>${SG.fmt(errAt(0.9 * N))}</b> · LOO (${N - 1}) ≈ final model (${N}) <b>${SG.fmt(fin)}</b>. ` +
         `The gap to the final model is the <b>pessimistic bias</b> of the estimate ("the training set should not be much smaller than the original data set"). Curves: mean of ${REPS} simulated data sets per size ("circle" task, 8 % label noise), test error on 500 fresh points.`;
     }, { height: 340, label: 'learning curve' });
     el.appendChild(SG.controls(
@@ -516,8 +516,8 @@
       const jr = SG.rng(4);
       hist.forEach((h0, i) => s.appendChild(SG.svg('circle', { cx: hx + 8 + jr() * (HW - 16), cy: y(h0.agg), r: i === hist.length - 1 ? 5 : 3, fill: SG.color({ 3: 4, 5: 3, 10: 5 }[h0.k]), 'fill-opacity': i === hist.length - 1 ? 1 : 0.6 })));
       txt(s, L, H - 4, narrow ? 'band: ±1 SD / CI' : 'light band: mean ± 1 SD of fold scores · darker band: naive 95 % t-interval of the mean', { 'font-size': 11, fill: 'var(--muted)' });
-      table.innerHTML = `<table><thead><tr><th>iteration</th>${scores.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>$aggregate()</th></tr></thead><tbody><tr><td>classif.ce</td>${scores.map(v => `<td>${SG.fmt(v, 3)}</td>`).join('')}<td><b>${SG.fmt(mu, 3)}</b></td></tr></tbody></table>` +
-        `<p class="note">5-NN on a simulated 2-class data set (n = ${n}), rsmp("cv", folds = ${k}). Fold SD = ${SG.fmt(sdv, 3)}; naive 95 % interval mean ± t<sub>${k - 1}</sub>·SD/√k = [${SG.fmt(Math.max(0, mu - half), 3)}, ${SG.fmt(mu + half, 3)}]. Caution: the folds share training rows, so they are not independent — this interval is only a rough indication (not a slide formula). The right strip collects the aggregate of every reshuffle (colour = k): it moves too, which is why repeated CV averages over several fold assignments.</p>`;
+      table.innerHTML = `<table><thead><tr><th>iteration</th>${scores.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>$aggregate()</th></tr></thead><tbody><tr><td>classif.ce</td>${scores.map(v => `<td>${SG.fmt(v)}</td>`).join('')}<td><b>${SG.fmt(mu)}</b></td></tr></tbody></table>` +
+        `<p class="note">5-NN on a simulated 2-class data set (n = ${n}), rsmp("cv", folds = ${k}). Fold SD = ${SG.fmt(sdv)}; naive 95 % interval mean ± t<sub>${k - 1}</sub>·SD/√k = [${SG.fmt(Math.max(0, mu - half))}, ${SG.fmt(mu + half)}]. Caution: the folds share training rows, so they are not independent — this interval is only a rough indication (not a slide formula). The right strip collects the aggregate of every reshuffle (colour = k): it moves too, which is why repeated CV averages over several fold assignments.</p>`;
     }, { height: 320, label: 'per-fold scores and aggregate' });
     el.appendChild(SG.controls(
       SG.select({ label: 'folds k', value: String(k), options: [{ value: '3', label: 'cv, folds = 3' }, { value: '5', label: 'cv, folds = 5' }, { value: '10', label: 'cv, folds = 10' }], onChange: v => { k = +v; compute(); F.redraw(); } }),
@@ -587,9 +587,9 @@
       });
       const done = [...seen], avg = mean(done.map(err));
       txt(s, W - 10, sy + 16, narrow ? 'mean' : `mean of ${done.length} round${done.length > 1 ? 's' : ''}`, { 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)' });
-      txt(s, W - 10, sy + 34, SG.fmt(avg, 3), { 'text-anchor': 'end', 'font-size': 14, 'font-weight': 700, fill: seen.size === K ? 'var(--good)' : 'var(--ink)' });
+      txt(s, W - 10, sy + 34, SG.fmt(avg), { 'text-anchor': 'end', 'font-size': 14, 'font-weight': 700, fill: seen.size === K ? 'var(--good)' : 'var(--ink)' });
       note.innerHTML = `Round <b>${round + 1}/${K}</b>: the ${w.learner} practises on groups ${range(K).filter(f => f !== round).map(f => f + 1).join(', ')} (${(K - 1) * PER} ${w.items}); the ${w.judge} scores group ${round + 1} — ${test.filter(i => !verdict[i]).length} of ${PER} ${w.bad} ⇒ L<sup>(${round + 1})</sup> = ${SG.fmt(err(round), 2)}. ` +
-        (seen.size === K ? `<b>All ${K} rounds done: every ${w.item} was tested exactly once and practised on ${K - 1} times. CV estimate = (1/${K}) Σ L<sup>(i)</sup> = ${SG.fmt(avg, 3)}.</b>` : `Press "Next round" — the test group rotates; colours show the fixed group membership.`);
+        (seen.size === K ? `<b>All ${K} rounds done: every ${w.item} was tested exactly once and practised on ${K - 1} times. CV estimate = (1/${K}) Σ L<sup>(i)</sup> = ${SG.fmt(avg)}.</b>` : `Press "Next round" — the test group rotates; colours show the fixed group membership.`);
     }, { height: 380, label: 'k-fold cross-validation rounds' });
     el.appendChild(SG.controls(
       SG.button('Next round ▶', () => { round = (round + 1) % K; seen.add(round); F.redraw(); SG.sfx && SG.sfx.play('next'); }, { kind: 'primary' }),
@@ -701,7 +701,8 @@
 <p>But a surrogate can only <b>approximate</b> the original problem. Possible side effects:</p>
 <ul><li><b>bias</b> (systematically wrong predictions),</li><li><b>large confidence intervals</b> (uncertain predictions),</li><li>an <b>incorrect optimum</b> (if we optimise on the surrogate, we may optimise the wrong thing).</li></ul>
 <p>Therefore: <b>validate the model's reliability and accuracy systematically</b>.</p>
-<p>Reference on the slide: Bischl, Mersmann, Trautmann &amp; Weihs (2012), <em>Resampling Methods for Meta-Model Validation with Recommendations for Evolutionary Computation</em>, Evolutionary Computation 20(2).</p>`,
+<p>Reference on the slide: Bischl, Mersmann, Trautmann &amp; Weihs (2012), <em>Resampling Methods for Meta-Model Validation with Recommendations for Evolutionary Computation</em>, Evolutionary Computation 20(2).</p>
+<div class="note">🏰 <b>Dresden aside:</b> Testing on your training data is like letting the Exzellenzuniversität grade its own application. Use a held-out test set.</div>`,
         food: `<p>Real problem = Saturday's full dining room, too expensive to experiment on. <b>Surrogate</b> = the apprentice's <b>recipe card</b>, a cheap predictor of guest ratings. It can be biased (always too salty), uncertain, or name the wrong "best dish" — so the school validates the card first.</p>`,
         football: `<p>Real problem = <b>Sunday games</b>: only 17 a season, each expensive. <b>Surrogate</b> = the analytics model predicting yards per play call. It can be biased (overrates deep shots), uncertain, or pick the wrong "optimal" 4th-down call — so the front office validates it before game day.</p>`,
         moto: `<p>Real problem = a <b>full race weekend</b>, too expensive for trying every engine map. <b>Surrogate</b> = the workshop's <b>dyno model</b> predicting lap times: it can be <b>biased</b> (reads 5 hp high), <b>uncertain</b> (±1 s) or crown an <b>incorrect optimum</b>, so check it against real laps. <em>Where it breaks:</em> a dyno is a machine, a surrogate a fitted statistical model.</p>`,
@@ -885,22 +886,22 @@
         id: 'bootstrap',
         title: 'Bootstrap sampling (e0-bootstrap) & the 63.2 % rule',
         tldr: 'Bootstrap draws n observations with replacement; about 63.2 % are unique in-bag, and the ≈ 36.8 % out-of-bag observations form the test set.',
-        check: { type: 'mc', q: 'For large n, the probability that an observation is never drawn into a bootstrap sample is about', options: ['0.632', '0.5', '0.368', '0.1'], answer: 2, explain: '(1 − 1/n)^n → 1/e ≈ 0.368; these out-of-bag observations are the test set.' },
+        check: { type: 'mc', q: 'For large n, the probability that an observation is never drawn into a bootstrap sample is about', options: ['0.63', '0.5', '0.37', '0.1'], answer: 2, explain: '(1 − 1/n)^n → 1/e ≈ 0.37; these out-of-bag observations are the test set.' },
         html: `<ul><li>Also known as <b>e0-bootstrap</b>.</li><li>Create <b>B</b> training-test splits.</li>
 <li>Each split: draw <b>randomly with replacement n observations</b> from the original data (size n).</li>
 <li>Drawn observations = training data of that fold (<b>in-bag</b>); non-drawn observations = test data (<b>out-of-bag, OOB</b>).</li></ul>
 <div class="formula" data-label="Bootstrap sample · mlr3: rsmp(&quot;bootstrap&quot;, repeats = 200)" data-tex="\\big|Z_{\\text{train}}^{(b)}\\big| = n \\;(\\text{with duplicates}), \\qquad Z_{\\text{test}}^{(b)} = Z \\setminus Z_{\\text{train}}^{(b)} \\;(\\text{OOB}), \\qquad b = 1, \\dots, B">rsmp("bootstrap", repeats = 200): n draws with replacement; OOB = rest</div>
 <p><b>Derivation.</b> In one draw, a fixed observation i is <em>not</em> picked with probability 1 − 1/n. The n draws are independent, so</p>
-<div class="formula" data-label="Out-of-bag probability" data-tex="P(i \\text{ never drawn}) = \\left(1 - \\frac{1}{n}\\right)^{n} \\;\\xrightarrow{\\;n \\to \\infty\\;}\\; e^{-1} \\approx 0.368">P(i never drawn) = (1 − 1/n)<sup>n</sup> &nbsp;→&nbsp; e<sup>−1</sup> ≈ 0.368</div>
+<div class="formula" data-label="Out-of-bag probability" data-tex="P(i \\text{ never drawn}) = \\left(1 - \\frac{1}{n}\\right)^{n} \\;\\xrightarrow{\\;n \\to \\infty\\;}\\; e^{-1} \\approx 0.37">P(i never drawn) = (1 − 1/n)<sup>n</sup> &nbsp;→&nbsp; e<sup>−1</sup> ≈ 0.37</div>
 <div class="formula" data-label="Why: the exponential limit with x = −1" data-tex="\\left(1 + \\frac{x}{n}\\right)^{n} \\xrightarrow{\\;n \\to \\infty\\;} e^{x}, \\qquad x = -1">(1 + x/n)<sup>n</sup> → e<sup>x</sup> with x = −1</div>
-<div class="formula" data-label="In-bag probability — the 63.2 % rule" data-tex="P(i \\text{ in-bag at least once}) = 1 - \\left(1 - \\frac{1}{n}\\right)^{n} \\;\\xrightarrow{\\;n \\to \\infty\\;}\\; 1 - \\frac{1}{e} \\approx 0.632">P(i in-bag at least once) = 1 − (1 − 1/n)<sup>n</sup> &nbsp;→&nbsp; 1 − e<sup>−1</sup> ≈ 0.632</div>
-<p>So asymptotically <b>≈ 63.2 %</b> of the original observations end up (at least once) in a fold's training set and <b>≈ 36.8 %</b> are OOB. Already for n = 10: 0.9<sup>10</sup> = 0.349; n = 100: 0.366.</p>
-<div class="trap">The in-bag sample has n rows, not 0.632·n — it contains duplicates. "63.2 %" refers to <em>unique</em> observations.</div>`,
+<div class="formula" data-label="In-bag probability — the 63.2 % rule" data-tex="P(i \\text{ in-bag at least once}) = 1 - \\left(1 - \\frac{1}{n}\\right)^{n} \\;\\xrightarrow{\\;n \\to \\infty\\;}\\; 1 - \\frac{1}{e} \\approx 0.63">P(i in-bag at least once) = 1 − (1 − 1/n)<sup>n</sup> &nbsp;→&nbsp; 1 − e<sup>−1</sup> ≈ 0.63</div>
+<p>So asymptotically <b>≈ 63.2 %</b> of the original observations end up (at least once) in a fold's training set and <b>≈ 36.8 %</b> are OOB. Already for n = 10: 0.9<sup>10</sup> ≈ 0.35; n = 100: ≈ 0.37.</p>
+<div class="trap">The in-bag sample has n rows, not 0.63·n — it contains duplicates. "63.2 %" refers to <em>unique</em> observations.</div>`,
         food: `<p>Bootstrap = <b>drawing tasters with replacement</b>: draw n names from the hat of n regulars, putting each back. Mrs. Müller may be drawn three times (her taste counts triple) and about 37 % are never drawn. Those undrawn regulars are the blind test panel (OOB).</p>`,
         football: `<p>Bootstrap = <b>resampling games with replacement</b>: build a 17-game "season" by drawing from the 17 real games with replacement. Week 3 may appear twice, and about 6 of 17 games (≈ 37 %) never appear. The QB is coached on the drawn games and graded on the undrawn (OOB) ones.</p>`,
         moto: `<p>Bootstrap = <b>resampling laps with replacement</b>: pull n lap numbers from a helmet, <b>putting each slip back</b>. Lap 7 may be pulled three times, about <b>36.8 % are never pulled</b> — those <b>OOB laps</b> are the test; repeat B = 200 times. <em>Where it breaks:</em> you can't ride the same lap twice; duplicates are just copied log rows.</p>`,
-        keyPoints: ['Draw n with replacement → in-bag (train); rest → OOB (test).', 'P(never drawn) = (1 − 1/n)^n → 1/e ≈ 0.368.', '≈ 63.2 % unique observations in-bag.', 'rsmp("bootstrap", repeats = 200).'],
-        viz: [{ title: 'Bootstrap probability: (1 − 1/n)ⁿ → 1/e', caption: 'Move n: the OOB probability climbs from 0 (n = 1) through 0.25 (n = 2) and quickly settles at 0.368.', mount: el => vizBootProb(el) },
+        keyPoints: ['Draw n with replacement → in-bag (train); rest → OOB (test).', 'P(never drawn) = (1 − 1/n)^n → 1/e ≈ 0.37.', '≈ 63.2 % unique observations in-bag.', 'rsmp("bootstrap", repeats = 200).'],
+        viz: [{ title: 'Bootstrap probability: (1 − 1/n)ⁿ → 1/e', caption: 'Move n: the OOB probability climbs from 0 (n = 1) through 0.25 (n = 2) and quickly settles at ≈ 0.37.', mount: el => vizBootProb(el) },
           { title: 'Lens visual: drawing with replacement — stacks and leftovers', caption: 'Draw 8 items with replacement: duplicates stack in-bag, never-drawn items are the OOB test set, averaging (7/8)⁸ ≈ 34.4 % (→ 36.8 % for large n).', mount: el => vizSceneBoot(el) }]
       },
       {
@@ -958,8 +959,8 @@
 <ul><li><code>res$aggregate()</code> — aggregated performance (default measure for classification: <code>classif.ce</code>, mean over iterations);</li>
 <li><code>res$score()</code> — performance <b>per fold/iteration</b>;</li>
 <li>pass measures, e.g. <code>res$aggregate(msr("classif.acc"))</code>.</li></ul>
-<div class="formula" data-label="$aggregate() = mean of the $score() rows (default)" data-tex="\\texttt{res\\$aggregate()} = \\frac{1}{k} \\sum_{i=1}^{k} \\texttt{res\\$score()}_i, \\qquad \\text{e.g. } \\frac{0.2837 + 0.2730 + 0.3191}{3} = 0.2919">res$aggregate() = (1/k) Σ res$score()<sub>i</sub>, e.g. (0.2837 + 0.2730 + 0.3191)/3 = 0.2919</div>
-<div class="note">On the slides, <code>res$score()</code> shows 0.2837, 0.2730, 0.3191 (mean 0.2920) while <code>res$aggregate()</code> shows 0.3262 — those were two different runs; for the same ResampleResult, aggregate = mean of the per-fold scores. Likewise the slide prints <code>Instantiated: FALSE</code> even for <code>rinst</code> (copy-paste slip): after <code>$instantiate(task)</code> a resampling is instantiated (TRUE).</div>`,
+<div class="formula" data-label="$aggregate() = mean of the $score() rows (default)" data-tex="\\texttt{res\\$aggregate()} = \\frac{1}{k} \\sum_{i=1}^{k} \\texttt{res\\$score()}_i, \\qquad \\text{e.g. } \\frac{0.28 + 0.27 + 0.32}{3} = 0.29">res$aggregate() = (1/k) Σ res$score()<sub>i</sub>, e.g. (0.28 + 0.27 + 0.32)/3 = 0.29</div>
+<div class="note">On the slides, <code>res$score()</code> shows ≈ 0.28, 0.27, 0.32 (mean ≈ 0.29) while <code>res$aggregate()</code> shows ≈ 0.33 — those were two different runs; for the same ResampleResult, aggregate = mean of the per-fold scores. Likewise the slide prints <code>Instantiated: FALSE</code> even for <code>rinst</code> (copy-paste slip): after <code>$instantiate(task)</code> a resampling is instantiated (TRUE).</div>`,
         food: `<p><code>rsmp("cv", folds = 3)</code> = the <b>exam regulation</b> ("three tasting rounds"), written before any guest list exists. <code>$instantiate(task)</code> = the <b>actual seating plan</b>. <code>resample()</code> runs the exam; <code>$score()</code> is each round's grade sheet, <code>$aggregate()</code> the final grade.</p>`,
         football: `<p><code>rsmp()</code> = the <b>evaluation policy</b> ("3-block rotation"); <code>$instantiate(task)</code> fixes <b>which games land in which block</b>. <code>resample()</code> runs the cycles: <code>$score()</code> = grade per cycle, <code>$aggregate()</code> = season grade. One shared block assignment for every coordinator keeps a later comparison fair.</p>`,
         moto: `<p><code>rsmp("cv", folds = 3)</code> = the <b>test protocol</b> ("three rotating track days"), written before any laps exist (<code>Instantiated: FALSE</code>); <code>$instantiate(task)</code> = the <b>actual calendar</b> (<code>$instance</code>). <code>resample()</code> runs the rounds: <code>$score()</code> = <b>time sheet per round</b>, <code>$aggregate()</code> = their mean. One calendar reused gives every mechanic identical days.</p>`,
@@ -984,7 +985,7 @@
 <li>a resampling: <code>rsmp("bootstrap", repeats = 50L)</code>.</li></ul></li>
 <li><b>Design</b>: <code>benchmark_grid(tasks, learners, resamplings)</code> builds the <b>full cross product</b> — 2 tasks × 3 learners = 6 rows. The grid instantiates the resampling <b>per task</b>, so all learners on one task see <b>identical splits</b>.</li>
 <li><b>Execute</b>: <code>bmr = benchmark(design)</code> → <code>BenchmarkResult</code> of 6 × 50 = <b>300 rows</b> (resampling iterations) from 6 resample runs.</li>
-<li><b>Aggregate</b>: <code>bmr$aggregate()</code> → one row per task × learner (slides: sonar — ranger 0.200, kknn 0.151, rpart 0.287; vehicle — ranger 0.251, kknn 0.300, rpart 0.327).</li>
+<li><b>Aggregate</b>: <code>bmr$aggregate()</code> → one row per task × learner (slides: sonar — ranger 0.2, kknn 0.15, rpart 0.29; vehicle — ranger 0.25, kknn 0.3, rpart 0.33).</li>
 <li><b>Visualise</b>: <code>autoplot(bmr)</code> → <b>boxplots</b> of the per-iteration performance per learner and task; <code>autoplot(bmr$filter(task_id = "sonar"), type = "roc")</code> → ROC curves (needs <code>predict_type = "prob"</code>).</li></ol>
 <p><b>Featureless baseline</b> (tutorial): <code>lrn("classif.featureless")</code> ignores all features and predicts the most frequent class (or the class distribution).</p>
 <p>Any real learner should beat it; on german_credit (70 % "good") it reaches acc ≈ 0.70 but <b>balanced accuracy = 0.5</b> exactly.</p>
@@ -1013,8 +1014,8 @@
 <div class="formula" data-label="10×10 CV counts per observation (n = 100)" data-tex="\\#\\text{train} = (k-1)\\cdot \\text{reps} = 9 \\cdot 10 = 90, \\quad \\#\\text{test} = \\text{reps} = 10, \\quad \\big|Z_{\\text{train}}\\big| = \\left(1 - \\tfrac{1}{10}\\right)\\cdot 100 = 90">#train = 9 · 10 = 90, #test = 10, |Z<sub>train</sub>| = (1 − 1/10) · 100 = 90</div>
 <p><b>Exercise 2</b> — benchmark on <code>german_credit</code> (1 000 credit applicants, target credit_risk good/bad, ≈ 70 % good):</p>
 <table><tr><th>learner</th><th>classif.acc</th><th>classif.bacc</th></tr>
-<tr><td>classif.rpart</td><td>0.711</td><td>0.630</td></tr><tr><td>classif.ranger</td><td><b>0.758</b></td><td><b>0.658</b></td></tr>
-<tr><td>classif.kknn</td><td>0.700</td><td>0.611</td></tr><tr><td>classif.featureless</td><td>0.698</td><td>0.500</td></tr></table>
+<tr><td>classif.rpart</td><td>0.71</td><td>0.63</td></tr><tr><td>classif.ranger</td><td><b>0.76</b></td><td><b>0.66</b></td></tr>
+<tr><td>classif.kknn</td><td>0.7</td><td>0.61</td></tr><tr><td>classif.featureless</td><td>0.7</td><td>0.5</td></tr></table>
 <p><b>Interpretation:</b></p>
 <ul><li>ranger is best on both measures;</li>
 <li>in accuracy, kknn and rpart barely beat (or tie with) the featureless baseline — the classes are imbalanced, so always predicting "good" already gives ≈ 70 %;</li>
@@ -1057,7 +1058,7 @@
       { q: 'LOO properties?', a: 'k = n, each observation its own block; deterministic; n models on n − 1 observations each (expensive). rsmp("loo").' },
       { q: 'Repeated CV?', a: 'k-fold CV repeated with different fold assignments; aggregate over replications and folds. rsmp("repeated_cv", repeats = 5, folds = 10) = 50 iterations.' },
       { q: 'Bootstrap (e0): how are train and test formed?', a: 'Draw n observations with replacement → in-bag training set; never-drawn observations → out-of-bag test set. rsmp("bootstrap", repeats = 200).' },
-      { q: 'Derive the 63.2 %.', a: 'P(obs not drawn in one draw) = 1 − 1/n; in n draws: (1 − 1/n)<sup>n</sup> → e<sup>−1</sup> ≈ 0.368. So P(in-bag) = 1 − (1 − 1/n)<sup>n</sup> → 1 − e<sup>−1</sup> ≈ 0.632.' },
+      { q: 'Derive the 63.2 %.', a: 'P(obs not drawn in one draw) = 1 − 1/n; in n draws: (1 − 1/n)<sup>n</sup> → e<sup>−1</sup> ≈ 0.37. So P(in-bag) = 1 − (1 − 1/n)<sup>n</sup> → 1 − e<sup>−1</sup> ≈ 0.63.' },
       { q: 'Remarks on bootstrap?', a: 'B typically 200–1 000; duplicates (some learners can\'t handle them, overemphasis); OOB estimate can be too pessimistic.' },
       { q: 'Subsampling?', a: 'B splits drawn without replacement with a fixed fraction (4/5 or 9/10) as training, rest test; B = 100–1 000. rsmp("subsampling", repeats = 200, ratio = 4/5).' },
       { q: 'Which model do you use after resampling?', a: 'None of the fold models — train one final model on the complete data set.' },
@@ -1070,17 +1071,17 @@
     ],
     quiz: [
       { type: 'mc', q: 'The apparent (resubstitution) error is…', options: ['the error on an independent test set', 'the loss when training and assessing on the same data — usually too optimistic', 'the OOB error of the bootstrap', 'the true error rate'], answer: 1, explain: 'Same data for training and assessing ⇒ optimistic; e.g. 1-NN predicts training data perfectly.', lens: { food: 'Tasting your own dish.', football: 'Practice completion %.', moto: 'Judging the engine map on the dyno run it was tuned on.' } },
-      { type: 'num', q: 'Bootstrap with n = 10: probability that a fixed observation is out-of-bag? (4 decimals)', answer: 0.3487, tolerance: 0.001, explain: '(1 − 1/10)<sup>10</sup> = 0.9<sup>10</sup> = 0.3487.', lens: { food: 'Draw 10 tasters from 10 regulars, names back in the hat: chance a given regular is never drawn.', football: 'Build a 10-game season by drawing from 10 games with replacement: chance Week 3 never appears.', moto: 'Pull 10 lap slips from a helmet with 10 laps, slip back each time: chance lap 7 is never pulled (an OOB lap).' } },
-      { type: 'num', q: 'Asymptotic share of unique original observations in a bootstrap training set (as a decimal, 3 decimals)?', answer: 0.632, tolerance: 0.002, explain: '1 − (1 − 1/n)<sup>n</sup> → 1 − e<sup>−1</sup> = 0.632.' },
+      { type: 'num', q: 'Bootstrap with n = 10: probability that a fixed observation is out-of-bag? (2 decimals)', answer: 0.35, tolerance: 0.005, explain: '(1 − 1/10)<sup>10</sup> = 0.9<sup>10</sup> ≈ 0.35.', lens: { food: 'Draw 10 tasters from 10 regulars, names back in the hat: chance a given regular is never drawn.', football: 'Build a 10-game season by drawing from 10 games with replacement: chance Week 3 never appears.', moto: 'Pull 10 lap slips from a helmet with 10 laps, slip back each time: chance lap 7 is never pulled (an OOB lap).' } },
+      { type: 'num', q: 'Asymptotic share of unique original observations in a bootstrap training set (as a decimal, 2 decimals)?', answer: 0.63, tolerance: 0.005, explain: '1 − (1 − 1/n)<sup>n</sup> → 1 − e<sup>−1</sup> ≈ 0.63.' },
       { type: 'num', q: 'n = 100, 10-fold CV with 10 repetitions: how many times is each instance used for training?', answer: 90, tolerance: 0, explain: '9 of 10 folds per repetition × 10 repetitions = 90 (Tutorial 05&06, Ex. 1).', lens: { food: '10 tables, 10 re-seatings: a guest sits in the cooking class at 9 of 10 tables-rounds per seating.', football: 'Each game is film in 9 of 10 cycles, and the rotation is rerun 10 times.', moto: 'Each lap helps tune 9 of the 10 rotation rounds — and the whole rotation runs 10 times.' } },
-      { type: 'num', q: 'n = 100, 100 bootstrap repetitions: approximately how many times is each instance in the test (OOB) set?', answer: 37, tolerance: 1, explain: 'P(OOB) ≈ 0.368 ⇒ 100 × 0.368 ≈ 37 (and ≈ 63 times in a training set).' },
+      { type: 'num', q: 'n = 100, 100 bootstrap repetitions: approximately how many times is each instance in the test (OOB) set?', answer: 37, tolerance: 1, explain: 'P(OOB) ≈ 0.37 ⇒ 100 × 0.37 ≈ 37 (and ≈ 63 times in a training set).' },
       { type: 'num', q: 'rsmp("repeated_cv", repeats = 5, folds = 10) on a task with 846 rows. How many rows does $instance have?', answer: 4230, tolerance: 0, explain: 'Every row gets a fold in each of the 5 repetitions: 846 × 5 = 4 230 (as on the slide).' },
       { type: 'num', q: 'benchmark_grid with 2 tasks, 3 learners and rsmp("bootstrap", repeats = 50). How many resampling iterations (rows) does the BenchmarkResult have?', answer: 300, tolerance: 0, explain: '2 × 3 = 6 resample runs × 50 iterations = 300 rows.' },
-      { type: 'num', q: 'res$score() gives classif.ce = 0.2837, 0.2730, 0.3191 for 3 folds. What does res$aggregate() return for the same result? (4 decimals)', answer: 0.2919, tolerance: 0.0005, explain: 'Default aggregation = arithmetic mean: (0.2837 + 0.2730 + 0.3191)/3 = 0.2919.' },
+      { type: 'num', q: 'res$score() gives classif.ce = 0.28, 0.27, 0.32 for 3 folds. What does res$aggregate() return for the same result? (2 decimals)', answer: 0.29, tolerance: 0.005, explain: 'Default aggregation = arithmetic mean: (0.28 + 0.27 + 0.32)/3 = 0.29.' },
       { type: 'num', q: 'Regression: y = (3, 5, 2), ŷ = (2, 5, 4). Compute the MSE (2 decimals).', answer: 1.67, tolerance: 0.01, explain: '((3−2)² + (5−5)² + (2−4)²)/3 = (1 + 0 + 4)/3 = 1.67.' },
       { type: 'num', q: '5-fold CV on n = 200: size of each training set?', answer: 160, tolerance: 0, explain: '(k−1)/k · n = 4/5 · 200 = 160 (test 40).' },
       { type: 'tf', q: 'Leave-one-out CV is deterministic for a given data set.', answer: true, explain: 'Every observation is its own block; there is no random assignment.' },
-      { type: 'tf', q: 'A bootstrap training set contains about 0.632·n rows.', answer: false, explain: 'It has exactly n rows (drawn with replacement); about 63.2 % of the ORIGINAL observations are among them (unique), the rest are duplicates.', lens: { food: 'Mrs. Müller drawn three times still fills three seats.', football: 'A bootstrap season still has 17 games — some are repeats.', moto: 'n slips pulled = n laps in the tuning log; the repeats are copies.' } },
+      { type: 'tf', q: 'A bootstrap training set contains about 0.63·n rows.', answer: false, explain: 'It has exactly n rows (drawn with replacement); about 63.2 % of the ORIGINAL observations are among them (unique), the rest are duplicates.', lens: { food: 'Mrs. Müller drawn three times still fills three seats.', football: 'A bootstrap season still has 17 games — some are repeats.', moto: 'n slips pulled = n laps in the tuning log; the repeats are copies.' } },
       { type: 'tf', q: 'After 10-fold CV you should deploy the model of the best fold.', answer: false, explain: 'Resampling only assesses; train one final model on the complete data set.', lens: { food: 'You do not serve the round-3 dish — you cook with everything you learned.', football: 'You do not take the cycle-3 game plan to the playoffs.', moto: 'You do not flash the round-3 map — you tune one final map on all logged laps.' } },
       { type: 'tf', q: 'The stochasticity of resampling estimates is a fundamental disadvantage of resampling.', answer: false, explain: 'Slide 22: it is not a disadvantage — the data set itself is just a sample of the whole data.' },
       { type: 'tf', q: 'rsmp("cv", folds = 5) immediately assigns rows of your data to folds.', answer: false, explain: 'It is only a description (Instantiated: FALSE); $instantiate(task) (or resample()/benchmark()) assigns rows.' },

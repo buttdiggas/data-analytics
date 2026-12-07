@@ -128,3 +128,10 @@ Fourth lens `'moto'` (motorcycles): SG.lens() ∈ 'plain'|'food'|'football'|'mot
 Lens visuals: a viz whose `mount` draws with SG.scene roles and redraws on `SG.scene.onWorld` (return the unsubscribe in cleanup) so the SAME concept appears as kitchen / gridiron / workshop.
 
 `SG.sfx` (js/sfx.js; guard with `SG.sfx &&`): `SG.sfx.play(name)` with name ∈ 'click','toggle','correct','wrong','perfect','next','flip','open','hum','spark','type'; `SG.sfx.muted()`, `SG.sfx.setMuted(bool)`. Skin-themed internally. Viz may call `SG.sfx && SG.sfx.play('click')` sparingly on meaningful interactions (step, reveal), never on slider input events.
+
+### Number formatting (v3, "round to two decimal places")
+Every number shown to the user (viz readouts, slider value labels, axis ticks, tooltips, captions, quiz text/explanations, flashcards, feedback) shows **at most 2 decimal places**.
+- `SG.fmt(x, d = 2)` — the default formatter: rounds to ≤ d decimals (never pass d > 2), strips trailing zeros (`0.5`, `0.25`, integers stay `3`), no `-0`. One convention site-wide: trailing zeros stripped. In d3 use `.tickFormat(SG.fmt)` (or `d3.format('.2~f')`), never `.3f`/`.4f`.
+- `SG.sig(x, s = 2)` — the ONLY exception path, for values whose 2-dp rounding would destroy the meaning (tiny information gains like 0.0134, p-values, small probabilities, cp, learning rates, small sds): `|x| >= 0.1` behaves like `SG.fmt(x)`, smaller magnitudes keep 2 significant digits (`0.013`, `0.0016`). Mark such sites with a short comment.
+- Not affected: R code and R console output (js/rlab.js and R output transcripts imitate R's own printing), hyperparameter values written in R/mlr3 code (e.g. `cp = 0.001`), seeds and ids.
+- Quiz numeric answers: displayed correct answers use 2 dp; tolerances must accept a 2-dp answer; options must stay distinct after rounding.
