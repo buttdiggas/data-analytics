@@ -1,6 +1,8 @@
 /* rlab.js — "R Lab": an RStudio-style practice console with live validation for the study guide.
    Pure-JS mini R interpreter for the course subset (vectors, data frames, functions, control flow, dplyr, ggplot2).
-   No network, no external libs (works under a strict CSP). Defines SG.rlab = { mount(el, opts), exercises } only. */
+   No network, no external libs (works under a strict CSP). Defines SG.rlab = { mount(el, opts), exercises } only.
+   Optional "Real R (webR)" engine: js/webr-engine.js is loaded lazily ONLY when the learner switches the engine
+   (fetches webR from the official r-wasm CDN). Default engine stays the built-in "Quick" interpreter. */
 (function () {
   'use strict';
   if (typeof SG === 'undefined') return;
@@ -81,6 +83,7 @@
   }
   function rclass(x) {
     if (!x || x.t === 'null') return ['NULL'];
+    if (x.t === 'rother') return x.cls && x.cls.length ? x.cls : ['unknown'];
     if (x.t === 'vec') { if (x.levels) return ['factor']; if (x.cls) return x.cls; if (x.dim) return ['matrix', 'array']; return [x.type === 'double' ? 'numeric' : x.type]; }
     if (x.t === 'df') return x.tibble ? (x.groups && x.groups.length ? ['grouped_df', 'tbl_df', 'tbl', 'data.frame'] : ['tbl_df', 'tbl', 'data.frame']) : ['data.frame'];
     if (x.t === 'list') return ['list'];
@@ -1900,7 +1903,7 @@
 .rlab-out .echo{color:var(--accent)}
 .rlab-out .err{color:var(--bad)}
 .rlab-out .msg{color:var(--muted)}
-.rlab-out .note{color:var(--muted);font-style:italic;white-space:pre-wrap}
+.rlab-out .rnote{color:var(--muted);font-style:italic;white-space:pre-wrap}
 .rlab-in{display:flex;align-items:center;border-top:1px solid var(--rl-border);font:12.5px var(--rl-mono);padding:0 6px}
 .rlab-in span{color:var(--accent);padding-right:4px}
 .rlab-in input{flex:1;min-width:0;border:0;outline:none;background:transparent;color:var(--ink);font:inherit;padding:5px 0}
@@ -1924,6 +1927,28 @@
 .rlab-help dd{margin:0 0 0 14px;color:var(--muted)}
 .rlab-plot{display:block;max-width:100%;height:auto}
 .rlab-sol{font-size:13px}
+.rlab-eng{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:var(--muted);min-width:0;flex-wrap:wrap}
+.rlab-top .rlab-eng select{font-size:12px;padding:2px 6px}
+.rlab.webr .rlab-top .rlab-eng select{border-color:var(--accent);color:var(--accent);font-weight:600}
+.rlab-st{font-size:11.5px;color:var(--muted);max-width:min(380px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rlab-st:empty{display:none}
+.rlab-st.load{color:var(--accent)}
+.rlab-st.load::before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;vertical-align:-1px;animation:rlab-spin .8s linear infinite}
+.rlab-st.ok{color:var(--good)}
+.rlab-st.err{color:var(--bad)}
+@keyframes rlab-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rlab-st.load::before{animation:none}}
+.rlab-tb button.rlab-restart{border-style:dashed}
+.rlab.busy .rlab-tb button.pri{opacity:.65;cursor:progress}
+.rlab-out .warn{color:color-mix(in srgb,var(--bad) 70%,var(--ink))}
+.rlab-rplot{display:block;width:100%;height:100%;object-fit:contain;background:#fff}
+.rlab-via{color:var(--muted);font-size:12px}
+.rlab-rhelp h2{font-size:15px;margin:4px 0 8px}
+.rlab-rhelp h3{font-size:13.5px;margin:10px 0 4px}
+.rlab-rhelp table{border-collapse:collapse;font-size:12.5px;width:100%}
+.rlab-rhelp td{padding:2px 6px;vertical-align:top;border-bottom:1px solid var(--rl-border)}
+.rlab-rhelp pre,.rlab-rhelp code{font-family:var(--rl-mono);font-size:12px}
+.rlab-rhelp pre{white-space:pre-wrap;background:var(--panel);border:1px solid var(--rl-border);border-radius:4px;padding:6px}
 `;
   let cssInjected = false;
   function injectCSS() {
@@ -1970,23 +1995,166 @@
     }
   }
 
+  /* =====================================================================
+     11b. Real-R (webR) bridge: lazy engine loading, R → internal value conversion, checker adapter
+     ===================================================================== */
+  const ENGINE_KEY = 'sg.rlab.engine';
+  const SCRIPT_BASE = (() => { try { const s = typeof document !== 'undefined' && document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*$/, '') : 'js/'; } catch (e) { return 'js/'; } })();
+  let engineLoad = null;
+  function loadEngine() {
+    if (SG.webr) return Promise.resolve();
+    if (engineLoad) return engineLoad;
+    engineLoad = new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = SCRIPT_BASE + 'webr-engine.js'; s.async = true;
+      s.onload = () => (SG.webr ? res() : rej(new Error('webr-engine.js loaded but did not initialise')));
+      s.onerror = () => { engineLoad = null; rej(new Error('could not load js/webr-engine.js')); };
+      (document.head || document.documentElement).appendChild(s);
+    });
+    return engineLoad;
+  }
+  const webrSupported = () => typeof WebAssembly === 'object' && typeof Worker !== 'undefined';
+  function loadPref() { try { return localStorage.getItem(ENGINE_KEY) === 'webr' ? 'webr' : 'quick'; } catch (e) { return 'quick'; } }
+  function savePref(v) { try { localStorage.setItem(ENGINE_KEY, v); } catch (e) { /* ignore */ } }
+  const ENGINE_TIP = 'Quick (built-in): instant, offline teaching subset of R in JavaScript.\n' +
+    'Real R (webR): genuine R 4.x compiled to WebAssembly (webR by Posit / r-wasm). First switch downloads ~20 MB from webr.r-wasm.org ' +
+    '(cached afterwards); packages such as dplyr, ggplot2 and mlr3 are installed on demand from repo.r-wasm.org.\n' +
+    'Limitation: this site cannot be cross-origin isolated, so a running computation cannot be interrupted — use "Restart R" to stop an endless loop.';
+
+  const sv = x => (x && typeof x === 'object' && Array.isArray(x.values) && 'rtype' in x ? x.values[0] : x === undefined ? null : x);
+  const arr = x => (x == null ? [] : Array.isArray(x) ? x : x && Array.isArray(x.values) && 'rtype' in x ? x.values : [x]);
+  const objMap = (o, f) => { const r = {}; if (o && !Array.isArray(o) && typeof o === 'object' && !('rtype' in o)) Object.keys(o).forEach(k => { if (k !== '__names') r[k] = f(o[k]); }); return r; };
+  /** exported R value (see .sg_export in webr-engine.js) → internal interpreter value; undefined = "no value" */
+  function fromExport(x) {
+    if (!x) return NULLV;
+    const k = sv(x.k);
+    if (k === 'none') return undefined;
+    if (k === 'null') return NULLV;
+    if (k === 'vec') {
+      const type = sv(x.type) || 'character';
+      const r = mk(type, arr(x.values).map(v => (v === undefined ? null : v)));
+      if (x.levels) r.levels = arr(x.levels);
+      if (x.names) r.names = arr(x.names);
+      return r;
+    }
+    if (k === 'df') {
+      const cols = arr(x.cols).map(fromExport);
+      const d = mkDF(arr(x.names), cols, { tibble: !!sv(x.tibble), groups: arr(x.groups).length ? arr(x.groups) : null, rownames: x.rownames ? arr(x.rownames) : null });
+      if (!cols.length) d.nrow = sv(x.nrow) || 0;
+      return d;
+    }
+    if (k === 'closure') return { t: 'closure', params: arr(x.params).map(n => ({ name: n })), body: null, env: null, fromR: true };
+    if (k === 'gg') {
+      const ae = o => objMap(o, v => ({ text: sv(v) }));
+      const f = x.facet ? { type: sv(x.facet.type), vars: arr(x.facet.vars), rows: arr(x.facet.rows), cols: arr(x.facet.cols) } : null;
+      return { t: 'gg', aes: ae(x.aes), layers: arr(x.layers).map(l => ({ geom: sv(l.geom), aes: ae(l.aes), params: objMap(l.params, v => chr(arr(v))) })), labs: objMap(x.labs, sv), facet: f, fromR: true };
+    }
+    if (k === 'list') { const l = { t: 'list', v: arr(x.values).map(fromExport) }; if (x.names) l.names = arr(x.names); return l; }
+    return { t: 'rother', cls: arr(x.cls) };
+  }
+  function fromSnapshot(s) {
+    const vars = new Map(), info = [];
+    arr(s.vars).forEach(v => { const n = sv(v.name); vars.set(n, fromExport(v.value)); info.push({ name: n, group: sv(v.group), summary: sv(v.summary) }); });
+    const f = s.flags || {};
+    const libs = new Set(arr(f.libs)); if (libs.has('tidyverse')) { libs.add('dplyr'); libs.add('ggplot2'); }
+    const flags = { libs, libsUsed: new Set(), help: new Set(arr(f.help)), viewed: new Set(arr(f.viewed)), plotted: sv(f.plotted) || 0, lookedMpg: !!sv(f.looked), attached: arr(f.attached) };
+    return {
+      vars, info, flags, last: fromExport(s.last), lastPlot: fromExport(s.lastPlot) || null,
+      help: s.help ? { topic: sv(s.help.topic), html: sv(s.help.html) } : null,
+      view: s.view ? { name: sv(s.view.name), data: fromExport(s.view.data) } : null
+    };
+  }
+  /** internal value → R literal (for calling learner functions in real R during validation) */
+  function toRLit(v) {
+    if (!v || v.t === 'null') return 'NULL';
+    if (!isVec(v)) return 'NULL';
+    const one = x => {
+      if (x === null) return v.type === 'character' ? 'NA_character_' : v.type === 'integer' ? 'NA_integer_' : v.type === 'double' ? 'NA_real_' : 'NA';
+      if (v.type === 'character') return JSON.stringify(String(x));
+      if (v.type === 'logical') return x ? 'TRUE' : 'FALSE';
+      if (x === Infinity) return 'Inf'; if (x === -Infinity) return '-Inf'; if (Number.isNaN(x)) return 'NaN';
+      return String(x) + (v.type === 'integer' ? 'L' : '');
+    };
+    const body = 'c(' + v.v.map(one).join(', ') + ')';
+    return v.levels ? 'factor(' + JSON.stringify(v.levels) + '[' + body + '], levels = c(' + v.levels.map(l => JSON.stringify(l)).join(', ') + '))' : body;
+  }
+  const NEED = new Error('__rlab_need__');
+  function rCheckEnv(snap, ctx) {
+    return {
+      S: { flags: snap.flags, lastPlot: snap.lastPlot, global: { vars: snap.vars } }, flags: snap.flags,
+      get: n => snap.vars.get(n), has: n => snap.vars.has(n), vars: () => Array.from(snap.vars.keys()),
+      call(fname, argVals) {
+        const args = argVals.map(toRLit); const key = fname + '\u0001' + args.join('\u0001');
+        if (ctx.calls.has(key)) { const r = ctx.calls.get(key); if (r.err) throw new RError(r.err); return r.val; }
+        ctx.needs.push({ kind: 'call', key, fname, args }); throw NEED;
+      }
+    };
+  }
+  const BASE_PKGS = new Set(['base', 'stats', 'utils', 'graphics', 'grDevices', 'methods', 'datasets', 'tools', 'grid', 'parallel', 'splines', 'stats4', 'tcltk', 'compiler', 'webr']);
+  const TIDY_CORE = ['dplyr', 'ggplot2', 'tidyr', 'tibble', 'purrr', 'stringr', 'forcats'];
+  /** packages a piece of code needs (library()/require()/pkg::) */
+  function codePkgs(code) {
+    const s = new Set(); const src = String(code).replace(/(["'])(?:\\.|(?!\1).)*\1/g, m => (/^["'][A-Za-z][A-Za-z0-9.]*["']$/.test(m) ? m : '""')).replace(/#.*$/gm, '');
+    let m; const re1 = /\b(?:library|require|requireNamespace)\s*\(\s*["']?([A-Za-z][A-Za-z0-9.]*)/g;
+    while ((m = re1.exec(src))) s.add(m[1]);
+    const re2 = /\b([A-Za-z][A-Za-z0-9.]*):::?[A-Za-z._]/g; while ((m = re2.exec(src))) s.add(m[1]);
+    if (s.has('tidyverse')) { s.delete('tidyverse'); TIDY_CORE.forEach(p => s.add(p)); }
+    if (Array.from(s).some(p => /^mlr3/.test(p))) { s.add('mlr3'); s.add('rpart'); }
+    if (/["']classif\.rpart|["']regr\.rpart/.test(code)) s.add('rpart');
+    return Array.from(s).filter(p => !BASE_PKGS.has(p));
+  }
+  /** packages pre-attached for an exercise (the built-in engine has dplyr + ggplot2 + mpg "pre-loaded") */
+  function exPkgs(ex) {
+    if (!ex) return [];
+    if (ex.pkgs) return ex.pkgs.slice();
+    return /%>%|\bmpg\b|ggplot|as_tibble|summari[sz]e|group_by|\|>/.test((ex.solution || '') + (ex.starter || '')) ? ['dplyr', 'ggplot2'] : [];
+  }
+  function missingMsg(missing) {
+    if (missing.some(p => /^mlr3/.test(p))) return 'mlr3 not available in browser R; use the built-in engine / RStudio. (missing: ' + missing.join(', ') + ')';
+    return 'Package' + (missing.length > 1 ? 's ' : ' ') + missing.join(', ') + (missing.length > 1 ? ' are' : ' is') + ' not available in browser R (repo.r-wasm.org) — try it in RStudio.';
+  }
+  function helpNode(html) {
+    const d = SG.h('div', { class: 'rlab-help rlab-rhelp' });
+    try {
+      const doc = new DOMParser().parseFromString(String(html), 'text/html');
+      doc.querySelectorAll('script,style,link,meta,img,iframe,object,embed,form,input,button,title').forEach(n => n.remove());
+      doc.querySelectorAll('*').forEach(n => { Array.from(n.attributes).forEach(a => { if (/^on/i.test(a.name) || ['href', 'src', 'style', 'srcset', 'action'].includes(a.name)) n.removeAttribute(a.name); }); });
+      Array.from(doc.body.childNodes).forEach(n => d.appendChild(document.importNode(n, true)));
+    } catch (e) { d.textContent = '(help page unavailable)'; }
+    return d;
+  }
+  let mountSeq = 0;
+  const MLR3_FREE = { id: '__mlr3', realOnly: true, pkgs: ['mlr3', 'mlr3learners', 'rpart'], title: 'Free play: mlr3 (Real R only)',
+    prompt: '<p><b>mlr3 playground — Real R only.</b> Switch the engine to <b>Real R (webR)</b>; <code>mlr3</code>, <code>mlr3learners</code> and <code>rpart</code> are installed on demand from repo.r-wasm.org (first time ≈ 15–20 s). Built-in tasks: <code>tsk("iris")</code>, <code>tsk("penguins")</code> (needs palmerpenguins), <code>tsk("mtcars")</code>, <code>tsk("sonar")</code> (needs mlbench). Nothing is checked.</p>',
+    starter: '# mlr3 in real R (webR)\nlibrary(mlr3)\nlibrary(mlr3learners)\nset.seed(1)\n\ntask = tsk("iris")\nlearner = lrn("classif.rpart", cp = 0.01)\nsplit = partition(task, ratio = 0.67)\n\nlearner$train(task, row_ids = split$train)\npred = learner$predict(task, row_ids = split$test)\npred$confusion\npred$score(msr("classif.acc"))\n\nrr = resample(task, learner, rsmp("cv", folds = 3))\nrr$aggregate(msr("classif.acc"))\n',
+    hints: [], solution: '' };
+
   function mount(el, opts) {
     opts = opts || {};
     injectCSS();
     const h = SG.h;
     let list = (opts.exercises || EXERCISES.map(e => e.id)).map(e => typeof e === 'string' ? EX_BY_ID[e] : prepareExercise(e)).filter(Boolean);
     const freePlay = opts.freePlay !== undefined ? opts.freePlay : list.length !== 1;
-    const FREE = { id: '__free', title: 'Free play (no exercise)', prompt: '<p><b>Free play.</b> Datasets <code>mpg</code> and <code>mtcars</code> are pre-loaded. Try anything from the supported subset: vectors, data frames, functions, loops, dplyr verbs with <code>%&gt;%</code>, ggplot2 layers, <code>?mpg</code>, <code>View(mpg)</code>.</p>', starter: '# Free play — Ctrl+Enter runs the current line / pipe chain\nlibrary(tidyverse)\n\nmpg %>%\n  filter(class == "suv") %>%\n  count(manufacturer, sort = TRUE)\n\nggplot(mpg, aes(x = displ, y = hwy, colour = drv)) +\n  geom_point() +\n  geom_smooth(method = "lm")\n', hints: [], solution: '' };
-    if (freePlay) list = list.concat([FREE]);
+    const FREE = { id: '__free', title: 'Free play (no exercise)', prompt: '<p><b>Free play.</b> Datasets <code>mpg</code> and <code>mtcars</code> are pre-loaded. Try anything from the supported subset: vectors, data frames, functions, loops, dplyr verbs with <code>%&gt;%</code>, ggplot2 layers, <code>?mpg</code>, <code>View(mpg)</code>.</p>', promptR: '<p><b>Free play — real R (webR).</b> This is genuine R: anything goes. <code>dplyr</code> + <code>ggplot2</code> are attached (so <code>mpg</code> is there), <code>mtcars</code> is base R; <code>library(pkg)</code> installs other packages on demand from repo.r-wasm.org. <code>?mpg</code> shows the real help page, <code>View(mpg)</code> opens the Viewer.</p>', starter: '# Free play — Ctrl+Enter runs the current line / pipe chain\nlibrary(tidyverse)\n\nmpg %>%\n  filter(class == "suv") %>%\n  count(manufacturer, sort = TRUE)\n\nggplot(mpg, aes(x = displ, y = hwy, colour = drv)) +\n  geom_point() +\n  geom_smooth(method = "lm")\n', hints: [], solution: '' };
+    if (freePlay) list = list.concat([FREE, MLR3_FREE]);
     const store = loadStore(); store.solved = store.solved || {};
     const drafts = {};
     let cur = null, S = null, lastVal, hintN = 0, savedCode = null, disposed = false;
     const consoleHist = []; let histPos = 0; let pendingConsole = '';
+    // Real-R (webR) state
+    const mid = 'm' + (++mountSeq);
+    let engine = 'quick', lastSnap = null, rImg = null, preparedGen = -1, preparedFor = null, runTok = 0, running = 0, unsubStatus = null;
+    const refCache = {};
 
     const root = h('div', { class: 'rlab' + (opts.compact || list.length === 1 ? ' compact' : '') });
     const sel = h('select', { 'aria-label': 'Choose an exercise' });
     const badge = h('span', { class: 'rlab-badge' }, '');
-    const top = h('div', { class: 'rlab-top' }, list.length > 1 ? sel : h('b', null, list[0] ? list[0].title : 'R Lab'), badge);
+    const engSel = h('select', { 'aria-label': 'R engine', title: ENGINE_TIP },
+      h('option', { value: 'quick' }, 'Quick (built-in)'), h('option', { value: 'webr' }, 'Real R (webR)'));
+    const stEl = h('span', { class: 'rlab-st', 'aria-live': 'polite', title: ENGINE_TIP }, '');
+    const top = h('div', { class: 'rlab-top' }, list.length > 1 ? sel : h('b', null, list[0] ? list[0].title : 'R Lab'), badge,
+      h('span', { class: 'rlab-eng', title: ENGINE_TIP }, h('span', null, 'Engine'), engSel, stEl));
+    const restartBtn = h('button', { type: 'button', title: 'Restart R: kill the webR worker and start a fresh R session (the only way to stop a runaway computation — webR cannot be interrupted on this site). Affects every R Lab on the page.', class: 'rlab-restart', onclick: () => restartR() }, '⟳ Restart R');
+    restartBtn.hidden = true;
     const promptBox = h('div', { class: 'rlab-prompt' });
     const fb = h('div', { class: 'rlab-fb', 'aria-live': 'polite' });
     const btn = (label, title, fn, cls) => h('button', { type: 'button', title, class: cls || '', onclick: fn }, label);
@@ -1996,6 +2164,7 @@
       btn('Reset', 'Reset code, console and environment', () => reset()),
       btn('Hint', 'Show the next hint', () => hint()),
       btn('Show solution', 'Load the official solution into the editor', () => solution()),
+      restartBtn,
       h('span', { class: 'rlab-kbd' }, 'Ctrl+Enter run · Ctrl+Shift+M %>%'));
     // panes
     const gut = h('pre', { class: 'rlab-gut', 'aria-hidden': 'true' }, '1');
@@ -2019,14 +2188,20 @@
     el.appendChild(root);
 
     let tab = 'plots'; const tabContent = { plots: null, viewer: null, help: null }; let lastPlot = null;
-    function showTab(k) { tab = k; Object.keys(tabs).forEach(t => tabs[t].classList.toggle('on', t === k)); plotBody.textContent = ''; if (k === 'plots' && lastPlot) drawPlot(); else if (tabContent[k]) plotBody.appendChild(tabContent[k]); else plotBody.appendChild(h('div', { class: 'rlab-empty' }, k === 'plots' ? 'Plots appear here when you print a ggplot.' : k === 'viewer' ? 'Run View(mpg) to browse a data frame.' : 'Run ?mpg or help(filter) to read documentation.')); }
+    function showTab(k) { tab = k; Object.keys(tabs).forEach(t => tabs[t].classList.toggle('on', t === k)); plotBody.textContent = ''; if (k === 'plots' && engine === 'webr' && rImg) drawRImg(); else if (k === 'plots' && lastPlot) drawPlot(); else if (tabContent[k]) plotBody.appendChild(tabContent[k]); else plotBody.appendChild(h('div', { class: 'rlab-empty' }, k === 'plots' ? 'Plots appear here when you print a ggplot.' : k === 'viewer' ? 'Run View(mpg) to browse a data frame.' : 'Run ?mpg or help(filter) to read documentation.')); }
     function drawPlot() {
       plotBody.textContent = '';
       const W = Math.max(280, plotBody.clientWidth || 520), H = Math.max(220, (plotBody.clientHeight || 300) - 4);
       const r = renderGG(lastPlot, W, H, S); plotBody.appendChild(r.svg); return r;
     }
+    function drawRImg() {
+      plotBody.textContent = '';
+      const c = h('canvas', { class: 'rlab-rplot', role: 'img', 'aria-label': 'R plot' }); c.width = rImg.width; c.height = rImg.height;
+      try { c.getContext('2d').drawImage(rImg, 0, 0); } catch (e) { /* ignore */ }
+      plotBody.appendChild(c);
+    }
     const width = () => { const w = out.clientWidth; return w ? Math.max(30, Math.min(120, Math.floor((w - 16) / 7.6))) : 80; };
-    function line(text, cls) { const d = h('div', { class: cls }, text); out.appendChild(d); while (out.childNodes.length > 1500) out.removeChild(out.firstChild); out.scrollTop = out.scrollHeight; }
+    function line(text, cls) { const d = h('div', { class: cls === 'note' ? 'rnote' : cls }, text); out.appendChild(d); while (out.childNodes.length > 1500) out.removeChild(out.firstChild); out.scrollTop = out.scrollHeight; }
     function newSession() {
       S = makeSession({
         width,
@@ -2039,6 +2214,7 @@
       lastVal = undefined;
     }
     function refreshEnv() {
+      if (engine === 'webr') { refreshEnvR(lastSnap); return; }
       envBody.textContent = '';
       const names = S.vars().sort();
       if (!names.length) { envBody.appendChild(h('div', { class: 'rlab-empty' }, 'Environment is empty. Datasets mpg and mtcars are available (like a loaded package).')); return; }
@@ -2052,6 +2228,7 @@
     function updateGutter() { const n = ta.value.split('\n').length; let s = ''; for (let i = 1; i <= n; i++) s += i + '\n'; gut.textContent = s; gut.scrollTop = ta.scrollTop; }
     function exec(code) {
       if (!code.trim()) return;
+      if (engine === 'webr') return execR(code);
       const r = S.run(code); if (r.ran.length || r.last !== undefined) lastVal = r.last === undefined ? lastVal : r.last;
       if (r.error) lastVal = r.ran.length ? r.last : lastVal;
       refreshEnv(); validate(r);
@@ -2065,9 +2242,9 @@
       const lines = ta.value.split('\n'); let nl = s.next; while (nl <= lines.length && !lines[nl - 1].trim()) nl++;
       if (nl <= lines.length) { const pos = lines.slice(0, nl - 1).join('\n').length + (nl > 1 ? 1 : 0); ta.selectionStart = ta.selectionEnd = pos; }
     }
-    function runAll() { exec(ta.value); }
+    function runAll() { return exec(ta.value); }
     function validate(r) {
-      if (!cur || cur.id === '__free') return;
+      if (!cur || cur.id === '__free' || cur.realOnly) return;
       let res;
       try { res = cur.check(checkEnv(S), lastVal, ta.value); } catch (e) { res = { ok: false, msg: 'Checker could not read your result (' + SG.esc(e.message) + ').' }; }
       showFb(res);
@@ -2078,7 +2255,7 @@
       fb.className = 'rlab-fb ' + (res ? (res.ok ? 'ok' : 'bad') : '');
       fb.innerHTML = res ? (res.ok ? '✓ ' : '✗ ') + res.msg : (extra || '');
     }
-    function setBadge() { if (!cur || cur.id === '__free') { badge.textContent = 'free play'; badge.className = 'rlab-badge'; return; } const ok = !!store.solved[cur.id]; badge.textContent = ok ? '✓ solved' : 'not solved yet'; badge.className = 'rlab-badge' + (ok ? ' ok' : ''); }
+    function setBadge() { if (!cur || cur.id === '__free' || cur.realOnly) { badge.textContent = 'free play'; badge.className = 'rlab-badge'; return; } const ok = !!store.solved[cur.id]; badge.textContent = ok ? '✓ solved' : 'not solved yet'; badge.className = 'rlab-badge' + (ok ? ' ok' : ''); }
     function fillSelect() { const v = sel.value; sel.textContent = ''; list.forEach(e => sel.appendChild(h('option', { value: e.id }, (store.solved[e.id] ? '✓ ' : '') + e.title))); sel.value = v || (cur && cur.id) || list[0].id; }
     function hint() {
       if (!cur || !cur.hints || !cur.hints.length) { showFb(null, 'No hints in free play — try <code>?mpg</code>, <code>glimpse(mpg)</code> or <code>View(mpg)</code>.'); return; }
@@ -2093,15 +2270,174 @@
       fb.appendChild(h('div', null, 'Official solution loaded into the editor — press ', h('b', null, 'Run all'), ' to see it validate. '));
       fb.appendChild(h('button', { type: 'button', class: 'mini', style: { cursor: 'pointer' }, onclick: () => { if (savedCode !== null) { ta.value = savedCode; savedCode = null; updateGutter(); fb.textContent = 'Your code is back.'; } } }, '↩ restore my code'));
     }
-    function reset() { if (!cur) return; ta.value = cur.starter; drafts[cur.id] = ta.value; savedCode = null; hintN = 0; out.textContent = ''; lastPlot = null; tabContent.viewer = tabContent.help = null; newSession(); refreshEnv(); showTab('plots'); updateGutter(); intro(); }
-    function intro() { line('R version 4.x (simulated) — practice console. Only a teaching subset of R is supported.\nType code below or in the script and press Ctrl+Enter.', 'note'); showFb(null, cur.id === '__free' ? 'Free play: nothing is checked.' : 'Run your code — it is checked automatically after every run (results are compared, not code text).'); }
+    function reset() { if (!cur) return; ta.value = cur.starter; drafts[cur.id] = ta.value; savedCode = null; hintN = 0; out.textContent = ''; lastPlot = null; rImg = null; lastSnap = null; tabContent.viewer = tabContent.help = null; newSession(); refreshEnv(); showTab('plots'); updateGutter(); intro(); }
+    function intro() {
+      promptBox.innerHTML = (engine === 'webr' && cur.promptR) || cur.prompt;
+      if (engine === 'webr') { introR(); return; }
+      line('R version 4.x (simulated) — practice console. Only a teaching subset of R is supported.\nType code below or in the script and press Ctrl+Enter.', 'note');
+      if (cur.realOnly) { showFb(null, 'This playground needs <b>Real R (webR)</b> — switch the engine at the top right. The built-in engine does not know mlr3.'); return; }
+      showFb(null, cur.id === '__free' ? 'Free play: nothing is checked.' : 'Run your code — it is checked automatically after every run (results are compared, not code text).');
+    }
     function load(id) {
       if (cur) drafts[cur.id] = ta.value;
       cur = list.find(e => e.id === id) || list[0]; hintN = 0; savedCode = null;
       promptBox.innerHTML = cur.prompt; ta.value = drafts[cur.id] !== undefined ? drafts[cur.id] : cur.starter;
-      out.textContent = ''; lastPlot = null; tabContent.viewer = tabContent.help = null;
+      out.textContent = ''; lastPlot = null; rImg = null; lastSnap = null; tabContent.viewer = tabContent.help = null;
       newSession(); refreshEnv(); showTab('plots'); updateGutter(); setBadge(); intro();
       if (list.length > 1) sel.value = cur.id;
+    }
+    /* ---------- Real R (webR) engine ---------- */
+    let mq = Promise.resolve(), preparing = null;
+    function onStatus(s) {
+      if (disposed || !s) return;
+      stEl.textContent = engine === 'webr' ? s.text : '';
+      stEl.className = 'rlab-st ' + ({ download: 'load', init: 'load', install: 'load', busy: 'load', restart: 'load', ready: 'ok', error: 'err' }[s.phase] || '');
+      if (s.phase === 'restart') { preparedGen = -1; preparing = null; running = 0; mq = Promise.resolve(); root.classList.remove('busy'); }
+    }
+    function fallbackQuick(why) {
+      engine = 'quick'; engSel.value = 'quick'; savePref('quick'); restartBtn.hidden = true; root.classList.remove('webr', 'busy');
+      stEl.textContent = ''; stEl.className = 'rlab-st';
+      out.textContent = ''; rImg = null; lastSnap = null; newSession(); refreshEnv(); showTab('plots');
+      line('Real R could not be loaded: ' + why + '\nSwitched back to the built-in Quick engine (works offline).', 'err');
+      line('R version 4.x (simulated) — practice console. Only a teaching subset of R is supported.', 'note');
+      showFb(null, '⚠ Real R (webR) is not available right now (' + SG.esc(why) + '). You are back on the built-in <b>Quick</b> engine — everything still runs and is checked.');
+    }
+    async function setEngine(e) {
+      e = e === 'webr' ? 'webr' : 'quick';
+      if (e === engine) return;
+      engine = e; engSel.value = e; savePref(e);
+      restartBtn.hidden = e !== 'webr'; root.classList.toggle('webr', e === 'webr'); root.classList.remove('busy');
+      out.textContent = ''; lastPlot = null; rImg = null; lastSnap = null; tabContent.viewer = tabContent.help = null; showTab('plots');
+      if (e === 'quick') { stEl.textContent = ''; stEl.className = 'rlab-st'; newSession(); refreshEnv(); intro(); return; }
+      if (!webrSupported()) { fallbackQuick('this browser has no WebAssembly / Web Worker support'); return; }
+      refreshEnvR(null);
+      line('Switching to Real R (webR) …', 'note');
+      try {
+        await loadEngine();
+        if (!unsubStatus) unsubStatus = SG.webr.onStatus(onStatus);
+        onStatus(SG.webr.status());
+        if (!SG.webr.ready) line('Downloading R (webR ' + SG.webr.VERSION + ' from webr.r-wasm.org) — ' + SG.webr.SIZE_HINT + ', first time only, cached by the browser afterwards. The page stays usable meanwhile.', 'note');
+        await SG.webr.start();
+      } catch (err) { if (engine === 'webr' && !disposed) fallbackQuick(err && err.message || String(err)); return; }
+      if (engine !== 'webr' || disposed) return;
+      out.textContent = '';
+      intro();
+    }
+    function introR() {
+      const st = SG.webr && SG.webr.status();
+      line((st && st.rversion ? st.rversion : 'R') + ' — real R running in your browser via webR ' + (SG.webr ? SG.webr.VERSION : '') + ' (WebAssembly, by Posit).\nPackages are installed on demand from repo.r-wasm.org. No interrupt here: use "Restart R" to stop a runaway loop.', 'note');
+      showFb(null, cur.realOnly || cur.id === '__free' ? 'Free play in real R: nothing is checked.' : 'Real R: after every run your result is compared with the official solution evaluated in R.');
+      prepareR().catch(err => line('Error (webR): ' + (err && err.message || err), 'err'));
+    }
+    function prepareR() {
+      if (preparing && preparing.ex === cur) return preparing.p;
+      const want = cur;
+      const p = (async () => {
+        await loadEngine(); await SG.webr.start();
+        const g = SG.webr.generation;
+        await SG.webr.resetEnv(mid);
+        const pk = exPkgs(want);
+        if (pk.length) {
+          const r = await SG.webr.ensurePkgs(pk, t => line(t, 'note'));
+          if (r.missing.length) line(missingMsg(r.missing), 'err');
+          const ok = pk.filter(x => !r.missing.includes(x));
+          if (ok.length) {
+            await SG.webr.evalQuiet('suppressPackageStartupMessages({' + ok.map(x => 'base::library(' + JSON.stringify(x) + ', character.only = TRUE)').join('; ') + '})');
+            if (want === cur && !want.realOnly) line('Attached for this exercise: ' + ok.join(', ') + ' (mpg ships with ggplot2; the Quick engine pre-loads them too).', 'note');
+          }
+        }
+        preparedGen = g; preparedFor = want;
+        if (want === cur && engine === 'webr') refreshEnvR(lastSnap);
+      })();
+      preparing = { ex: want, p };
+      p.then(() => { if (preparing && preparing.p === p) preparing = null; }, () => { if (preparing && preparing.p === p) preparing = null; });
+      return p;
+    }
+    function refreshEnvR(snap) {
+      envBody.textContent = '';
+      if (!snap || !snap.info.length) { envBody.appendChild(h('div', { class: 'rlab-empty' }, 'Environment is empty (real R session' + (exPkgs(cur).length ? ' — dplyr + ggplot2 attached, so mpg and mtcars are available' : ' — mtcars is part of base R') + ').')); return; }
+      const rows = [];
+      ['Data', 'Values', 'Functions'].forEach(g => {
+        const items = snap.info.filter(i => i.group === g); if (!items.length) return;
+        rows.push(h('tr', { class: 'grp' }, h('td', { colspan: 2 }, g)));
+        items.forEach(i => { const v = snap.vars.get(i.name); rows.push(h('tr', null, h('td', null, g === 'Data' && isDF(v) ? h('a', { title: 'View ' + i.name, onclick: () => { tabContent.viewer = viewTable(v, i.name); showTab('viewer'); } }, i.name) : i.name), h('td', { class: 'v' }, i.summary || ''))); });
+      });
+      envBody.appendChild(h('table', { class: 'rlab-env' }, h('tbody', null, rows)));
+    }
+    function execR(code) {
+      running++; root.classList.add('busy');
+      const done = () => { running = Math.max(0, running - 1); if (!running) root.classList.remove('busy'); };
+      const p = mq.then(() => execR0(code)).then(done, done);
+      mq = p;
+      return p;
+    }
+    async function execR0(code) {
+      try {
+        await loadEngine(); await SG.webr.start();
+        if (preparedGen !== SG.webr.generation || preparedFor !== cur) await prepareR();
+        const pk = codePkgs(code);
+        if (pk.length) { const r = await SG.webr.ensurePkgs(pk, t => line(t, 'note')); if (r.missing.length) line(missingMsg(r.missing), 'err'); }
+        const pw = plotBody.clientWidth || 520, ph = plotBody.clientHeight || 320;
+        const r = await SG.webr.run(mid, code, { width: width(), plotW: pw - 2, plotH: ph - 4 });
+        if (disposed || engine !== 'webr') return;
+        r.out.forEach(o => line(o.text, o.cls));
+        if (r.images.length) { rImg = r.images[r.images.length - 1]; showTab('plots'); }
+        const snap = fromSnapshot(await SG.webr.snapshot(mid)); lastSnap = snap;
+        if (snap.help) { tabContent.help = helpNode(snap.help.html); showTab('help'); }
+        if (snap.view && isDF(snap.view.data)) { tabContent.viewer = viewTable(snap.view.data, snap.view.name); showTab('viewer'); }
+        refreshEnvR(snap);
+        await validateR(snap);
+      } catch (e) { if (!disposed && engine === 'webr') line('Error (webR): ' + (e && e.message || e), 'err'); }
+    }
+    function applyRes(res) {
+      showFb(res);
+      if (res.ok && !store.solved[cur.id]) { store.solved[cur.id] = Date.now(); saveStore(store); if (list.length > 1) fillSelect(); }
+      setBadge();
+    }
+    function builtinFallback(err) {
+      let res;
+      try { const S2 = makeSession({ onPlot: () => {} }); const r = S2.run(ta.value, { echo: false }); res = cur.check(checkEnv(S2), r.last, ta.value); }
+      catch (e) { res = { ok: false, msg: 'Checker could not read your result (' + SG.esc(((err || e) && (err || e).message) || '') + ').' }; }
+      applyRes(Object.assign({}, res, { msg: res.msg + ' <span class="rlab-via">· checked by built-in engine</span>' }));
+    }
+    /** validate in real R: the exercise's own check runs on values exported from R; reference = solution evaluated in R */
+    async function validateR(snap) {
+      if (!cur || cur.id === '__free' || cur.realOnly) return;
+      const ex = cur, code = ta.value, g = SG.webr.generation;
+      const rc = refCache[g] || (refCache[g] = {});
+      const ctx = { calls: new Map(), needs: [] };
+      let res = null, err = null;
+      try {
+        for (let it = 0; it < 12; it++) {
+          ctx.needs = []; err = null; res = null;
+          RREF = e => { if (rc[e.id]) return rc[e.id]; ctx.needs.push({ kind: 'ref', ex: e }); throw NEED; };
+          try { res = ex.check(rCheckEnv(snap, ctx), snap.last, code); } catch (e) { if (e !== NEED) err = e; } finally { RREF = null; }
+          if (!ctx.needs.length) break;
+          const seen = new Set();
+          for (const nd of ctx.needs) {
+            if (nd.kind === 'ref') {
+              if (rc[nd.ex.id]) continue;
+              const rr = await SG.webr.ref(nd.ex.solution); const vars = new Map();
+              arr(rr.vars).forEach(v => vars.set(sv(v.name), fromExport(v.value)));
+              rc[nd.ex.id] = { S: { global: { vars } }, last: fromExport(rr.last) };
+            } else if (!seen.has(nd.key)) {
+              seen.add(nd.key);
+              const r = await SG.webr.call(mid, nd.fname, nd.args);
+              ctx.calls.set(nd.key, r && sv(r.k) === 'error' ? { err: sv(r.msg) } : { val: fromExport(r) });
+            }
+          }
+        }
+      } catch (e) { err = e; res = null; }
+      if (ex !== cur || engine !== 'webr') return;
+      if (!res || err || typeof res.msg !== 'string') { builtinFallback(err); return; }
+      applyRes(Object.assign({}, res, { msg: res.msg + ' <span class="rlab-via">· validated in real R</span>' }));
+    }
+    async function restartR() {
+      if (!SG.webr) return;
+      out.textContent = ''; rImg = null; lastSnap = null; tabContent.viewer = tabContent.help = null; showTab('plots'); refreshEnvR(null);
+      line('Restarting R …', 'note');
+      try { await SG.webr.restart(); } catch (e) { fallbackQuick(e && e.message || String(e)); return; }
+      if (engine === 'webr' && !disposed) { out.textContent = ''; intro(); }
     }
     // editor events
     ta.addEventListener('input', () => { updateGutter(); if (cur) drafts[cur.id] = ta.value; });
@@ -2129,6 +2465,7 @@
       else if (e.key === 'Escape') { pendingConsole = ''; prompt.textContent = '>'; cin.value = ''; }
     });
     sel.addEventListener('change', () => load(sel.value));
+    engSel.addEventListener('change', () => setEngine(engSel.value));
     // responsive
     let ro = null, rt = 0;
     const onResize = () => { const w = root.clientWidth; root.classList.toggle('narrow', w > 0 && w < 760); if (tab === 'plots' && lastPlot) { clearTimeout(rt); rt = setTimeout(() => { if (!disposed) try { drawPlot(); } catch (e) { /* ignore */ } }, 120); } };
@@ -2136,7 +2473,8 @@
     if (list.length > 1) fillSelect();
     load(opts.start && list.some(e => e.id === opts.start) ? opts.start : list[0].id);
     onResize();
-    const api = { run: code => exec(code), runAll, runCurrent, load, get session() { return S; }, get editor() { return ta; }, get feedback() { return fb; }, destroy() { disposed = true; if (ro) ro.disconnect(); clearTimeout(rt); if (root.parentNode) root.parentNode.removeChild(root); } };
+    if (loadPref() === 'webr' && opts.engine !== 'quick') setEngine('webr');
+    const api = { run: code => exec(code), runAll, runCurrent, load, setEngine: e => setEngine(e), get engine() { return engine; }, get snapshot() { return lastSnap; }, get session() { return S; }, get editor() { return ta; }, get feedback() { return fb; }, destroy() { disposed = true; if (unsubStatus) unsubStatus(); if (ro) ro.disconnect(); clearTimeout(rt); if (root.parentNode) root.parentNode.removeChild(root); } };
     root._rlab = api;
     const cleanup = () => api.destroy(); cleanup.api = api;
     return cleanup;
@@ -2155,7 +2493,9 @@
   }
   function quietS(S) { return Object.assign({}, S, { write() {}, printValue() {}, help() {}, view() {} }); }
   const solCache = {};
+  let RREF = null; // set while validating in Real-R mode: reference results computed by real R
   function runSolution(ex) {
+    if (RREF) return RREF(ex);
     if (solCache[ex.id]) return solCache[ex.id];
     const S = makeSession({ onPlot: () => {} });
     const r = S.run(ex.solution, { echo: false });
