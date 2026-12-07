@@ -892,28 +892,26 @@
     title: 'mlr3: ML Toolbox in R',
     short: 'mlr3',
     lecture: 'MDA_05 Intro to mlr3 · mlr3 cheat sheet · Tutorial 03&04 (Ex. 3)',
-    summary: 'mlr3 gives one unified, object-oriented (R6) interface to 100+ ML algorithms in R: you build a Task (data + target), pick a Learner (algorithm + hyperparameters), $train() it into a model, $predict() to get a Prediction, and $score() it with a Measure.',
+    summary: 'mlr3 gives R one unified R6 interface: Task, Learner, $train(), $predict(), $score() with a Measure.',
     goals: [
-      'Explain why mlr3 exists (inconsistent syntax across ML packages) and list its key components.',
-      'Explain R6 objects, $-methods, reference semantics and $clone(), and use dictionaries + sugar functions tsk(), lrn(), msr(), rsmp().',
-      'Create classification/regression tasks (TaskClassif$new, as_task_classif, as_task_regr) and inspect target, features, nrow, data(), positive class.',
-      'Create learners with lrn(), inspect and set hyperparameters via $param_set, and switch predict_type to "prob".',
-      'Distinguish a learner from a trained model, and use $train(task, row_ids), $model, $predict(), $predict_newdata().',
-      'Access predictions (as.data.table, $response, $prob, $confusion), set thresholds, and score with $score(msr(...)).',
-      'Reproduce the canonical tsk → lrn → partition → train → predict → score workflow and the tutorial\'s mtcars rpart-vs-featureless comparison.'
+      'Explain why mlr3 exists and name its key components.',
+      'Use R6 $-methods, reference semantics, $clone() and sugar functions.',
+      'Create tasks and learners; set hyperparameters and predict_type.',
+      'Distinguish learner from model; train, predict, threshold and score.',
+      'Reproduce the canonical workflow and the mtcars rpart-vs-featureless tutorial.'
     ],
     bigIdea: {
-      plain: 'mlr3 wraps every ML algorithm in the same few objects — Task, Learner, Prediction, Measure, Resampling — so the train/predict/score code never changes when you swap the algorithm.',
-      food: 'mlr3 is a kitchen system: any chef (Learner) takes the same order ticket (Task), practises ($train), cooks for new guests ($predict) and is graded on one score card (Measure).',
-      football: 'mlr3 is an NFL front-office standard: any coordinator (Learner) studies the same film (Task) in camp ($train), calls plays on game day ($predict) and is graded by one stat (Measure).',
-      moto: 'mlr3 is a race-garage standard: any tuner (Learner) reads the same telemetry logbook (Task), saves an ECU map on the dyno ($train → $model), races ($predict) and is timed by one stopwatch (Measure).'
+      plain: 'mlr3 wraps every algorithm in the same objects (Task, Learner, Prediction, Measure), so train/predict/score code never changes when you swap algorithms.',
+      food: 'mlr3 is a kitchen system: any chef (Learner) takes the same ticket (Task), practises ($train), cooks ($predict) and gets one score card (Measure).',
+      football: 'mlr3 is a front-office standard: any coordinator (Learner) studies the same film (Task) in camp ($train), calls plays ($predict), gets graded (Measure).',
+      moto: 'mlr3 is a garage standard: any tuner (Learner) reads the same logbook (Task), saves an ECU map ($train), races ($predict), gets timed (Measure).'
     },
     sections: [
       /* ---------------------------------------------------------------- */
       {
         id: 'status-quo',
         title: 'Machine learning in R: the status quo',
-        tldr: "R's many ML packages share a fit/predict idea but differ in syntax, hyperparameter documentation and extras, making comparisons painful.",
+        tldr: "R's many ML packages share a fit/predict idea but differ in syntax, so comparing methods is painful.",
         check: { type: 'mc', q: "Which is a drawback of the R package zoo named in the lecture?", options: ["Inconsistent syntax across packages","No package can make predictions","R cannot fit trees","All packages are written in C"], answer: 0, explain: "Packages use different interfaces, argument names and predict() outputs, so comparing methods needs copy-paste glue code." },
         html: `<p>R has <b>hundreds of packages</b> that implement ML algorithms. Most use a roughly similar two-step syntax:</p>
 <div class="formula">model = fit(target ~ ., data = train.data)<br>predictions = predict(model, newdata = test.data)</div>
@@ -922,16 +920,16 @@
 <li><b>Hyperparameter information is often poorly documented</b> or even hidden within the code.</li>
 <li><b>Large differences in quality and extent</b> of accompanying functionality (resampling, tuning, visualisation…).</li>
 <li><b>Comparing several approaches means lots of copy-paste</b> — each package needs its own glue code.</li></ol>`,
-        food: `<p>Every chef trained at a different school: one wants tickets in French, one hides oven settings in a diary, and comparing two chefs means rewriting the order twice. That chaos at the pass = R's ML packages with inconsistent interfaces.</p>`,
-        football: `<p>A league where every coordinator has his own play-call terminology and film format and keeps scheme settings in his head. Comparing two coordinators means re-cutting the film each time: same goal (predict), incompatible interfaces.</p>`,
-        moto: `<p><b>Packages = tuners with their own tools</b>: different plugs and menus (inconsistent syntax), locked ECU maps (hidden hyperparameters), and re-wiring the logger for every comparison (copy-paste). Same goal, a fast lap, but incompatible interfaces.</p>`,
-        keyPoints: ['Most R ML packages: model = fit(target ~ ., data); predict(model, newdata)', 'Drawbacks: inconsistent syntax, poorly documented/hidden hyperparameters, varying quality of extras, copy-paste when comparing methods']
+        food: `<p>R's ML packages are chefs from different schools: one wants tickets in French, another hides oven settings in a diary. Comparing two of them means rewriting every order: same goal, incompatible interfaces.</p>`,
+        football: `<p>Every coordinator uses his own play-call terminology and film format. Comparing two means re-cutting the film each time: same goal (predict), incompatible interfaces.</p>`,
+        moto: `<p>Each package is a tuner with his own plugs and menus (inconsistent syntax) and locked ECU maps (hidden hyperparameters). Comparing two means re-wiring the logger every time (copy-paste).</p>`,
+        keyPoints: ["Typical: model = fit(target ~ ., data); predict(model, newdata)", "Also: hidden hyperparameters, uneven extras, copy-paste glue code"]
       },
       /* ---------------------------------------------------------------- */
       {
         id: 'savior',
         title: 'mlr3 as a savior & further benefits',
-        tldr: "mlr3 offers one unified interface to over 100 supervised learners, extensible with own measures and learners.",
+        tldr: "mlr3 offers one unified interface to over 100 supervised learners.",
         check: { type: 'tf', q: "mlr3 provides a unified interface to more than 100 supervised learning techniques.", answer: true, explain: "That unified access is mlr3's main selling point; it also allows integrating your own measures and learners." },
         html: `<p><b>mlr3</b> (“Machine Learning in R”, version 3) is the lecturer's answer:</p>
 <ul><li>an <b>interface to (almost) all ML implementations in R</b>;</li>
@@ -941,16 +939,16 @@
 <ul><li>you can <b>integrate your own measures and learners</b>;</li>
 <li>several accompanying <b>visualisation</b> techniques (package <code>mlr3viz</code>, <code>autoplot()</code>);</li>
 <li>the predecessor <code>mlr</code> was used by related packages: <b>iml</b> (interpretable ML), <b>mlrMBO</b> (model-based optimisation), <b>OpenML</b> (<code>openml</code>) — and they are expected to support mlr3 (overlapping developers).</li></ul>`,
-        food: `<p>mlr3 is the <b>kitchen management system</b> every chef plugs into: one ticket format, one way to set the oven, one score card. You can still hire your own chef (custom learner) or add your own criterion (custom measure). <em>Where it breaks:</em> a kitchen system doesn't cook; mlr3 wraps the algorithms too.</p>`,
-        football: `<p>mlr3 is the <b>league-wide terminology and film system</b>: every coordinator (100+ algorithms) reads the same film format and is graded on the same stat sheet. Teams can still add their own coaches or grading stats, with standard charts from analytics (mlr3viz).</p>`,
-        moto: `<p>mlr3 = <b>one diagnostic plug for 100+ tuners</b>: same cable, same map format, same lap-timer printout. You can still bring your own tuner (custom learner) or timing rule (custom measure), and <code>mlr3viz</code> / <code>autoplot()</code> are the pit-wall screens. <em>Where it breaks:</em> a real plug only reads the bike; mlr3 also trains and evaluates.</p>`,
-        keyPoints: ['Unified interface to >100 supervised learners', 'Own measures & learners can be integrated; visualisations via mlr3viz', 'Predecessor mlr used by iml, mlrMBO, OpenML']
+        food: `<p>mlr3 is the <b>kitchen management system</b> every chef plugs into: one ticket format, one oven control, one score card. You can still hire your own chef (custom learner) or add a criterion (custom measure); unlike a real system, mlr3 also does the cooking.</p>`,
+        football: `<p>mlr3 is the <b>league-wide terminology and film system</b>: every coordinator (100+ algorithms) reads the same film and is graded on the same stat sheet. Teams can still add their own coaches or grading stats, with standard charts from analytics (mlr3viz).</p>`,
+        moto: `<p>mlr3 is <b>one diagnostic plug for 100+ tuners</b>: same cable, same map format, same lap-timer printout. You can bring your own tuner or timing rule, and <code>mlr3viz</code> / <code>autoplot()</code> are the pit-wall screens.</p>`,
+        keyPoints: ["Integrate your own measures and learners", "Visualisations via mlr3viz / autoplot()", "Predecessor mlr used by iml, mlrMBO, OpenML"]
       },
       /* ---------------------------------------------------------------- */
       {
         id: 'components',
         title: 'Key components & the ML pipeline',
-        tldr: "mlr3's core flow is Task → Learner$train → Learner$predict → Prediction$score, extended by resampling, benchmarking and tuning.",
+        tldr: "Core flow: Task → Learner$train → Learner$predict → Prediction$score, extended by resampling, benchmarking and tuning.",
         check: { type: 'mc', q: "What does benchmarking compare in mlr3?", options: ["One learner on one task only","Hyperparameter values only","≥ 1 learners across ≥ 1 tasks","Two dictionaries"], answer: 2, explain: "A benchmark evaluates one or more learners on one or more tasks (benchmark_grid() + benchmark())." },
         html: `<p>The <b>key components</b> of ML in mlr(3):</p>
 <table><tr><th>Component</th><th>Meaning</th><th>mlr3 object / call</th></tr>
@@ -965,12 +963,12 @@
 <p><b>The ML pipeline</b> (slide 9):</p>
 <ol><li>Task (classif./regr.)</li><li>split into training and test data</li><li>(preprocess)</li><li>set hyperparameters of the Learner</li><li><b>train model</b> on training data</li><li><b>predict</b> on test data</li><li>compare predictions with a <b>performance measure</b></li></ol>
 <p>Tuning and resampling wrap around this as the <em>evaluation cycle</em>.</p>`,
-        food: `<p><b>Task</b> = order ticket (ingredients = features, dish = target); <b>Learner</b> = chef with settings; <b>train</b> = practising; <b>predict</b> = cooking for new guests; <b>Measure</b> = critic's score card; <b>Resampling</b> = practice vs blind-tasting tickets; <b>benchmark</b> = cook-off of several chefs on several menus; <b>tuning</b> = finding the best oven temperature; <b>feature selection</b> = dropping useless ingredients.</p>`,
-        football: `<p><b>Task</b> = game film + what to predict; <b>Learner</b> = coordinator with scheme settings; <b>train</b> = training camp; <b>predict</b> = game day vs a new opponent; <b>Measure</b> = the GM's grading stat; <b>Resampling</b> = install film vs scrimmage tape; <b>benchmark</b> = several coordinators across several opponents; <b>tuning</b> = adjusting scheme settings; <b>feature selection</b> = which film tags matter.</p>`,
-        moto: `<p><b>Task</b> = telemetry logbook (sensors = features) + target (pass/fail or lap time); <b>Learner</b> = tuner with settings; <b>train</b> = dyno sessions; <b>model</b> = saved ECU map; <b>predict</b> = race day on a new track; <b>Measure</b> = stopwatch; <b>Resampling</b> = dyno runs vs sealed race laps; <b>benchmark</b> = shoot-out of tuners across tracks; <b>tuning</b> = searching the best map settings; <b>feature selection</b> = which sensors are worth logging.</p>`,
-        keyPoints: ['Components: task, learner, train, predict, performance & resampling, benchmarking, tuning, feature selection', 'Task → Learner$train → Learner$predict → Prediction$score(Measure)', 'Benchmark = ≥1 learners × ≥1 tasks'],
-        viz: [{ title: 'Scene: the mlr3 workflow in your lens', caption: 'Step through the five stages: known items form the Task, the learner studies them and stores the model, new items get predicted, a measure scores them.', mount: mountWorkflowScene },
-          { title: 'mlr3 object map — click an object', caption: 'Click a box (an R6 object) to see how to create it, its fields/methods and code; arrows are the linking methods.', mount: mountObjectMap }]
+        food: `<p><b>Task</b> = order ticket, <b>Learner</b> = chef with settings, <b>train</b> = practising, <b>predict</b> = cooking for new guests, <b>Measure</b> = critic's score card. <b>Resampling</b> = practice vs blind-tasting tickets, <b>benchmark</b> = cook-off of several chefs on several menus, <b>tuning</b> = best oven temperature, <b>feature selection</b> = dropping useless ingredients.</p>`,
+        football: `<p><b>Task</b> = game film + what to predict, <b>Learner</b> = coordinator with scheme settings, <b>train</b> = training camp, <b>predict</b> = game day vs a new opponent, <b>Measure</b> = the GM's grading stat. <b>Resampling</b> = install film vs scrimmage tape, <b>benchmark</b> = several coordinators across several opponents, <b>tuning</b> = adjusting scheme settings, <b>feature selection</b> = which film tags matter.</p>`,
+        moto: `<p><b>Task</b> = telemetry logbook + target, <b>Learner</b> = tuner with settings, <b>train</b> = dyno sessions (<b>model</b> = saved ECU map), <b>predict</b> = race day on a new track, <b>Measure</b> = stopwatch. <b>Resampling</b> = dyno runs vs sealed race laps, <b>benchmark</b> = shoot-out of tuners across tracks, <b>tuning</b> = best map settings, <b>feature selection</b> = which sensors are worth logging.</p>`,
+        keyPoints: ["Benchmark = ≥ 1 learners × ≥ 1 tasks", "Pipeline: split → (preprocess) → set hyperparameters → train → predict → measure", "Tuning: mlr3tuning; feature selection: mlr3filters, mlr3fselect"],
+        viz: [{ title: 'Scene: the mlr3 workflow in your lens', caption: 'Step through Task → train → model → predict → score.', mount: mountWorkflowScene },
+          { title: 'mlr3 object map — click an object', caption: 'Click an R6 object to see how to create it and its fields/methods.', mount: mountObjectMap }]
       },
       /* ---------------------------------------------------------------- */
       {
@@ -997,19 +995,19 @@
 <li>feature selection: <code>mlr3filters</code>, <code>mlr3fselect</code>;</li>
 <li><code>mlr3pipelines</code>; <code>mlr3measures</code>; <code>mlr3viz</code>;</li>
 <li>special tasks: <code>mlr3spatiotempcv</code>, <code>mlr3cluster</code>, <code>mlr3proba</code>, <code>mlr3fairness</code>, …</li></ul>`,
-        food: `<p><b>R6</b> = the chef carries knife roll (data) and techniques (methods): <code>chef$cook()</code>. <code>l2 = l1</code> = two cooks reading <b>one recipe card</b>, so a scribble changes it for both; <code>$clone(deep = TRUE)</code> = a photocopy. <em>Where it breaks:</em> cooks have separate brains; R6 names are just labels on one object.</p>`,
-        football: `<p><b>R6</b> = the coordinator owns his playbook <em>and</em> his way of calling plays: <code>oc$call_play()</code>. <code>l2 = l1</code> = two coaches sharing <b>one playbook binder</b>: a play one crosses out is gone for both. <code>l1$clone(deep = TRUE)</code> = <b>photocopying the playbook</b> for the scout team.</p>`,
-        moto: `<p><b>R6</b> = the mechanic carries toolbox (data) <em>and</em> skills (methods), and methods work <b>in place</b>: <code>$train()</code> re-maps the bike on the stand. <code>l2 = l1</code> = two mechanics sharing <b>one toolbox</b>; <code>l1$clone(deep = TRUE)</code> = a second, fully stocked one, while a shallow <code>$clone()</code> still shares the drawers (<code>$param_set</code>). <em>Where it breaks:</em> R gives no warning about the missing socket.</p>`,
-        keyPoints: ['mlr3 switched from S3 to R6: data + methods in one object, inheritance, $ access', 'Methods modify objects in place (learner$train fills $model)', 'l2 = l1 → same object; l1$clone(deep = TRUE) → independent copy', 'Efficiency via data.table; modular mlr3verse packages enable pipelines'],
+        food: `<p><b>R6</b> is a chef carrying knife roll (data) and techniques (methods): <code>chef$cook()</code>. <code>l2 = l1</code> is two cooks reading <b>one recipe card</b>, so a scribble changes it for both; <code>$clone(deep = TRUE)</code> is a photocopy.</p>`,
+        football: `<p><b>R6</b> is a coordinator who owns his playbook <em>and</em> his way of calling plays: <code>oc$call_play()</code>. <code>l2 = l1</code> is two coaches sharing <b>one playbook binder</b>, while <code>l1$clone(deep = TRUE)</code> photocopies it for the scout team.</p>`,
+        moto: `<p><b>R6</b> is a mechanic carrying toolbox (data) <em>and</em> skills (methods), working in place: <code>$train()</code> re-maps the bike on the stand. <code>l2 = l1</code> is two mechanics sharing <b>one toolbox</b>; <code>$clone(deep = TRUE)</code> is a second stocked box, while a shallow <code>$clone()</code> still shares the drawers (<code>$param_set</code>).</p>`,
+        keyPoints: ["Switched from S3 to R6: data + methods in one object, inheritance", "l2 = l1 shares one object; independent copy: l1$clone(deep = TRUE)", "Efficiency via data.table; modular mlr3verse packages enable pipelines"],
         code: [{ caption: 'Reference semantics in R6', src: 'l1 = lrn("classif.kknn")\nl2 = l1                    # NOT a copy\nl2$param_set$values$k = 3\nl1$param_set$values$k      # 3 ! (same object)\n\nl3 = l1$clone(deep = TRUE) # independent (deep) copy\nl3$param_set$values$k = 11\nl1$param_set$values$k      # still 3' }],
-        viz: [{ title: 'Scene: one shared object vs a deep clone', caption: 'Press "l2 = l1", then change k via l2: both names show it (ONE object). Then press clone and change k again: only l2\'s own object changes.', mount: mountShareScene },
-          { title: 'Reference semantics: share vs clone', caption: 'Click the buttons in any order: after l2 = l1, changing k via l2 also changes l1; the clone l3 stays independent.', mount: mountReference }]
+        viz: [{ title: 'Scene: one shared object vs a deep clone', caption: 'After l2 = l1 both names show one object; after a clone, only the copy changes.', mount: mountShareScene },
+          { title: 'Reference semantics: share vs clone', caption: 'Change k via l2 and watch l1 follow, while the clone l3 stays independent.', mount: mountReference }]
       },
       /* ---------------------------------------------------------------- */
       {
         id: 'dictionaries',
         title: 'Dictionaries & sugar functions',
-        tldr: "mlr3 stores tasks, learners, measures and resamplings in dictionaries, accessed via sugar functions tsk(), lrn(), msr(), rsmp().",
+        tldr: "Dictionaries store tasks, learners, measures and resamplings; sugar functions tsk(), lrn(), msr(), rsmp() fetch them.",
         check: { type: 'mc', q: "Which sugar function retrieves a learner from mlr_learners?", options: ["tsk()","msr()","rsmp()","lrn()"], answer: 3, explain: "lrn() accesses mlr_learners, e.g. lrn(\"classif.rpart\", cp = 0.1) also sets hyperparameters." },
         html: `<p>mlr3 keeps its building blocks in <b>dictionaries</b> = key-value stores of mlr objects:</p>
 <table><tr><th>Dictionary</th><th>contains</th><th>sugar function</th></tr>
@@ -1022,17 +1020,17 @@
 <p>Dictionary methods: <code>$keys(pattern = NULL)</code> (all keys matching a pattern), <code>$get(key, ...)</code> (construct object, passing “...”), <code>$mget(keys, ...)</code>, and <code>as.data.table(Dictionary)</code> (list objects with metadata).</p>
 <p><b>Sugar functions</b> retrieve objects from dictionaries, set hyperparameters and assign fields <b>in one go</b>: <code>lrn("classif.rpart", cp = 0.1)</code> ≡ <code>mlr_learners$get("classif.rpart")</code> then setting <code>cp</code>. Plural versions (<code>tsks</code>, <code>lrns</code>, <code>msrs</code>, <code>rsmps</code>) return lists.</p>
 <p>Example tasks in <code>mlr_tasks</code> (cheat sheet): twoclass <code>german_credit, pima, sonar, spam</code>; multiclass <code>iris, wine, zoo</code>; regression <code>mtcars, california_housing</code>.</p>`,
-        food: `<p>Dictionaries = the <b>restaurant's catalogue</b>: binders of chefs (<code>mlr_learners</code>), practice tickets (<code>mlr_tasks</code>), score cards (<code>mlr_measures</code>) and tasting protocols (<code>mlr_resamplings</code>). <code>lrn("classif.rpart", cp = 0.1)</code> = “send me the tree-chef, oven preset to 0.1”. Loading <code>mlr3learners</code> = an agency adds more chefs.</p>`,
-        football: `<p>Dictionaries = the <b>league's catalogue of coaches and schemes</b>. <code>lrn("classif.kknn", k = 5)</code> = hire the nearest-neighbour coordinator with setting k = 5; <code>msr("classif.ce")</code> picks the GM's stat, <code>rsmp("cv")</code> the scrimmage protocol. Loading <code>mlr3learners</code> = expanding the free-agent pool.</p>`,
-        moto: `<p>Dictionaries = the <b>parts catalogue</b>: <code>mlr_learners</code> = tuning modules, <code>mlr_tasks</code> = sample logbooks, <code>mlr_measures</code> = timing gear, <code>mlr_resamplings</code> = test protocols. <code>lrn("classif.rpart", cp = 0.1)</code> = ordering that part pre-set to 0.1: delivered, not yet fitted to any bike. <code>library(mlr3learners)</code> = a supplement with more part numbers.</p>`,
-        keyPoints: ['mlr_tasks, mlr_learners, mlr_measures, mlr_resamplings (+ mlr_task_generators)', 'Sugar: tsk(), lrn(), msr(), rsmp() (+ plural tsks/lrns/msrs/rsmps)', 'Sugar sets hyperparameters in one go: lrn("classif.rpart", cp = 0.1)', 'Loading mlr3learners extends mlr_learners'],
+        food: `<p>Dictionaries are the restaurant's binders of chefs (<code>mlr_learners</code>), practice tickets (<code>mlr_tasks</code>), score cards (<code>mlr_measures</code>) and tasting protocols (<code>mlr_resamplings</code>). <code>lrn("classif.rpart", cp = 0.1)</code> means “send me the tree-chef, oven preset to 0.1”.</p>`,
+        football: `<p>Dictionaries are the <b>league's catalogue of coaches and schemes</b>. <code>lrn("classif.kknn", k = 5)</code> hires the nearest-neighbour coordinator with k = 5, and loading <code>mlr3learners</code> expands the free-agent pool.</p>`,
+        moto: `<p>Dictionaries are the <b>parts catalogue</b>: tuning modules, sample logbooks, timing gear and test protocols. <code>lrn("classif.rpart", cp = 0.1)</code> orders a part pre-set to 0.1, delivered but not yet fitted to any bike.</p>`,
+        keyPoints: ["Sugar sets hyperparameters in one go: lrn(\"classif.rpart\", cp = 0.1)", "Plurals tsks()/lrns()/msrs()/rsmps() return lists; tgen() for task generators", "library(mlr3learners) adds learners to mlr_learners"],
         code: [{ caption: 'Browsing dictionaries', src: 'library(mlr3verse)\nmlr_learners$keys("^classif")      # all classification learners\nas.data.table(mlr_tasks)           # tasks with metadata\ntask = tsk("sonar")                # = mlr_tasks$get("sonar")\nlearner = lrn("classif.rpart", cp = 0.1)\nmeasure = msr("classif.ce")\nresampling = rsmp("cv", folds = 3)' }]
       },
       /* ---------------------------------------------------------------- */
       {
         id: 'dataset',
         title: 'Example data set: vehicle type detection',
-        tldr: "The running example classifies 846 vehicle silhouettes, described by 18 numeric features, into four roughly balanced classes.",
+        tldr: "The running example classifies 846 vehicle silhouettes (18 numeric features) into four roughly balanced classes.",
         check: { type: 'mc', q: "What kind of task is the vehicle data set?", options: ["Binary classification","Regression","Multiclass classification with 4 classes","Clustering"], answer: 2, explain: "The target Class has bus, van, saab and opel, roughly balanced, so the task is multiclass." },
         html: `<p>The lecture's running example (OpenML data set 54, <code>vehicles.csv</code>):</p>
 <ul><li><b>Classification of four vehicle types</b>: bus, van, saab and opel.</li>
@@ -1040,16 +1038,16 @@
 <li><b>Target</b>: vehicle type, column <code>"Class"</code>.</li>
 <li>846 rows × 19 columns; classes are roughly balanced: bus 26 %, saab 26 %, opel 25 %, van 24 % → task property <b>multiclass</b>.</li></ul>
 <p>Before creating the task, character columns are converted to factors: <code>read_csv("vehicles.csv") |&gt; mutate_if(is.character, as.factor)</code>.</p>`,
-        food: `<p>A stack of 846 <b>order tickets</b>: 18 silhouette measurements (ingredients) and the dish to identify (bus/van/saab/opel). Two dishes, saab and opel, look very similar: remember that for the confusion matrix.</p>`,
-        football: `<p>846 <b>film clips</b> of formations, each tagged with 18 silhouette measurements and one of four play families. Two families (saab, opel) are near-identical looks, like run vs play-action on 4th-and-short: the defense confuses them most.</p>`,
-        moto: `<p>A <b>border inspector</b> sorts 846 <b>silhouette photos</b> into bus, van, saab or opel using 18 measurements of the outline. Bus and van are unmistakable; saab and opel are similar saloons, like two naked bikes of one brand seen only as shadows. Expect those two to be confused.</p>`,
-        keyPoints: ['Vehicle data: 846 obs, 18 numeric silhouette features, target "Class"', '4 classes: bus, van, saab, opel (multiclass, roughly balanced)']
+        food: `<p>846 <b>order tickets</b>, each with 18 silhouette measurements (ingredients) and the dish to identify (bus/van/saab/opel). Saab and opel look very similar, so expect them to be confused.</p>`,
+        football: `<p>846 <b>film clips</b> of formations, each tagged with 18 measurements and one of four play families. Two families (saab, opel) are near-identical looks, so the defense confuses them most.</p>`,
+        moto: `<p>A <b>border inspector</b> sorts 846 silhouette photos into bus, van, saab or opel using 18 outline measurements. Bus and van are unmistakable, but saab and opel are similar saloons and get confused.</p>`,
+        keyPoints: ["Classes: bus, van, saab, opel → task property multiclass", "Target column \"Class\"; OpenML data set 54 (vehicles.csv)"]
       },
       /* ---------------------------------------------------------------- */
       {
         id: 'task',
         title: 'Building block: Task',
-        tldr: "A Task bundles the data with the target (and metadata like id and positive class); TaskClassif for classification, TaskRegr for regression.",
+        tldr: "A Task bundles data, target and metadata (id, positive class): TaskClassif for classification, TaskRegr for regression.",
         check: { type: 'tf', q: "When creating an mlr3 task, you must specify the target variable.", answer: true, explain: "The task defines what to model: data plus target (e.g. TaskClassif$new(id, backend, target))." },
         html: `<p>A <b>task</b> defines <b>what should be modelled</b> within the pipeline:</p>
 <ul><li>an R object (R6) storing the training (or test) <b>data</b> + metadata;</li>
@@ -1063,10 +1061,10 @@
 <p><b>Useful fields/methods</b>: <code>$target_names</code>, <code>$feature_names</code>, <code>$nrow</code>, <code>$ncol</code>, <code>$class_names</code>, <code>$data(rows, cols)</code> (returns a data.table), <code>$head()</code>, <code>$truth()</code>, <code>$positive = "&lt;class&gt;"</code>.</p>
 <p><b>Column roles</b> (<code>task$col_roles$&lt;role&gt; = "&lt;column&gt;"</code>): <code>feature</code>, <code>target</code>, <code>name</code> (labels for plots), <code>group</code> (block resampling), <code>stratum</code> (stratification), <code>weights_learner</code>, <code>weights_measure</code>.</p>
 <p><b>Data operations</b> (modify the task in place!): <code>$select(cols)</code> (subset features), <code>$filter(rows)</code> (subset row ids), <code>$cbind(data)</code>/<code>$rbind(data)</code>, <code>$rename(from, to)</code>.</p>`,
-        food: `<p>The <b>order ticket</b>: ingredient list (18 features) plus <b>the dish that must come out</b> (target <code>Class</code>). Dessert vs soup tickets use different templates (<code>TaskClassif</code> vs <code>TaskRegr</code>); the <b>positive class</b> = the dish the critic specifically counts. <code>$select()</code> crosses ingredients off <em>this</em> ticket, no new one is printed.</p>`,
-        football: `<p>The Task = <b>the game-film database + the question</b> on the whiteboard (“which play family is coming?” = target); clip tags are the features. “Which play?” vs “how many yards?” = classification vs regression, and the positive class = the outcome the GM tracks (“blitz”). <code>$filter(rows)</code> cuts clips from <em>this</em> reel itself.</p>`,
-        moto: `<p>The Task = the <b>telemetry logbook</b>: rows = runs, columns = sensor readings (features) plus the column to predict (target). Pass/fail scrutineering uses the <code>TaskClassif</code> template, lap time <code>TaskRegr</code>; the <b>positive class</b> = the outcome the scrutineer hunts (“fail”). <code>$filter(rows)</code> tears pages out of <em>this</em> logbook, no copy is made.</p>`,
-        keyPoints: ['Task = data + target (+ id, positive class); TaskClassif / TaskRegr', 'TaskClassif$new(id, backend, target) ≡ as_task_classif(backend, target, id)', 'Fields: $target_names, $feature_names, $nrow, $ncol, $data(), $positive', '$select/$filter modify the task in place'],
+        food: `<p>The Task is the <b>order ticket</b>: ingredient list (18 features) plus the dish that must come out (target <code>Class</code>). The positive class is the dish the critic specifically counts, and <code>$select()</code> crosses ingredients off <em>this</em> ticket instead of printing a new one.</p>`,
+        football: `<p>The Task is <b>the game-film database + the question</b> on the whiteboard (“which play family is coming?” = target). The positive class is the outcome the GM tracks (“blitz”), and <code>$filter(rows)</code> cuts clips from <em>this</em> reel itself.</p>`,
+        moto: `<p>The Task is the <b>telemetry logbook</b>: rows = runs, sensor columns = features, plus the column to predict (target). Pass/fail uses <code>TaskClassif</code>, lap time <code>TaskRegr</code>, and <code>$filter(rows)</code> tears pages out of <em>this</em> logbook.</p>`,
+        keyPoints: ["TaskClassif$new(id, backend, target) ≡ as_task_classif(backend, target, id)", "Fields: $target_names, $feature_names, $nrow, $ncol, $data(), $positive", "$select/$filter modify the task in place"],
         code: [
           { caption: 'Lecture: creating the vehicle task', src: 'library(tidyverse)\nlibrary(mlr3verse)\n\ndf.veh = read_csv("vehicles.csv") |>\n  mutate_if(is.character, as.factor)\ntask = TaskClassif$new(id = "vehicle", df.veh, target = "Class")\n# modern equivalent:\ntask = as_task_classif(df.veh, target = "Class", id = "vehicle")\ntask\n#> <TaskClassif> (846 x 19)\n#> * Target: Class\n#> * Target classes: bus (26%), saab (26%), opel (25%), van (24%)\n#> * Properties: multiclass\n#> * Features (18):\n#>   - dbl (18): CIRCULARITY, COMPACTNESS, ...' },
           { caption: 'Inspecting a task & setting the positive class', src: 'task$target_names    # "Class"\ntask$feature_names   # 18 names\ntask$nrow            # 846\ntask$data(rows = 1:3, cols = c("Class", "COMPACTNESS"))\n\npima = tsk("pima")         # twoclass\npima$positive = "pos"      # needed for TPR, F1, AUC ...\n# or: as_task_classif(df, target = "diabetes", positive = "pos")' }
@@ -1076,7 +1074,7 @@
       {
         id: 'learner',
         title: 'Building block: Learner (mlr3learners vs mlr3extralearners)',
-        tldr: "A Learner is the abstract hull of a model plus its hyperparameter space; core learners are in mlr3learners, the rest in mlr3extralearners.",
+        tldr: "A Learner is the abstract hull of a model plus its hyperparameter space, created with lrn().",
         check: { type: 'mc', q: "Where do you find a cherry-picked set of popular learners like kknn, ranger and xgboost?", options: ["mlr3learners","mlr3extralearners","mlr3viz","mlr3tuning"], answer: 0, explain: "mlr3learners holds one implementation per popular method; everything else is in mlr3extralearners." },
         html: `<p>The <b>learner</b> is an <b>“abstract hull” of the model</b>:</p>
 <ul><li>by default, algorithms are configured according to their <b>underlying R implementation</b> (with some exceptions);</li>
@@ -1089,10 +1087,10 @@
 <p><b>What's stored?</b> Printing <code>lrn("classif.kknn")</code>:</p>
 <div class="formula">&lt;LearnerClassifKKNN&gt; (classif.kknn): k-Nearest-Neighbor<br>* Model: -<br>* Parameters: k=7<br>* Packages: mlr3, mlr3learners, and kknn<br>* Predict Types: [response] and prob<br>* Feature Types: logical, integer, numeric, factor, and ordered<br>* Properties: multiclass and twoclass</div>
 <p><code>Model: -</code> → not trained yet. <code>[response]</code> in brackets = the currently active predict type.</p>`,
-        food: `<p>The learner = a <b>chef</b> from the catalogue: a cooking method (kNN, tree, SVM…), <b>adjustable settings</b>, ingredients they can handle (feature types) and serving styles (“response” or “prob”); the notebook starts empty (<code>Model: -</code>). <b>mlr3learners</b> = the core brigade, one star chef per cuisine; <b>mlr3extralearners</b> = the outside agency (GitHub).</p>`,
-        football: `<p>The learner = a <b>coordinator</b> from the league catalogue: a scheme (algorithm), <b>adjustable scheme settings</b> (hyperparameters), usable personnel (feature types) and call-sheet formats (response vs prob); before camp no game plan is installed (<code>Model: -</code>). <b>mlr3learners</b> = the core staff, one coach per major scheme; <b>mlr3extralearners</b> = the free-agent pool (GitHub install).</p>`,
-        moto: `<p>The learner = a <b>tuner from the parts catalogue</b>: one method (kNN, tree, SVM…), adjustable settings (hyperparameters), readable sensor types (feature types) and report styles (“pass/fail” = response, “70 % fail” = prob); nothing is flashed yet (<code>Model: -</code>). <b>mlr3learners</b> = factory-supported kits, one per popular method; <b>mlr3extralearners</b> = aftermarket kits from GitHub.</p>`,
-        keyPoints: ["Learner = abstract hull of the model + hyperparameter space","lrn(\"classif.name\") / lrn(\"regr.name\"); name = function name in interfaced package","mlr3learners: cherry-picked core (lm, logreg, kknn, svm, xgboost, ranger…)","mlr3extralearners: everything else, installed from GitHub"],
+        food: `<p>The learner is a <b>chef</b> from the catalogue: one cooking method, adjustable settings and an empty notebook (<code>Model: -</code>). <b>mlr3learners</b> is the core brigade with one star chef per cuisine; <b>mlr3extralearners</b> is the outside agency (GitHub).</p>`,
+        football: `<p>The learner is a <b>coordinator</b> from the league catalogue: a scheme, adjustable settings (hyperparameters), and no game plan installed before camp (<code>Model: -</code>). <b>mlr3learners</b> is the core staff, <b>mlr3extralearners</b> the free-agent pool (GitHub install).</p>`,
+        moto: `<p>The learner is a <b>tuner from the parts catalogue</b>: one method, adjustable settings and readable sensor types, with nothing flashed yet (<code>Model: -</code>). <b>mlr3learners</b> are factory-supported kits; <b>mlr3extralearners</b> are aftermarket kits from GitHub.</p>`,
+        keyPoints: ["lrn(\"classif.name\") / lrn(\"regr.name\"); name = function name in interfaced package", "mlr3learners: cherry-picked core, one per popular method (kknn, svm, ranger…)", "mlr3extralearners: everything else, installed from GitHub"],
         code: [{ caption: 'Lecture: creating learners', src: 'library(mlr3learners)\n\nlrn.lm    = lrn("regr.lm")\nlrn.rpart = lrn("classif.rpart")\nlrn.svm   = lrn("classif.svm")\nlrn.knn   = lrn("classif.kknn")\n\n# extra learners (not on CRAN):\n# remotes::install_github("mlr-org/mlr3extralearners")' }]
       },
       /* ---------------------------------------------------------------- */
@@ -1116,10 +1114,10 @@
 <li><code>lrn("classif.kknn", k = 5)</code> — set at construction via sugar.</li>
 <li><code>lrn.knn$param_set$get_values()</code> — shows current values (<code>$k [1] 5</code>); the print now says <code>Parameters: k=5</code>.</li></ul>
 <div class="note">Hyperparameters = set by <em>you</em> before training (k in kNN, cp/maxdepth/minsplit in rpart). Parameters = learned <em>by the model</em> during training (split points, weights).</div>`,
-        food: `<p><code>$param_set</code> = the <b>control panel on the chef's station</b>: each knob has a type (integer dial for k, real dial for temperature, selector for “kernel”, on/off switch for “scale”) and a min/max range. <code>values = list(k = 5)</code> = resetting the whole panel, then setting only k; <code>values$k = 5</code> = turning just one knob.</p>`,
-        football: `<p><code>$param_set</code> = the coordinator's <b>scheme settings sheet</b>: integer (k = similar past plays to consult), real (distance), categorical (kernel) and logical (scale: yes/no) settings. <code>values = list(k = 5)</code> = replacing the whole sheet with one line, wiping other custom settings; <code>values$k = 5</code> = changing only that line.</p>`,
-        moto: `<p><code>$param_set</code> = the <b>ECU / gearing settings sheet</b>: sprocket teeth (<code>ParamInt</code>, like k), ignition advance (<code>ParamDbl</code>), riding mode (<code>ParamFct</code>), traction control on/off (<code>ParamLgl</code>), each with bounds. <code>values = list(k = 5)</code> = flashing a fresh base map, everything else back to stock; <code>values$k = 5</code> = tweaking one cell. You set hyperparameters before the dyno; the fuel-table numbers it produces are the learned parameters.</p>`,
-        keyPoints: ['$param_set$data: id, class (ParamInt/Dbl/Fct/Lgl/Uty), lower, upper, levels, default', '$param_set$values = list(k = 5) OVERWRITES all set values', '$param_set$values$k = 5 updates one; lrn("classif.kknn", k = 5) at construction', 'Hyperparameters (set by user) ≠ model parameters (learned)'],
+        food: `<p><code>$param_set</code> is the <b>control panel on the chef's station</b>: each knob has a type (integer dial, real dial, selector, on/off switch) and a min/max range. <code>values = list(k = 5)</code> resets the whole panel and sets only k; <code>values$k = 5</code> turns one knob.</p>`,
+        football: `<p><code>$param_set</code> is the coordinator's <b>scheme settings sheet</b>: integer, real, categorical and yes/no settings. <code>values = list(k = 5)</code> replaces the whole sheet with one line; <code>values$k = 5</code> changes only that line.</p>`,
+        moto: `<p><code>$param_set</code> is the <b>ECU settings sheet</b>: sprocket teeth (<code>ParamInt</code>), ignition advance (<code>ParamDbl</code>), riding mode (<code>ParamFct</code>), traction control on/off (<code>ParamLgl</code>), each with bounds. <code>values = list(k = 5)</code> flashes a fresh base map with everything else back to stock; <code>values$k = 5</code> tweaks one cell.</p>`,
+        keyPoints: ["$param_set$data: id, class (ParamInt/Dbl/Fct/Lgl/Uty), lower, upper, levels", "Set at construction: lrn(\"classif.kknn\", k = 5); check via $get_values()", "Hyperparameters (set by user) ≠ model parameters (learned)"],
         code: [{ caption: 'Lecture: inspecting and setting kNN hyperparameters', src: 'lrn.knn$param_set$data |> as_tibble()\n#   id          class    lower upper ...\n# 1 k           ParamInt     1   Inf\n# 2 distance    ParamDbl     0   Inf\n# 3 kernel      ParamFct    NA    NA\n# 4 scale       ParamLgl    NA    NA\n# 5 ykernel     ParamUty    NA    NA\n# 6 store_model ParamLgl    NA    NA\n\nlrn.knn$param_set$values = list(k = 5)\nlrn.knn$param_set$get_values()\n#> $k\n#> [1] 5\nlrn.knn          # * Parameters: k=5\n\nlrn.rpart = lrn("classif.rpart")\nlrn.rpart$param_set$values$cp = 0.05   # change one value only' }]
       },
       /* ---------------------------------------------------------------- */
@@ -1134,11 +1132,11 @@
 <tr><td>exists before any data are seen</td><td>has learned a <b>mapping</b> (relationship) from the <b>training (!)</b> data's features to the target</td></tr>
 <tr><td></td><td>needed for making actual predictions (on test data)</td></tr></table>
 <p>In mlr3 the model lives <b>inside</b> the learner object: <code>learner$model</code> is <code>NULL</code> before training and holds the fitted object (e.g. an <code>rpart</code> tree) afterwards.</p>`,
-        food: `<p>The <b>learner</b> = the chef's job description + station settings (“tree-style cook, cp = 0.01”). The <b>model</b> = the <b>chef's notes</b> after practising on the training tickets: “if ELONGATEDNESS &lt; 41.5 and …, it's a bus”. Two restaurants (tasks) → two different notebooks.</p>`,
-        football: `<p>The <b>learner</b> = the coordinator and his scheme settings before camp. The <b>model</b> = the <b>installed game plan</b> from studying <em>this</em> opponent's tape: concrete reads like “TE motions and the safety rotates → expect run”. New opponent's film (new task) → new game plan.</p>`,
-        moto: `<p>The <b>learner</b> = the tuner plus his settings sheet, before touching your bike. The <b>model</b> = the <b>ECU map saved after dyno sessions on THIS bike</b>: “at 8000 rpm, 40 % throttle → inject 12 ms”. Different bike (new task) → different map; you race on the map, not on the tuner.</p>`,
-        viz: [{ title: 'Learner lifecycle: what changes at each call?', caption: 'Step through: $train() fills $model in place, $predict() creates a separate Prediction, and changing the learner after training flags the model for re-training (dashed = NULL).', mount: mountLifecycle }],
-        keyPoints: ['Learner: abstract, holds hyperparameters', 'Model: trained on data, holds learned internal parameters (splits, weights)', 'Model = mapping features → target learned from TRAINING data', 'learner$model: NULL before $train()']
+        food: `<p>The learner is the chef's job description plus station settings; the model is the <b>chef's notes</b> after practising (“if ELONGATEDNESS &lt; 41.5 and …, it's a bus”). Two restaurants (tasks) give two different notebooks.</p>`,
+        football: `<p>The learner is the coordinator and his scheme settings before camp; the model is the <b>game plan installed</b> from <em>this</em> opponent's tape. New opponent's film (new task) means a new game plan.</p>`,
+        moto: `<p>The learner is the tuner plus his settings sheet; the model is the <b>ECU map saved after dyno sessions on THIS bike</b>. Different bike, different map: you race on the map, not on the tuner.</p>`,
+        viz: [{ title: 'Learner lifecycle: what changes at each call?', caption: 'Step through which object each call changes (dashed = NULL).', mount: mountLifecycle }],
+        keyPoints: ["Model holds learned internal parameters (tree splits, network weights)", "learner$model is NULL before $train()"]
       },
       /* ---------------------------------------------------------------- */
       {
@@ -1159,13 +1157,13 @@
 <li><code>2) ELONGATEDNESS&lt; 41.5 382 234 saab …</code> = left child.</li>
 <li><code>*</code> marks a <b>terminal node</b> (leaf).</li>
 <li>Child numbering: node <i>n</i> has children 2<i>n</i> and 2<i>n</i>+1.</li></ul>`,
-        food: `<p><code>$train()</code> = the chef <b>practising</b> on the training tickets. The notebook (<code>$model</code>) is blank = <code>NULL</code> before, filled afterwards. <code>row_ids</code> = which tickets are used for practice; the rest are kept for the blind tasting.</p>`,
-        football: `<p><code>$train()</code> = <b>training camp / film study</b>: the game-plan folder (<code>$model</code>) is empty before, installed after. <code>row_ids = splits$train</code> = the film the staff may study; the scrimmage tape (test rows) stays locked away so the grade is honest.</p>`,
-        moto: `<p><code>$train()</code> = the <b>dyno sessions</b>: no map before (<code>$model</code> = <code>NULL</code>), afterwards the map sits in the ECU, in place on the same learner object. <code>row_ids = splits$train</code> = the runs put on the dyno; test laps stay sealed for race day. <code>partition()</code> only draws run numbers at random, it doesn't touch the logbook.</p>`,
-        keyPoints: ['learner$train(task, row_ids) — fills learner$model in place', '$model is NULL before training', 'partition(task, ratio) returns list(train, test) row ids', 'rpart print: node), split, n, loss, yval, (yprob); * = terminal node'],
+        food: `<p><code>$train()</code> is the chef <b>practising</b> on the training tickets: the notebook (<code>$model</code>) is blank before and filled after. <code>row_ids</code> picks the practice tickets; the rest wait for the blind tasting.</p>`,
+        football: `<p><code>$train()</code> is <b>training camp</b>: the game-plan folder (<code>$model</code>) is empty before and installed after. <code>row_ids = splits$train</code> is the film the staff may study; scrimmage tape stays locked away so the grade is honest.</p>`,
+        moto: `<p><code>$train()</code> is the <b>dyno session</b>: no map before (<code>$model</code> = <code>NULL</code>), the map sits in the ECU after. <code>row_ids = splits$train</code> are the runs put on the dyno; <code>partition()</code> only draws run numbers and doesn't touch the logbook.</p>`,
+        keyPoints: ["partition(task, ratio = 0.67) returns list(train, test) row ids", "Stratifies only if the task has a stratum column role", "rpart print: node), split, n, loss, yval, (yprob); * = leaf"],
         code: [{ caption: 'Lecture + cheat sheet: training', src: 'lrn.rpart = lrn("classif.rpart")\nlrn.rpart$model          # NULL\nlrn.rpart$train(task = task)\nlrn.rpart$model\n#> n= 846\n#> 1) root 846 628 bus (0.2577 0.2506 0.2565 0.2352)\n#>   2) ELONGATEDNESS< 41.5 382 234 saab (...)\n#>     4) MAX.LENGTH_ASPECT_RATIO< 7.5 107 21 bus (...) *\n#>   ...\n\n# train on a subset only\ntrain_set = sample(task$nrow, 0.8 * task$nrow)\ntest_set  = setdiff(seq_len(task$nrow), train_set)\nlrn.rpart$train(task, row_ids = train_set)' }],
-        viz: [{ title: 'Scene: partition() sends row_ids into train and test', caption: 'Run partition() repeatedly: a plain random draw of row_ids (default ratio 0.67), no stratification, so the class mix fluctuates; the task keeps all 12 rows.', mount: mountPartitionScene },
-          { title: 'Train & predict, step by step', caption: 'Step through 12 toy vehicle rows: a depth-1 rpart-style Gini split is fit on TRAIN rows only, then predicts TEST rows; try "New partition".', mount: mountTrainPredict }]
+        viz: [{ title: 'Scene: partition() sends row_ids into train and test', caption: 'Re-run partition(): an unstratified random draw, so the class mix fluctuates.', mount: mountPartitionScene },
+          { title: 'Train & predict, step by step', caption: 'A depth-1 Gini split is fit on TRAIN rows only, then predicts TEST rows.', mount: mountTrainPredict }]
       },
       /* ---------------------------------------------------------------- */
       {
@@ -1180,21 +1178,22 @@
 <li><b>on new data</b>: <code>pred = lrn.rpart$predict_newdata(newdata = df.veh[, -ncol(df.veh)])</code> — a data.frame without the target → <code>truth</code> is <code>&lt;NA&gt;</code>.</li></ul>
 <div class="formula">&lt;PredictionClassif&gt; for 846 observations:<br>row_ids truth response<br>1 van van<br>3 saab opel &nbsp;← an error</div>
 <p>Without the truth column you can still use the predictions — but you <b>cannot compute performance</b> on them.</p>`,
-        food: `<p><code>$predict(task)</code> = cooking for guests whose order you can check against the ticket (truth known). <code>$predict_newdata()</code> = <b>brand-new guests</b>: you serve, but there is no reference ticket (truth = NA). The recipe notes are frozen: no learning while cooking.</p>`,
-        football: `<p><code>$predict(task, row_ids = test)</code> = a <b>scrimmage</b> against tape where the staff knows the play actually run (truth). <code>$predict_newdata()</code> = <b>game day vs a new opponent</b>: you make the calls, nobody hands you the answers (truth = NA). The game plan is locked.</p>`,
-        moto: `<p><code>$predict(task, row_ids = test)</code> = <b>qualifying with official timing</b>: the prediction can be checked against the truth. <code>$predict_newdata()</code> = <b>race day on a brand-new track</b>: no official result yet (truth = NA), so nothing can be timed. The map is frozen, no re-mapping mid-race.</p>`,
-        keyPoints: ['learner$predict(task, row_ids) → Prediction with truth', 'learner$predict_newdata(newdata) → truth = NA', 'Model (hyper)parameters are fixed when predicting', 'No truth → no performance measure possible'],
+        food: `<p><code>$predict(task)</code> is cooking for guests whose order you can check against the ticket (truth known). <code>$predict_newdata()</code> serves <b>brand-new guests</b> with no reference ticket (truth = NA), and the recipe stays frozen.</p>`,
+        football: `<p><code>$predict(task, row_ids = test)</code> is a <b>scrimmage</b> against tape where the staff knows the play actually run. <code>$predict_newdata()</code> is <b>game day vs a new opponent</b>: nobody hands you the answers (truth = NA).</p>`,
+        moto: `<p><code>$predict(task, row_ids = test)</code> is <b>qualifying with official timing</b>, so predictions can be checked. <code>$predict_newdata()</code> is <b>race day on a new track</b>: no official result yet (truth = NA), so nothing can be timed.</p>`,
+        keyPoints: ["Pass row_ids = test_set to predict only the test rows", "All (hyper)parameters are fixed when predicting", "No truth → no performance measure possible"],
         code: [{ caption: 'Lecture: predicting', src: 'pred.task = lrn.rpart$predict(task)\npred.task\n#> <PredictionClassif> for 846 observations:\n#>  row_ids truth response\n#>        1   van      van\n#>        3  saab     opel\n\npred = lrn.rpart$predict_newdata(newdata = df.veh[, -ncol(df.veh)])\npred\n#>  row_ids truth response\n#>        1  <NA>      van' }]
       },
       /* ---------------------------------------------------------------- */
       {
         id: 'probabilities',
         title: 'Class probabilities & thresholds',
-        tldr: "Set predict_type = \"prob\" (then re-train) to get class probabilities; $set_threshold() changes labels without re-training.",
+        tldr: "Set predict_type = \"prob\" (then re-train) for class probabilities; $set_threshold() changes labels without re-training.",
         check: { type: 'tf', q: "After changing a learner's predict_type to \"prob\", you have to re-train before predicting.", answer: true, explain: "Changes to the learner require re-training. Changing the threshold on a Prediction does not." },
         html: `<p>To get class probabilities the <b>predict type</b> must be <code>"prob"</code> — ideally declared when constructing the learner: <code>lrn("classif.rpart", predict_type = "prob")</code>. Default is <code>"response"</code> (class labels only).</p>
 <div class="formula">lrn.rpart$predict_type &nbsp;→ "response"<br>lrn.rpart$predict_type = "prob"<br>lrn.rpart$train(task = task) &nbsp;# re-train!</div>
-<p>The lecture stresses: <b>changes to the learner require re-training the model</b>. Afterwards predictions contain extra columns <code>prob.bus prob.opel prob.saab prob.van</code>, e.g. row 3: truth saab, response opel, prob.opel ≈ 0.58, prob.saab ≈ 0.42 (= the leaf's class proportions — node 10 of the tree).</p>
+<p>The lecture stresses: <b>changes to the learner require re-training the model</b>.</p>
+<p>Afterwards predictions contain extra columns <code>prob.bus prob.opel prob.saab prob.van</code>, e.g. row 3: truth saab, response opel, prob.opel ≈ 0.58, prob.saab ≈ 0.42 (= the leaf's class proportions — node 10 of the tree).</p>
 <p>For regression, <code>predict_type = "se"</code> extracts standard errors (if supported). The learner print lists supported types: <code>Predict Types: [response] and prob</code>.</p>
 <div class="formula" data-label="Probabilities sum to 1 (rpart: leaf class proportions)" data-tex="\\sum_{k=1}^{g} \\hat{\\pi}_k(\\mathbf{x}) = 1, \\qquad \\hat{\\pi}_k(\\mathbf{x}) = \\frac{n_{k,\\text{leaf}}}{n_{\\text{leaf}}} \\quad \\text{e.g. } 0.58 + 0.42 = 1">Σₖ π̂ₖ(x) = 1, π̂ₖ(x) = n_k,leaf / n_leaf (e.g. 0.58 + 0.42 = 1)</div>
 <div class="formula" data-label="Threshold rule ($set_threshold(t), binary)" data-tex="\\hat{y} = \\begin{cases} \\text{positive} & \\text{if } \\hat{\\pi}_{\\text{pos}}(\\mathbf{x}) > t \\\\ \\text{negative} & \\text{otherwise} \\end{cases} \\qquad (t = 0.5 \\text{ by default})">ŷ = positive if π̂_pos(x) &gt; t, else negative (t = 0.5 by default)</div>
@@ -1202,19 +1201,19 @@
 <ul><li>response = positive class if prob.positive exceeds the threshold (default 0.5; an exact tie is broken randomly);</li>
 <li><code>prediction$set_threshold(0.3)</code> changes the responses (and thus confusion matrix and measures) <em>without</em> re-training;</li>
 <li>lower threshold → more positives → higher TPR but higher FPR.</li></ul>`,
-        food: `<p><code>"response"</code>: the chef just names the dish; <code>"prob"</code>: “58 % opel, 42 % saab”. Changing the serving style after practice means practising again (re-train). The <b>threshold</b> = how sure the chef must be before declaring “contains nuts”: a lower bar flags more dishes (fewer missed nut-dishes, more false alarms).</p>`,
-        football: `<p><code>"response"</code> = the defensive coordinator just calls “run!”; <code>"prob"</code> = “72 % run, 28 % pass”. The <b>threshold</b> = how confident he must be before calling the run blitz. At 0.3 you blitz more: more runs stopped (higher TPR), more play-action burns (higher FPR).</p>`,
-        moto: `<p><code>"response"</code>: “this bike will fail scrutineering”; <code>"prob"</code>: “72 % fail, 28 % pass”. Switching the report format = another dyno run (re-train). The <b>threshold</b> = how sure he must be before pulling the bike: at 0.3 more failures are caught (higher TPR) but more good bikes go home (higher FPR), a pit-wall decision without a new dyno run.</p>`,
-        keyPoints: ['predict_type: "response" (default) or "prob" (classif); "se" (regr)', 'Set via lrn(..., predict_type = "prob") or learner$predict_type = "prob" — then re-train', 'prob columns: prob.<class>', 'prediction$set_threshold(t) changes response without re-training'],
+        food: `<p><code>"response"</code>: the chef names the dish; <code>"prob"</code>: “58 % opel, 42 % saab”. The <b>threshold</b> is how sure the chef must be before declaring “contains nuts”: a lower bar flags more dishes, with more false alarms.</p>`,
+        football: `<p><code>"response"</code> is the call “run!”; <code>"prob"</code> is “72 % run, 28 % pass”. The <b>threshold</b> is how confident the coordinator must be before calling the run blitz: at 0.3 he stops more runs (higher TPR) but gets burned by more play-action (higher FPR).</p>`,
+        moto: `<p><code>"response"</code> says “this bike will fail”; <code>"prob"</code> says “72 % fail, 28 % pass”, and switching the format needs another dyno run (re-train). The <b>threshold</b> is how sure the inspector must be before pulling a bike: at 0.3 more failures are caught (higher TPR) but more good bikes go home (higher FPR), with no new dyno run.</p>`,
+        keyPoints: ["Default \"response\"; regression also offers \"se\" (standard errors)", "Columns prob.<class> sum to 1 (rpart: leaf class proportions)", "Lower threshold → more positives: higher TPR, higher FPR"],
         code: [{ caption: 'Lecture: class probabilities', src: 'lrn.rpart$predict_type          # "response"\nlrn.rpart$predict_type = "prob"\nlrn.rpart$train(task = task)    # re-train the model\npred.task = lrn.rpart$predict(task)\npred.task\n#>  row_ids truth response   prob.bus  prob.opel  prob.saab  prob.van\n#>        1   van      van 0.04310345 0.01724138 0.02586207 0.9137931\n#>        3  saab     opel 0.00000000 0.57727273 0.42272727 0.0000000' }],
-        viz: [{ title: 'Histogram: prob.pos per true class + threshold', caption: '200 binary test rows by predicted prob.pos (top: truly positive, bottom: truly negative). Drag t: bars never move, only the cut, trading FN for FP.', mount: mountProbHist },
-          { title: 'Threshold widget: $set_threshold()', caption: 'Drag t over 24 test observations (red ring = error) and watch the confusion matrix (rows = response, columns = truth) and error rates change, without re-training.', mount: mountThreshold }]
+        viz: [{ title: 'Histogram: prob.pos per true class + threshold', caption: 'Drag t: the bars never move, only the cut, trading FN for FP.', mount: mountProbHist },
+          { title: 'Threshold widget: $set_threshold()', caption: 'Drag t and watch the confusion matrix and error rates change without re-training.', mount: mountThreshold }]
       },
       /* ---------------------------------------------------------------- */
       {
         id: 'results',
         title: 'Accessing prediction results & the confusion matrix',
-        tldr: "Access predictions via as.data.table(pred) or fields; the confusion matrix shows which classes get mixed up.",
+        tldr: "as.data.table(pred) or pred fields expose predictions; the confusion matrix shows which classes get mixed up.",
         check: { type: 'mc', q: "In a confusion matrix, what do the diagonal entries count?", options: ["Misclassified observations","Class probabilities","Correctly classified observations","Missing predictions"], answer: 2, explain: "Diagonal = correct predictions (624 of 846 here); off-diagonal entries show which classes get confused." },
         html: `<p>Use <code>as.data.table(pred)</code> to get the actual predictions as a plain table (<code>row_ids, truth, response, prob.*</code>), removing the extra object information. Fields: <code>pred$truth</code>, <code>pred$response</code>, <code>pred$prob</code> (matrix, one column per class), <code>pred$row_ids</code>, <code>pred$confusion</code>.</p>
 <p>A <b>confusion matrix</b> is a frequency table of all pairs (true, predicted). It gives a quick systematic overview, e.g. “class A is often predicted as class B”. Lecture code:</p>
@@ -1227,25 +1226,25 @@
 <p>Diagonal = correct (624 of 846). Saab is most often confused with opel (112!).</p>
 <div class="formula" data-label="Accuracy straight from the confusion matrix C" data-tex="\\mathrm{acc} = \\frac{\\operatorname{tr}(C)}{n} = \\frac{\\sum_k C_{kk}}{\\sum_{k,l} C_{kl}} = \\frac{206 + 166 + 62 + 190}{846} = \\frac{624}{846} \\approx 0.74">acc = trace(C)/n = (206+166+62+190)/846 = 624/846 ≈ 0.74</div>
 <div class="trap">Orientation: the lecture's <code>table(truth, response)</code> has truth in rows. <code>pred$confusion</code> in mlr3 prints <b>response in rows, truth in columns</b>. Always read the dimnames.</div>`,
-        food: `<p><code>as.data.table(pred)</code> = the <b>plain list of plates</b>: ticket number, ordered, served, the chef's confidence. The confusion matrix = the critic's tally “ordered X, got Y”: 112 guests who ordered saab got opel, two dishes that look almost the same.</p>`,
-        football: `<p><code>as.data.table(pred)</code> = the <b>call sheet log</b>: play number, what the offense ran (truth), what we called (response), our confidence. The confusion matrix = the film-room tally “they ran X, we called Y”: 112 saab plays were read as opel, two concepts from one formation.</p>`,
-        moto: `<p><code>as.data.table(pred)</code> = the <b>lap sheet</b>: bike number, official result (truth), predicted result (response), confidence (prob.*). The confusion matrix = the scrutineer's tally “was X, called Y”: 112 saabs called opel. Orientation: <code>pred$confusion</code> lists the called result in rows.</p>`,
-        keyPoints: ['as.data.table(pred): row_ids, truth, response, prob.*', 'pred$response, pred$prob, pred$truth, pred$confusion', 'Confusion matrix: diagonal = correct; off-diagonal = which classes get mixed up', 'pred$confusion: rows = response, cols = truth (lecture table(): rows = truth)'],
+        food: `<p><code>as.data.table(pred)</code> is the <b>plain list of plates</b>: ticket number, ordered, served, the chef's confidence. The confusion matrix is the critic's tally “ordered X, got Y”: 112 guests who ordered saab got opel.</p>`,
+        football: `<p><code>as.data.table(pred)</code> is the <b>call sheet log</b>: play number, what the offense ran (truth), what we called (response), our confidence. The confusion matrix is the film-room tally “they ran X, we called Y”: 112 saab plays were read as opel.</p>`,
+        moto: `<p><code>as.data.table(pred)</code> is the <b>lap sheet</b>: bike number, official result (truth), predicted result (response), confidence (prob.*). The confusion matrix is the scrutineer's tally “was X, called Y”, and <code>pred$confusion</code> lists the called result in rows.</p>`,
+        keyPoints: ["Fields: pred$truth, $response, $prob, $row_ids, $confusion", "Diagonal = correct: 624 of 846; saab predicted as opel 112 times", "pred$confusion: rows = response; lecture table(): rows = truth"],
         code: [{ caption: 'Accessing results', src: 'as.data.table(pred.task)\npred.task$response[1:5]\nhead(pred.task$prob)\npred.task$confusion\n\n# lecture version (truth in rows)\npred.task |>\n  as.data.table() |>\n  select(truth, response) |>\n  table()' }],
-        viz: [{ title: 'Read the lecture\'s confusion matrix', caption: 'Click any cell: it tells you what that count means and how accuracy/error follow from the diagonal.', mount: mountConfusion }]
+        viz: [{ title: 'Read the lecture\'s confusion matrix', caption: 'Click any cell to see what that count means.', mount: mountConfusion }]
       },
       /* ---------------------------------------------------------------- */
       {
         id: 'performance',
         title: 'Building block: Performance ($score, msr, mlr_measures)',
-        tldr: "prediction$score(msr(...)) computes measures like classif.ce and acc; it needs the true target values.",
+        tldr: "prediction$score(msr(...)) computes measures like classif.ce and classif.acc; it needs the true target values.",
         check: { type: 'mc', q: "222 of 846 vehicles are misclassified. What is classif.ce?", options: ["0.74","0.26","222","0.5"], answer: 1, explain: "ce = wrong / n = 222/846 ≈ 0.26; acc = 1 − ce ≈ 0.74." },
         html: `<p><b>Performance measures</b> assess the model's quality by quantifying the differences between predicted and true target values:</p>
 <div class="formula">pred.task$score(msr("classif.ce")) &nbsp;→ classif.ce 0.2624113<br>pred.task$score(msrs(c("classif.ce", "classif.acc"))) &nbsp;→ 0.2624113 &nbsp;0.7375887</div>
 <div class="formula" data-label="Classification error (classif.ce)" data-tex="\\mathrm{ce} = \\frac{1}{n}\\sum_{i=1}^{n} \\mathbb{I}\\left[\\,y^{(i)} \\neq \\hat{y}^{(i)}\\right] = \\frac{222}{846} \\approx 0.26">ce = (1/n) Σ I[y⁽ⁱ⁾ ≠ ŷ⁽ⁱ⁾] = 222/846 ≈ 0.26</div>
 <div class="formula" data-label="Accuracy (classif.acc)" data-tex="\\mathrm{acc} = \\frac{1}{n}\\sum_{i=1}^{n} \\mathbb{I}\\left[\\,y^{(i)} = \\hat{y}^{(i)}\\right] = 1 - \\mathrm{ce} = \\frac{624}{846} \\approx 0.74">acc = 1 − ce = 624/846 ≈ 0.74</div>
 <div class="formula" data-label="Binary rates (positive class declared)" data-tex="\\mathrm{TPR} = \\frac{TP}{TP + FN}, \\qquad \\mathrm{FPR} = \\frac{FP}{FP + TN}, \\qquad \\mathrm{precision} = \\frac{TP}{TP + FP}, \\qquad F_1 = \\frac{2\\,\\mathrm{precision}\\cdot\\mathrm{TPR}}{\\mathrm{precision} + \\mathrm{TPR}}">TPR = TP/(TP+FN), FPR = FP/(FP+TN), precision = TP/(TP+FP), F1 = 2·prec·TPR/(prec+TPR)</div>
-<p><b>classif.ce</b> (classification error) = (# wrong)/n = 222/846 ≈ 0.26; <b>classif.acc</b> = 1 − ce = 624/846 ≈ 0.74. Without an argument, <code>$score()</code> uses the default measure (<code>classif.ce</code> for classification, <code>regr.mse</code> for regression).</p>
+<p>Without an argument, <code>$score()</code> uses the default measure (<code>classif.ce</code> for classification, <code>regr.mse</code> for regression).</p>
 <p><b>Performance can only be measured if true target values are known</b> (not on <code>predict_newdata()</code> output without truth).</p>
 <p><b>Which measures exist?</b> <code>mlr_measures |&gt; as.data.table()</code> lists key, task_type, packages, predict_type, task_properties:</p>
 <table><tr><th>key</th><th>predict_type</th><th>task_properties</th></tr>
@@ -1255,11 +1254,11 @@
 <tr><td>classif.dor</td><td>response</td><td>twoclass</td></tr><tr><td>classif.fbeta</td><td>response</td><td>twoclass</td></tr></table>
 <p>So e.g. <b>AUC needs predict_type "prob" and a two-class task</b>. Regression: <code>regr.rmse</code>, <code>regr.mse</code>, <code>regr.mae</code>, …</p>
 <div class="note">Scoring on the same rows you trained on (as the lecture does with <code>$predict(task)</code>) gives the <b>training error</b> — optimistic. Honest estimates need a held-out test set or resampling (next lectures).</div>`,
-        food: `<p>The Measure = the <b>critic's score card</b>: share of plates that weren't the dish ordered (ce) or share correct (acc). Only plates with a known ticket can be scored, and some critics (AUC) demand the chef's confidence and yes/no dishes. Grading on the practised dishes = flattering score.</p>`,
-        football: `<p>The Measure = <b>the stat the GM grades the coordinator by</b>: missed-call rate (ce), hit rate (acc), or RMSE for predicted vs actual yards. Stats need the real outcome on tape. Grading on plays already studied in camp = padded stats.</p>`,
-        moto: `<p>The Measure = the <b>stopwatch / scrutineer</b>: ce = share of bikes misjudged, acc = share judged right, RMSE = typical lap-time miss in seconds. No official result → nothing to time. Timing the map on the runs it was tuned on (training rows) = a flattering lap that won't repeat on race day.</p>`,
-        viz: [{ title: 'One prediction, many measures', caption: 'All eight bars score the SAME prediction (200 rows, binary). Drag the threshold, click a bar for its formula; red bars (ce, fpr) are lower-is-better.', mount: mountMeasures }],
-        keyPoints: ['prediction$score(msr("classif.ce")); several: msrs(c(...))', 'ce = wrong / n; acc = 1 − ce', 'mlr_measures lists key, predict_type, task_properties (auc: prob + twoclass)', 'Needs truth; scoring on training rows = optimistic training error'],
+        food: `<p>The Measure is the <b>critic's score card</b>: share of wrong plates (ce) or right plates (acc). Only plates with a known ticket can be scored, and grading the practised dishes gives a flattering score.</p>`,
+        football: `<p>The Measure is <b>the stat the GM grades the coordinator by</b>: missed-call rate (ce), hit rate (acc), or RMSE for yards. Stats need the real outcome on tape, and grading on plays studied in camp pads the stats.</p>`,
+        moto: `<p>The Measure is the <b>stopwatch</b>: ce = share of bikes misjudged, acc = share judged right, RMSE = typical lap-time miss. No official result means nothing to time, and timing the map on its own tuning runs gives a flattering lap.</p>`,
+        viz: [{ title: 'One prediction, many measures', caption: 'Eight measures score one prediction; click a bar for its formula.', mount: mountMeasures }],
+        keyPoints: ["ce = wrong / n = 222/846 ≈ 0.26; acc = 1 − ce", "Several at once: msrs(c(...)); default classif.ce / regr.mse", "auc needs predict_type \"prob\" + twoclass; training-row scores are optimistic"],
         code: [{ caption: 'Lecture: scoring and listing measures', src: 'pred.task$score(msr("classif.ce"))\n#> classif.ce\n#>  0.2624113\npred.task$score(msrs(c("classif.ce", "classif.acc")))\n#>  classif.ce classif.acc\n#>   0.2624113   0.7375887\n\nmlr_measures |>\n  as.data.table() |>\n  head(8L)' }]
       },
       /* ---------------------------------------------------------------- */
@@ -1276,15 +1275,15 @@
 <li><code>rr = resample(task, learner, resampling)</code> → ResampleResult; <code>rr$score()</code> (per iteration), <code>rr$aggregate()</code> (mean), <code>rr$filter(iters)</code>.</li>
 <li><code>design = benchmark_grid(tasks, learners, resamplings)</code>; <code>bmr = benchmark(design)</code>; <code>bmr$aggregate()</code>, <code>bmr$score()</code>, <code>bmr$filter()</code>, <code>bmr$combine()</code>.</li>
 <li><code>mlr3viz::autoplot(object)</code>; error handling via <code>learner$encapsulate("evaluate", fallback = lrn("classif.featureless"))</code>; parallelisation via <code>future::plan()</code>; logging via <code>lgr</code>.</li></ul>`,
-        food: `<p>Kitchen routine: write the ticket (tsk) → assign a chef (lrn) → sort tickets into practice and blind tasting (partition) → practise (train) → cook the tasting dishes (predict) → critic scores (score). No cooking before practice, and a changed oven setting means practising again.</p>`,
-        football: `<p>Week routine: film + question (tsk) → pick the coordinator (lrn) → split tape into install and scrimmage (partition) → camp (train) → scrimmage calls (predict) → GM's grade (score). A <b>benchmark</b> = several coordinators on several opponents under the same scrimmage protocol.</p>`,
-        moto: `<p>Pit routine: logbook (<code>tsk</code>) → tuner (<code>lrn</code>) → dyno vs race-day runs (<code>partition</code>) → dyno (<code>$train</code>) → race (<code>$predict</code>) → stopwatch (<code>$score</code>). Change a setting after the dyno → back on the dyno. <code>resample()</code> = several dyno/race rounds with rotating laps; <code>benchmark()</code> = a shoot-out of tuners across tracks.</p>`,
-        keyPoints: ['tsk → lrn → partition → $train → $predict → $score', 'tsk and lrn independent; train needs task, learner, split', 'resample(task, learner, rsmp("cv", folds = 3)); benchmark(benchmark_grid(...))'],
+        food: `<p>Kitchen routine: ticket (tsk) → chef (lrn) → practice vs blind-tasting tickets (partition) → practise (train) → cook the tasting dishes (predict) → critic scores (score). A changed oven setting means practising again.</p>`,
+        football: `<p>Week routine: film + question (tsk) → coordinator (lrn) → install vs scrimmage tape (partition) → camp (train) → scrimmage calls (predict) → GM's grade (score). A <b>benchmark</b> is several coordinators on several opponents under the same scrimmage protocol.</p>`,
+        moto: `<p>Pit routine: logbook (<code>tsk</code>) → tuner (<code>lrn</code>) → dyno vs race runs (<code>partition</code>) → dyno (<code>$train</code>) → race (<code>$predict</code>) → stopwatch (<code>$score</code>). <code>resample()</code> is several dyno/race rounds with rotating laps; <code>benchmark()</code> is a shoot-out of tuners across tracks.</p>`,
+        keyPoints: ["tsk and lrn are independent; after that the order is strict", "Changing the learner after $train() requires re-training", "Preview: resample(task, learner, rsmp(\"cv\", folds = 3)); benchmark(benchmark_grid(...))"],
         code: [
           { caption: 'Cheat sheet: train & predict example', src: 'task = tsk("sonar")\nlearner = lrn("classif.rpart")\ntrain_set = sample(task$nrow, 0.8 * task$nrow)\ntest_set = setdiff(seq_len(task$nrow), train_set)\nlearner$train(task, row_ids = train_set)\nprediction = learner$predict(task, row_ids = test_set)\nprediction$score()\n#> classif.ce\n#> 0.2619048' },
           { caption: 'Cheat sheet: resample & benchmark preview', src: 'library(mlr3learners)\ntask = tsk("pima")\nlearner = lrn("classif.rpart", predict_type = "prob")\nmeasure = msr("classif.ce")\nresampling = rsmp("cv", folds = 3L)\nresampling$instantiate(task)\nrr = resample(task, learner, resampling)\nrr$aggregate(measure)          # 0.2239583\n\nlearners = lrns(c("classif.rpart", "classif.ranger"))\ntasks = tsks(c("sonar", "spam"))\ndesign = benchmark_grid(tasks, learners, rsmp("cv", folds = 3L))\nbmr = benchmark(design)\nbmr$aggregate()' }
         ],
-        viz: [{ title: 'Code builder: assemble and run the workflow', caption: 'Click the shuffled lines into a script and press Run: the simulated R session checks object dependencies and warns if hyperparameters change after training.', mount: mountBuilder }]
+        viz: [{ title: 'Code builder: assemble and run the workflow', caption: 'Assemble the shuffled lines into a script and press Run.', mount: mountBuilder }]
       },
       /* ---------------------------------------------------------------- */
       {
@@ -1308,17 +1307,17 @@
 <p><b>(e)</b> The <b>featureless learner</b> ignores all features and predicts a statistic of the target — for regression by default the <b>mean of the training target</b> (≈ 20.09 for every car).</p>
 <p>Its RMSE is <b>≈ 5.93</b> — higher than the tree's, so the tree captures real patterns in the features. (Note: its RMSE equals the population SD of mpg.)</p>
 <p>Featureless = a <b>very simple baseline</b> to check that sophisticated methods learn something reasonable, or to test complex pipelines with a trivial learner.</p>`,
-        food: `<p>The <b>featureless chef</b> ignores every ingredient and always serves the house average (mean mpg); any real chef (rpart) must beat that score, 3.02 vs 5.93. Two tree-chefs from different schools (tree vs rpart) with different minimum-portion rules (minsplit/minbucket) write different notebooks for the same tickets.</p>`,
-        football: `<p>The <b>featureless coordinator</b> ignores the film and predicts the league-average gain (mean mpg) on every play. If the film-studying coordinator (rpart) can't beat that grade (RMSE 3.02 vs 5.93), film study adds nothing. Different rules on how many snaps a tendency needs (minsplit/minbucket) → different game plans from the same tape.</p>`,
-        moto: `<p>The <b>featureless tuner</b> ignores every sensor and predicts the fleet-average 20.09 mpg; the rpart tuner checks <b>cylinders</b> (cyl ≥ 5), then <b>horsepower</b> (hp ≥ 192.5), and misses by 3.02 mpg instead of 5.93. Workshops with different minimum-runs rules (minsplit/minbucket; tree vs rpart) write different maps from one logbook. <em>Where it breaks:</em> both are training errors, measured on the cars used for mapping.</p>`,
-        keyPoints: ['TaskRegr$new("mtcars_mpg", mtcars, "mpg"); lrn("regr.rpart")', 'rpart tree: cyl>=5, then hp>=192.5; differs from tree package due to defaults (minsplit, minbucket)', 'Training RMSE rpart 3.02 vs featureless 5.93', 'Featureless = baseline predicting the training mean (regression)'],
+        food: `<p>The <b>featureless chef</b> ignores every ingredient and always serves the house average (mean mpg), so any real chef (rpart) must beat that score: 3.02 vs 5.93. Tree-chefs from different schools (tree vs rpart) with different minimum-portion rules (minsplit/minbucket) write different notebooks.</p>`,
+        football: `<p>The <b>featureless coordinator</b> ignores the film and predicts the league-average gain (mean mpg) on every play. The film-studying coordinator (rpart) must beat that grade (RMSE 3.02 vs 5.93), or film study adds nothing.</p>`,
+        moto: `<p>The <b>featureless tuner</b> ignores every sensor and predicts the fleet-average 20.09 mpg; the rpart tuner checks cylinders (cyl ≥ 5), then horsepower (hp ≥ 192.5), and misses by 3.02 instead of 5.93. <em>Where it breaks:</em> both are training errors, measured on the cars used for mapping.</p>`,
+        keyPoints: ["TaskRegr$new(\"mtcars_mpg\", mtcars, \"mpg\"); lrn(\"regr.rpart\")", "Splits cyl>=5, then hp>=192.5; tree package differs (minsplit, minbucket defaults)", "Featureless predicts the training mean (20.09); its RMSE = population SD"],
         code: [{ caption: 'Tutorial 03&04 Ex. 3 — full solution', src: 'library(mlr3)\n\n# (a) task\ntask_mtcars <- TaskRegr$new("mtcars_mpg", mtcars, "mpg")\n\n# (b) learner + training\nlearner_rpart <- lrn("regr.rpart")\nlearner_rpart$train(task_mtcars)\n\n# (c) extract and plot the tree\ntree_mtcars <- learner_rpart$model\ntree_mtcars\n#> 1) root 32 1126.04700 20.09062\n#>   2) cyl>=5 21 198.47240 16.64762\n#>     4) hp>=192.5 7 28.82857 13.41429 *\n#>     5) hp< 192.5 14 59.87214 18.26429 *\n#>   3) cyl< 5 11 203.38550 26.66364 *\n# plot(tree_mtcars); text(tree_mtcars, pretty = 0)\n\n# (d) training RMSE\nmeasure_rmse <- msr("regr.rmse")\npred_rpart <- learner_rpart$predict(task_mtcars)\npred_rpart$score(measure_rmse)\n#> regr.rmse\n#>  3.021207\n\n# (e) featureless baseline\nlearner_featureless <- lrn("regr.featureless")\nlearner_featureless$train(task_mtcars)\npred_featureless <- learner_featureless$predict(task_mtcars)\npred_featureless        # response = 20.09062 for all 32 rows\npred_featureless$score(measure_rmse)\n#> regr.rmse\n#>   5.93203' }]
       },
       /* ---------------------------------------------------------------- */
       {
         id: 'wrap-up',
         title: 'Wrap-up',
-        tldr: "You can now build a task, configure a learner, train, predict on known and new data, and score performance in mlr3.",
+        tldr: "You can now build a task, configure a learner, train, predict and score performance in mlr3.",
         check: { type: 'mc', q: "Which method predicts on data whose target is unknown?", options: ["$predict()","$score()","$predict_newdata()","$train()"], answer: 2, explain: "$predict_newdata() takes a data.frame without the target; $predict() uses a task with known truth." },
         html: `<p>First steps in machine learning with mlr3 — you can now:</p>
 <ol><li><b>construct a task</b> (<code>TaskClassif$new</code> / <code>as_task_classif</code> / <code>tsk</code>);</li>
@@ -1329,7 +1328,7 @@
         food: `<p>The full service: ticket = <code>tsk()</code>, chef + oven settings = <code>lrn()</code> + <code>$param_set</code>, practice = <code>$train()</code> (notebook = <code>$model</code>), blind tasting = <code>$predict()</code>, brand-new guests = <code>$predict_newdata()</code>, critic = <code>$score(msr())</code>.</p>`,
         football: `<p>The full week: film + question = <code>tsk()</code>, coordinator + scheme settings = <code>lrn()</code> + <code>$param_set</code>, camp = <code>$train()</code> (game plan = <code>$model</code>), scrimmage = <code>$predict()</code>, new opponent = <code>$predict_newdata()</code>, GM's grade = <code>$score(msr())</code>.</p>`,
         moto: `<p>Logbook = task, tuner + ECU sheet = learner (<code>$param_set</code>, <code>predict_type</code>), dyno = <code>$train</code> (saved map in <code>$model</code>), known tracks = <code>$predict</code>, new tracks = <code>$predict_newdata</code>, stopwatch = <code>$score(msr())</code>.</p>`,
-        keyPoints: ['Task → Learner (hyperparameters, predict_type) → $train → $predict / $predict_newdata → $score']
+        keyPoints: []
       }
     ],
 

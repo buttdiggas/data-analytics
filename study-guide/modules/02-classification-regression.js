@@ -670,27 +670,25 @@
     title: 'kNN, ROC & Regression Metrics',
     short: 'kNN · ROC · R²',
     lecture: 'MDA_03 General Concepts II · Tutorial 02',
-    summary: 'How classifiers carve feature space (multi-class strategies, decision boundaries, k-nearest neighbours, the kernel trick), how to score them (confusion matrix, accuracy, TPR/FPR/precision/F1, ROC & AUC), and how to score regression models (SSTot/SSReg/SSRes, R², adjusted R², MSE, RMSE, MAE).',
+    summary: "Classify with kNN and multi-class strategies, score classifiers by confusion matrix and ROC/AUC, and regression by R², MSE, MAE.",
     goals: [
-      'Explain binary vs. multi-class classification and the one-vs-one / one-vs-all strategies.',
-      'Run kNN by hand: distances (Euclidean/Manhattan), neighbourhood, majority vote, class probabilities; explain the effect of k and of feature scaling.',
-      'Explain the kernel trick as "map into a higher-dimensional space, separate there, use the result back home".',
-      'Build a confusion matrix and compute mce, accuracy, TPR/recall/sensitivity, TNR/specificity, FPR, precision and F1 from it.',
-      'Construct an ROC curve from thresholds, read AUC, and know the remarks (ideal point, diagonal baseline, crossing curves).',
-      'Define SSTot, SSReg, SSRes and compute R², adjusted R², MSE, RMSE and MAE; know when R² becomes negative.',
-      'Solve every Tutorial 02 exercise (spam confusion matrix, flight thresholds/ROC, trees regression) by hand and in R.'
+      "From a confusion matrix, compute accuracy, mce, TPR, TNR, FPR, precision, F1.",
+      "Build an ROC curve from thresholds and interpret AUC.",
+      "Compute SSTot, SSReg, SSRes, R², adjusted R², MSE, RMSE and MAE.",
+      "Run kNN by hand and explain the effects of k and scaling.",
+      "Explain one-vs-one, one-vs-all and the kernel trick."
     ],
     bigIdea: {
-      plain: 'A classifier maps features to labels (often via probabilities plus a threshold), judged by confusion matrix and ROC curve; a regression model is judged by how much of SSTot stays unexplained (SSRes).',
-      food: 'A taster calls dishes spoiled or fresh by comparing them with similar remembered dishes; his pickiness (threshold) trades binned good food (FP) against served spoiled food (FN); weight guesses are graded by their misses.',
-      football: 'NFL scouts grade prospects by player comps; moving the draft-grade cut-off trades wasted picks (FP) against passed-on stars (FN) — the ROC curve — and rushing-yard projections are graded by their residuals.',
-      moto: 'An inspector passes or fails bikes by comparing them with similar bikes in the service log; her strictness (threshold) trades failed safe bikes (FP) against passed dangerous ones (FN); lap-time predictions are graded by residuals.'
+      plain: "Classifiers turn probabilities into labels via a threshold and are judged by confusion matrix and ROC; regression is judged by unexplained variation (SSRes).",
+      food: "A taster judges dishes by remembered look-alikes; pickiness (threshold) trades binned fresh food (FP) against served spoiled food (FN); weight guesses are graded by misses.",
+      football: "Scouts grade prospects by player comps; moving the draft-grade cut-off trades wasted picks (FP) against passed-on stars (FN), tracing the ROC curve.",
+      moto: "An inspector judges bikes by similar logged ones; her strictness (threshold) trades failed safe bikes (FP) against passed dangerous ones (FN)."
     },
     sections: [
       {
         id: 'classification-tasks',
         title: 'Classification tasks: labels vs. probabilities',
-        tldr: "Classifiers predict either labels or class probabilities; probabilities are more informative but need a threshold to become labels.",
+        tldr: "Classifiers output labels or class probabilities; probabilities say more but need a threshold to become labels.",
         check: { type: 'mc', q: "What do you need to turn predicted class probabilities into class labels?", options: ["A threshold θ","A distance metric","A second training set","The sum of squares"], answer: 0, explain: "Binary case: predict positive if p̂(x) ≥ θ. Probabilities are more informative, but labels require a threshold." },
         html: `<p>A <b>classification task</b> means learning a model <code>f : 𝒳<sup>p</sup> → {C<sub>1</sub>, …, C<sub>G</sub>}</code> that assigns each input x = (x<sub>1</sub>, …, x<sub>p</sub>) to one of G classes, i.e. the target space is 𝒴 = {C<sub>1</sub>, …, C<sub>G</sub>}.</p>
 <ul><li><b>Binary classification:</b> 𝒴 = {0, 1} or 𝒴 = {−1, +1}.</li><li><b>Multi-class classification:</b> 𝒴 = {C<sub>1</sub>, …, C<sub>G</sub>} with G ≥ 3.</li></ul>
@@ -701,47 +699,46 @@
 <li>They <b>require thresholds</b> to convert probabilities into labels (binary: predict positive if p̂(x) ≥ θ).</li>
 <li>They quantify the <b>certainty</b> of a classification and can be used to <b>illustrate decision boundaries</b>.</li></ul>
 <p>In mlr3 this is the learner's <code>predict_type</code>: <code>"response"</code> (labels) or <code>"prob"</code> (probabilities).</p>`,
-        food: `<p>A <b>food-safety taster</b>: each dish is an observation, its sourness, off-smell and age are the <b>features</b>, "spoiled / fresh" is the binary <b>class</b> (four grades would be multi-class). "I'm 80% sure it's spoiled" is a <b>class probability</b>; the house rule "bin it at ≥ 50%" is the <b>threshold</b>.</p>`,
-        football: `<p>An <b>NFL scouting department</b>: each prospect is an observation, combine and college numbers are <b>features</b>, "future starter: yes/no" is the binary <b>class</b> (projecting the draft round is multi-class). "70% chance he starts" is a <b>class probability</b>; the GM's rule "only draft grades ≥ 0.6" is the <b>threshold</b>.</p>`,
-        moto: `<p><b>Inge, a TÜV-style inspector</b>: each bike is an observation, pad wear, tread depth and mileage are <b>features</b>, "<b>unsafe → fail</b> / safe → pass" is the binary <b>class</b> (positive = unsafe). "82% chance the brakes are unsafe" is a <b>class probability</b>; "fail if risk ≥ 0.5" is the <b>threshold θ</b>. Where it breaks: a real TÜV has fixed legal limits, Inge <em>learns</em> her rule.</p>`,
-        keyPoints: ['f : 𝒳<sup>p</sup> → {C<sub>1</sub>,…,C<sub>G</sub>}; binary: {0,1} or {−1,+1}; multi-class: G ≥ 3.', 'Probabilities p<sub>C<sub>g</sub></sub>(x) ∈ [0,1] = a regression problem mapped to [0,1].', 'Probabilities are more informative, quantify certainty, show decision boundaries — but need a threshold to become labels.'],
+        food: "<p>\"I'm 80% sure this dish is spoiled\" is a class probability; the house rule \"bin it at ≥ 50%\" is the threshold. Dishes are observations, sourness and smell are features, spoiled/fresh is the binary class.</p>",
+        football: "<p>\"70% chance he becomes a starter\" is a class probability; the GM's rule \"only draft grades ≥ 0.6\" is the threshold. Prospects are observations, combine numbers are features, starter yes/no is the binary class.</p>",
+        moto: "<p>\"82% chance the brakes are unsafe\" is a class probability; \"fail if risk ≥ 0.5\" is the threshold θ. Bikes are observations, pad wear and tread are features, unsafe (fail) vs. safe (pass) is the class, but unlike a real TÜV the inspector <em>learns</em> her rule.</p>",
+        keyPoints: ["Binary: 𝒴 = {0,1} or {−1,+1}; multi-class: G ≥ 3 classes.", "Predicting probabilities is a regression problem mapped to [0, 1].", "mlr3: <code>predict_type = \"response\"</code> (labels) or <code>\"prob\"</code>."],
         code: [{ caption: 'Labels vs. probabilities in mlr3', src: 'library(mlr3)\nlibrary(mlr3learners)\ntask = tsk("sonar")                       # binary task\nlearner = lrn("classif.kknn", k = 5, predict_type = "prob")\nlearner$train(task)\np = learner$predict(task)\nhead(p$prob)          # class probabilities\np$set_threshold(0.3)  # convert probabilities into labels with another threshold\np$response' }]
       },
       {
         id: 'multiclass',
         title: 'Multi-class classification: one-vs-one and one-vs-all',
-        tldr: "Binary classifiers handle G classes via one-vs-one (pairwise majority vote) or one-vs-all (one per class, pick the most likely).",
+        tldr: "Binary classifiers handle G classes via one-vs-one (pairwise majority vote) or one-vs-all (most likely class wins).",
         check: { type: 'mc', q: "How many binary classifiers does one-vs-one need for G = 4 classes?", options: ["4","8","6","16"], answer: 2, explain: "One-vs-one trains one classifier per pair: G(G−1)/2 = 4·3/2 = 6." },
         html: `<p>Many classifiers were initially designed for <b>binary</b> problems. They can still do multi-class classification by combining <b>several binary classifiers</b>:</p>
 <ul><li><b>One-against-one (1-vs-1):</b> train one classifier for <em>every pair</em> of classes (G·(G−1)/2 of them) and take the <b>majority vote</b> of all pair-wise classifiers. Slide example (3 classes): the new point is classified 1× as green, 0× as blue, 2× as violet → majority vote: <b>violet</b>.</li>
 <li><b>One-against-all (1-vs-all, one-vs-rest):</b> train one classifier per class (G of them: "this class vs. all the others") and choose the <b>most likely</b> class. Slide example: the new point could be green or violet (two classifiers claim it); it is more likely <b>violet</b> because it lies <b>farther away from the corresponding separating line</b> (more confident).</li></ul>
 <div class="note">With 1-vs-all several classifiers can claim the same point (or none) — that's why a confidence/score ("most likely") is needed to break the conflict.</div>`,
-        food: `<p>Three categories (fresh / borderline / spoiled). <b>1-vs-1:</b> three specialist tasters each compare just two categories; the dish goes to the category that wins most duels. <b>1-vs-all:</b> one taster per category asks "mine or anything else?"; if two claim the dish, the surest one (dish farthest on his side of the line) wins.</p>`,
-        football: `<p>Three tiers (Day 1 / Day 2 / Day 3), so 3·2/2 = 3 matchups. <b>1-vs-1:</b> three head-to-head comparisons; the tier that wins most matchups is the projection. <b>1-vs-all:</b> each tier's area scout asks "is he one of mine?"; if two scouts claim him, the higher confidence grade gets him.</p>`,
-        moto: `<p>Three verdicts: pass / minor defects / dangerous. <b>1-vs-1:</b> G(G−1)/2 = 3 specialist checks, each deciding between two verdicts; the bike gets the verdict that wins most duels. <b>1-vs-all:</b> one inspector per verdict asks "one of <em>mine</em>?"; if two claim it, the surest one (bike farthest on her side of the line) gets it.</p>`,
-        keyPoints: ['1-vs-1: all pairwise classifiers, G(G−1)/2 of them, majority vote.', '1-vs-all: one classifier per class vs. the rest, pick the most likely class (farthest from its separating line).'],
+        food: "<p>With fresh / borderline / spoiled, one-vs-one means three specialist tasters each judging one pair, and the category winning most duels takes the dish. One-vs-all means one taster per category asking \"mine or not?\"; if two claim it, the surest one wins.</p>",
+        football: "<p>With Day 1 / Day 2 / Day 3 tiers, one-vs-one runs 3·2/2 = 3 head-to-head comparisons and the tier winning most matchups is the projection. One-vs-all gives each tier a scout asking \"is he mine?\"; if two claim him, the higher confidence grade wins.</p>",
+        moto: "<p>With pass / minor defects / dangerous, one-vs-one runs G(G−1)/2 = 3 specialist checks and the verdict winning most duels sticks. One-vs-all gives each verdict an inspector asking \"one of mine?\"; if two claim the bike, the surest one (farthest on her side of the line) wins.</p>",
+        keyPoints: ["One-vs-one trains G(G−1)/2 classifiers; one-vs-all trains G.", "One-vs-all conflicts: the point farthest from a separating line wins."],
       },
       {
         id: 'decision-boundaries',
         title: 'Visualizing decision boundaries',
         tldr: "A decision boundary is where the predicted class changes; its shape is a fingerprint of the learner.",
         check: { type: 'mc', q: "Which learner produces axis-parallel, rectangular decision regions?", options: ["Linear SVM","Decision tree","RBF-kernel SVM","kNN with large k"], answer: 1, explain: "Trees split on one feature at a time, giving step-like, axis-parallel boundaries. Linear SVMs give straight lines, RBF SVMs smooth curves." },
-        html: `<p>A <b>decision boundary</b> is where the predicted class changes in feature space. Plotting the predicted class (or probability) on a fine grid over two features shows how a learner carves up the space. The slides compare four learners on <code>iris</code> (Petal Length vs. Sepal Width, classes setosa/versicolor/virginica):</p>
+        html: `<p>Plotting the predicted class (or probability) on a fine grid over two features shows how a learner carves up the space. The slides compare four learners on <code>iris</code> (Petal Length vs. Sepal Width, classes setosa/versicolor/virginica):</p>
 <ul><li><b>Decision tree:</b> axis-parallel, rectangular regions (step-like boundaries).</li>
 <li><b>Random forest:</b> many trees averaged → still axis-parallel but more fragmented/fine-grained regions.</li>
 <li><b>SVM (RBF kernel):</b> smooth, curved boundaries.</li>
 <li><b>SVM (linear):</b> straight lines.</li></ul>
-<p>Class probabilities make the picture richer: shading by probability shows where the model is uncertain (near the boundary).</p>
-<div class="note">Same data, different learners → different boundaries. The shape of the boundary is a fingerprint of the learner's assumptions.</div>`,
-        food: `<p>Map every (sourness, off-smell) point to the taster's verdict: the boundary is where it flips from fresh to spoiled. A rule-book taster (tree: "sourness &gt; 5 and smell &gt; 3") draws rectangles; a seasoned intuitive taster (RBF SVM) draws a smooth curve.</p>`,
-        football: `<p>Plot prospects by 40-yard-dash speed against college production: the boundary is where the grade flips from "bust" to "starter". A checklist GM ("under 4.5 AND 1,000 yards") draws rectangles like a tree; a film-junkie scout draws a smooth curve like an RBF SVM.</p>`,
-        moto: `<p>Plot bikes by brake-pad wear and tyre wear: the <b>decision boundary</b> is where PASS flips to FAIL. A checklist inspector ("pads &lt; 2 mm OR tread &lt; 1.6 mm → fail") draws <b>rectangles</b> like a tree; one who weighs both together draws a <b>smooth curve</b> like an RBF SVM; "fail below a pads + tread line" is a <b>linear</b> SVM.</p>`,
-        keyPoints: ['Decision boundary = where the predicted class changes.', 'Trees/forests: axis-parallel boxes; linear SVM: straight lines; RBF SVM: smooth curves; kNN: jagged for small k.'],
+<p>Class probabilities make the picture richer: shading by probability shows where the model is uncertain (near the boundary).</p>`,
+        food: "<p>A rule-book taster (\"sourness &gt; 5 and smell &gt; 3\") draws rectangles like a tree, while an intuitive taster draws a smooth curve like an RBF SVM. The boundary is where his verdict flips from fresh to spoiled on the (sourness, smell) map.</p>",
+        football: "<p>A checklist GM (\"under 4.5 AND 1,000 yards\") draws rectangles like a tree, while a film-junkie scout draws a smooth curve like an RBF SVM. The boundary is where the grade flips from \"bust\" to \"starter\" on the speed-vs-production board.</p>",
+        moto: "<p>A checklist inspector (\"pads &lt; 2 mm OR tread &lt; 1.6 mm → fail\") draws rectangles like a tree, while one weighing both together draws a smooth curve like an RBF SVM. A single \"pads + tread\" cut-off line is a linear SVM.</p>",
+        keyPoints: ["Trees/forests: axis-parallel boxes; linear SVM: straight lines.", "RBF SVM: smooth curves; kNN: jagged for small k.", "Probability shading shows where the model is uncertain."],
       },
       {
         id: 'knn',
         title: 'k-Nearest Neighbour (kNN) classifier',
-        tldr: "kNN predicts the majority class among the k nearest training points; class probabilities are neighbour proportions.",
+        tldr: "kNN predicts the majority class among the k nearest training points; class probabilities are neighbour shares.",
         check: { type: 'mc', q: "With k = 5, three neighbours are class A and two are class B. What is p̂_A(x)?", options: ["0.4","0.5","1","0.6"], answer: 3, explain: "p̂_Cg(x) = (1/k)·#neighbours of class Cg = 3/5 = 0.6, and the predicted label is A." },
         html: `<p><b>Extremely simple idea:</b> for each (test) point x = (x<sub>1</sub>, …, x<sub>p</sub>) we want a prediction for, compute its neighbourhood <b>N<sub>k</sub>(x)</b> of the <b>k nearest neighbours</b> in the training data. The new observation <b>inherits the majority class</b> of its neighbourhood:</p>
 <div class="formula" data-label="kNN prediction = majority vote" data-tex="\\hat f(\\mathbf{x}) = \\arg\\max_{C_g \\in \\{C_1,\\dots,C_G\\}} \\sum_{\\tilde{\\mathbf{x}} \\in N_k(\\mathbf{x})} \\mathbb{1}\\big(f(\\tilde{\\mathbf{x}}) = C_g\\big)">f̂(x) = arg max<sub>C<sub>g</sub></sub> Σ<sub>x̃ ∈ N<sub>k</sub>(x)</sub> 𝟙(f(x̃) = C<sub>g</sub>)</div>
@@ -753,18 +750,18 @@
 <p>mlr3's <code>lrn("classif.kknn")</code> additionally weights neighbours by distance by default (<code>kernel = "optimal"</code>); <code>kernel = "rectangular"</code> gives the plain unweighted vote from the slide.</p>
 <p><b>Lazy learner:</b> there is no real training — "training" just stores the data; all the work happens at prediction time.</p>
 <div class="note">Try it: click anywhere to place the query point, move k, switch the metric, and turn feature scaling off.</div>`,
-        food: `<p><b>"This dish tastes like the 5 most similar dishes I know"</b>: remembered dishes with known outcome = <b>training data</b>, similarity in sourness/smell/age = <b>distance</b>, 5 = <b>k</b>; 3 of 5 spoiled → bin it, confidence 3/5 = 0.6. He keeps no rule book, only memories (lazy learner). Age in minutes would swamp a 1–10 sourness scale → <b>scale</b> features.</p>`,
-        football: `<p><b>Player comps</b>: past draft classes with known careers = <b>training data</b>, similarity in 40 time, weight, production = <b>distance</b>, 5 comps = <b>k</b>; 3 of 5 became starters → "starter" with probability 3/5 = 0.6. Unscaled, weight (≈ 220 lbs) drowns out 40 time (≈ 4.5 s). Where it breaks: a prospect unlike anyone has "nearest" comps that aren't near.</p>`,
-        moto: `<p><b>"Compare with the 5 most similar bikes in the service log"</b>: logged bikes with known outcome = <b>training data</b>, similarity in pad wear and mileage = <b>distance</b>, 5 = <b>k</b>; 3 of 5 unsafe → fail, confidence 3/5 = 0.6 (she keeps only the log: lazy learner). Unscaled mileage (≈ 30 000 km) swamps pad wear (≈ 3 mm) → standardise. Where it breaks: a brand-new model has no real look-alikes.</p>`,
-        keyPoints: ['f̂(x) = majority class among the k nearest neighbours N<sub>k</sub>(x).', 'p̂<sub>C<sub>g</sub></sub>(x) = (1/k)·#neighbours of class C<sub>g</sub>.', 'Needs a distance (Euclidean L2 / Manhattan L1) and scaled features.', 'Ties: odd k for binary, random or nearest-neighbour tie-break.'],
+        food: "<p>The taster says \"this dish is like the 5 most similar dishes I remember\": memories = training data, similarity = distance, 5 = k, and 3 of 5 spoiled means bin it with confidence 0.6. Age in minutes would swamp a 1–10 sourness scale, so features must be scaled.</p>",
+        football: "<p>Player comps are kNN: past prospects = training data, similarity in 40 time and weight = distance, 5 comps = k, and 3 of 5 starters means \"starter\" with probability 0.6. Unscaled, weight (≈ 220 lbs) drowns out 40 time (≈ 4.5 s), and a truly unique prospect has no near comps.</p>",
+        moto: "<p>The inspector compares a bike with the 5 most similar in her service log: log = training data, similarity = distance, 5 = k, and 3 of 5 unsafe means fail with confidence 0.6. Unscaled mileage (≈ 30 000 km) swamps pad wear (≈ 3 mm), and a brand-new model has no real look-alikes.</p>",
+        keyPoints: ["Needs a distance: Euclidean (L2) or Manhattan (L1); scale features first.", "Lazy learner: \"training\" just stores data; work happens at prediction.", "Ties: odd k for binary, random or nearest-neighbour tie-break."],
         code: [{ caption: 'kNN in mlr3 (kknn package)', src: 'library(mlr3)\nlibrary(mlr3learners)\ntask = tsk("iris")\nlearner = lrn("classif.kknn", k = 5)   # kernel = "rectangular" -> unweighted majority vote\nsplit = partition(task, ratio = 0.7)\nlearner$train(task, row_ids = split$train)\npred = learner$predict(task, row_ids = split$test)\npred$score(msr("classif.acc"))' }],
-        viz: [{ title: 'kNN decision boundary — move k, click to place a query point', caption: 'k = 1 overfits (islands around noise points), k = 25 smooths towards the majority; without scaling, feature 2 dominates and the boundary becomes horizontal bands.', mount: mountKNN },
-          { title: 'Lens view: find the k most similar items', caption: 'Raise k and watch the verdict flip; click to move the newcomer, judged by its k ringed look-alikes.', mount: mountKNNScene }]
+        viz: [{ title: 'kNN decision boundary — move k, click to place a query point', caption: "Small k makes islands around noise, large k smooths; unscaled, feature 2 dominates.", mount: mountKNN },
+          { title: 'Lens view: find the k most similar items', caption: "Raise k and watch the verdict flip; click to move the newcomer.", mount: mountKNNScene }]
       },
       {
         id: 'knn-remarks',
         title: 'Effect of k and remarks on kNN',
-        tldr: "Small k overfits, large k underfits; metric and feature scaling shape the neighbourhood, and kNN must store all training data.",
+        tldr: "Small k overfits, large k underfits; metric and scaling shape the neighbourhood; kNN stores all training data.",
         check: { type: 'mc', q: "What happens with k = 1 in kNN?", options: ["Every point gets the overall majority class","The boundary becomes a straight line","The training data is learned by heart (overfitting)","Feature scaling stops mattering"], answer: 2, explain: "k = 1 reproduces every training label, giving jagged boundaries and islands around noise. Very large k underfits." },
         html: `<p>The slides show <code>kknn</code> on iris with k = 1, 3, 5, 15. The neighbourhood depends on:</p>
 <ul><li><b>Number of neighbours k</b>
@@ -775,16 +772,16 @@
 <p>Practical drawbacks:</p>
 <ul><li><b>Memory-intensive</b> — the entire training data must be stored.</li>
 <li><b>Computationally expensive</b> for large data sets — the k nearest neighbours must be computed per observation to predict.</li></ul>`,
-        food: `<p>k = 1: he trusts only the single most similar dish — one weird yoghurt condemns every similar dish (overfitting). k = all dishes: he always says "most dishes are fresh" (majority vote, underfitting). He must remember every dish (memory-intensive), and searching a huge archive for the 5 most similar is slow.</p>`,
-        football: `<p>k = 1: one comp only ("he looks like that guy who busted") — noisy. k = 200: every prospect gets the league-wide base rate — useless. The database must keep every past prospect (memory), and pulling comps for 300 prospects against 20 years of drafts is expensive.</p>`,
-        moto: `<p>k = 1: one freak bike with a cracked disc makes every similar bike fail (overfitting). k = whole log: she just says "most bikes pass" (majority vote, underfitting). The whole log must be kept (memory-intensive), and finding the 5 most similar among 50 000 entries per inspection is slow (computationally expensive).</p>`,
-        viz: [{ title: 'Training vs. test error as k grows', caption: 'Real kNN, computed live: at k = 1 training error is 0 but test error high; huge k drifts to the majority vote; green ring = sweet spot.', mount: mountKCurve }],
-        keyPoints: ['Small k → overfitting ("by heart"); large k → underfitting (majority vote).', 'Neighbourhood shape depends on metric; feature scaling is essential.', 'kNN stores all training data (memory) and is slow to predict on large data.'],
+        food: "<p>With k = 1 one weird yoghurt condemns every similar dish (overfitting); with k = all dishes he always says \"mostly fresh\" (underfitting). He must also remember every dish and search the whole archive each time, which is slow.</p>",
+        football: "<p>With k = 1 a single comp (\"looks like that guy who busted\") decides everything; with k = 200 every prospect gets the league-wide base rate. The database must keep every past prospect, and pulling comps for 300 prospects against 20 years of drafts is expensive.</p>",
+        moto: "<p>With k = 1 one freak bike with a cracked disc fails every similar bike (overfitting); with k = whole log she just says \"most bikes pass\" (underfitting). The whole log must be kept, and searching 50 000 entries per inspection is slow.</p>",
+        viz: [{ title: 'Training vs. test error as k grows', caption: "Training error is 0 at k = 1 but test error is high; the green ring marks the sweet spot.", mount: mountKCurve }],
+        keyPoints: ["k = 1 reproduces every training label; k = n predicts the overall majority.", "Euclidean neighbourhood is a circle; Manhattan is a diamond.", "Prediction is slow on large data: neighbours computed per observation."],
       },
       {
         id: 'kernel-trick',
         title: 'The kernel trick',
-        tldr: "The kernel trick maps data into a higher-dimensional space where a linear separation equals a non-linear boundary in the original space.",
+        tldr: "Map data to a higher-dimensional space; a linear separation there is a non-linear boundary in the original space.",
         check: { type: 'tf', q: "With the kernel trick, a linear separation in the higher-dimensional space can correspond to a circular boundary in the original space.", answer: true, explain: "On the slide, a plane separating the lifted ring from the inner cluster maps back to a circle in (x₁, x₂)." },
         html: `<p>Some classifiers (e.g. <b>kNN and SVMs</b>) use the so-called <b>kernel trick</b>:</p>
 <ol><li><b>map</b> the problem into a higher-dimensional space, e.g.
@@ -794,16 +791,16 @@
 <p>Slide picture: an inner (blue) cluster surrounded by a ring (green) — no straight line separates them in (x<sub>1</sub>, x<sub>2</sub>). After Φ the ring lies far from the origin in (x<sub>1</sub>², x<sub>2</sub>²) and a <b>plane</b> separates the two classes; mapped back, that plane is the <b>circle</b> drawn in the original plot.</p>
 <p>Widget (1-D version): an inner class in the middle of a line cannot be separated by any single cut-point. With Φ(x) = (x, x²) a horizontal line x² = c separates them — the interval |x| &lt; √c back in 1-D.</p>
 <div class="note">The "trick" part (beyond the slide): kernels compute inner products ⟨Φ(x), Φ(y)⟩ directly from x and y (here (x·y)²) without ever building the high-dimensional vectors.</div>`,
-        food: `<p>Spoiled dishes are both too sour AND too bland, so no single cut on the sourness axis works. Add the derived property "(distance from ideal sourness)²": spoiled dishes are all high on it and one simple cut separates them. Not a fancier taster — a better-chosen extra sense.</p>`,
-        football: `<p>Linemen both much too light AND much too heavy bust, so no single weight cut-off works. Add the feature "(weight − ideal)²": busts are all high on it and one straight cut separates them. That's Φ: a straight line in the lifted space is a "sweet-spot window" on the original board.</p>`,
-        moto: `<p>Tyre pressure <b>too low AND too high</b> is dangerous, so no single cut-off works. Add "(pressure − recommended)²": every unsafe bike is high on it and one straight cut separates them. That's Φ: back on the gauge the cut is a <b>green window</b> (an interval), like the slide's plane upstairs = circle downstairs.</p>`,
-        keyPoints: ['Kernel trick: map into a higher-dimensional space, classify there, use the result in the original space.', 'Slide map: Φ(x₁,x₂) = (x₁², √2·x₁x₂, x₂²), ℝ² → ℝ³.', 'Linear separation upstairs = non-linear (e.g. circular) boundary downstairs. Used by kNN and SVMs.'],
-        viz: [{ title: 'Kernel trick: lift 1-D data with Φ(x) = (x, x²)', caption: 'No single cut-point works on the line; lift, then slide the line to zero errors — the shaded band is the non-linear rule back in 1-D.', mount: mountKernel }]
+        food: "<p>Spoiled dishes are both too sour and too bland, so no single cut on sourness works. Adding the extra sense \"(distance from ideal sourness)²\" puts all spoiled dishes high, and one simple cut separates them.</p>",
+        football: "<p>Linemen who are much too light or much too heavy both bust, so no single weight cut-off works. Add \"(weight − ideal)²\" and one straight cut separates them, a \"sweet-spot window\" on the original board.</p>",
+        moto: "<p>Tyre pressure too low and too high are both dangerous, so no single cut-off works. Add \"(pressure − recommended)²\" and one straight cut separates them: back on the gauge it is a green window, like the slide's plane upstairs = circle downstairs.</p>",
+        keyPoints: ["Slide map: Φ(x₁,x₂) = (x₁², √2·x₁x₂, x₂²), ℝ² → ℝ³.", "A separating plane upstairs maps back to a circle downstairs.", "Used by kNN and SVMs."],
+        viz: [{ title: 'Kernel trick: lift 1-D data with Φ(x) = (x, x²)', caption: "No cut-point works on the line; lift with Φ and slide the line to zero errors.", mount: mountKernel }]
       },
       {
         id: 'mce-accuracy',
         title: 'All-purpose metrics: mce, accuracy, and the baseline',
-        tldr: "mce is the share of wrong predictions, accuracy = 1 − mce, and a model must beat the majority-class baseline.",
+        tldr: "mce is the share of wrong predictions, accuracy = 1 − mce; a model must beat the majority-class baseline.",
         check: { type: 'mc', q: "Data: 20% green, 10% violet, 70% orange. What accuracy does always predicting orange achieve?", options: ["70%","10%","33%","90%"], answer: 0, explain: "The majority-class proportion (70%) is the naive baseline accuracy a useful model has to beat." },
         html: `<p><b>Misclassification error (mce)</b>:</p>
 <div class="formula" data-label="Misclassification error" data-tex="\\mathrm{mce}: \\{C_1,\\dots,C_G\\}^n \\times \\{C_1,\\dots,C_G\\}^n \\to [0,1], \\qquad \\mathrm{mce}(y, \\hat y) := \\frac{1}{n} \\sum_{i=1}^{n} \\mathbb{1}(y_i \\neq \\hat y_i)">mce(y, ŷ) := (1/n) Σ<sub>i=1</sub><sup>n</sup> 𝟙(y<sub>i</sub> ≠ ŷ<sub>i</sub>) ∈ [0, 1]</div>
@@ -813,15 +810,15 @@
 <ul><li>Learning from <b>imbalanced data</b> can be much more difficult for an algorithm.</li>
 <li>Typical counter-measures: <b>over-/undersampling</b>, <b>tuning class thresholds</b>.</li></ul>
 <p>mlr3: <code>msr("classif.ce")</code> (mce), <code>msr("classif.acc")</code>.</p>`,
-        food: `<p>mce = share of dishes the taster got wrong; accuracy = share he got right. If 70% of dishes are fresh anyway, a lazy taster who always says "fresh" scores 70% accuracy without tasting — the baseline he has to beat.</p>`,
-        football: `<p>If 70% of drafted players never become starters, a scout who stamps "bust" on everyone is "70% accurate" and never finds a star. That majority-class baseline is the bar a scouting model must clear; the rare class (future starters) is what you're hunting.</p>`,
-        moto: `<p>mce = share of bikes she got wrong; accuracy = share she got right. If 70% of bikes are safe anyway, stamping PASS on everything scores 70% — the majority-class <b>baseline</b> to beat. Imbalance fixes: show her more unsafe bikes (oversampling) or make her stricter (tune the threshold).</p>`,
-        keyPoints: ['mce = (1/n)·Σ 𝟙(y<sub>i</sub> ≠ ŷ<sub>i</sub>); acc = 1 − mce.', 'Majority-class proportion = naive baseline (70% example).', 'Imbalanced data: over-/undersampling, tuning class thresholds.']
+        food: "<p>If 70% of dishes are fresh anyway, a lazy taster who always says \"fresh\" scores 70% accuracy without tasting. That majority-class baseline is the bar he has to beat.</p>",
+        football: "<p>If 70% of drafted players never start, a scout who stamps \"bust\" on everyone is \"70% accurate\" and never finds a star. That majority-class baseline is the bar a scouting model must clear.</p>",
+        moto: "<p>If 70% of bikes are safe anyway, stamping PASS on everything scores 70% accuracy, the baseline to beat. Imbalance fixes: show her more unsafe bikes (oversampling) or make her stricter (tune the threshold).</p>",
+        keyPoints: ["mce = (1/n)·Σ 𝟙(y<sub>i</sub> ≠ ŷ<sub>i</sub>).", "Example: 70% orange → always predicting orange scores 70% accuracy.", "Imbalanced data fixes: over-/undersampling, tuning class thresholds."]
       },
       {
         id: 'confusion-matrix',
         title: 'Confusion matrix and its rates (TPR, TNR, FPR, precision, F1)',
-        tldr: "The confusion matrix splits errors into FP and FN; rates like recall, specificity and precision expose what accuracy hides.",
+        tldr: "The confusion matrix splits errors into FP and FN; recall, specificity and precision expose what accuracy hides.",
         check: { type: 'mc', q: "Which formula gives recall (sensitivity, tpr)?", options: ["TP/(TP+FP)","TN/(TN+FP)","FP/(TN+FP)","TP/(TP+FN)"], answer: 3, explain: "Recall is the share of truly positive observations detected: TP/(TP+FN). TP/(TP+FP) is precision." },
         html: `<p>Binary case: only a <b>positive</b> and a <b>negative</b> class. Predicting pos./neg. depends on a <b>threshold θ ∈ [0, 1]</b>. The frequency table of (true, predicted) pairs is the <b>confusion matrix</b> (rows = predicted class ŷ, columns = true class y, as on the slides):</p>
 <table><tr><th></th><th>True: Positive</th><th>True: Negative</th></tr><tr><th>Pred.: Positive</th><td>True Positive (TP)</td><td>False Positive (FP)</td></tr><tr><th>Pred.: Negative</th><td>False Negative (FN)</td><td>True Negative (TN)</td></tr></table>
@@ -837,18 +834,18 @@
 <div class="formula" data-label="F1 — harmonic mean of precision and recall (no TN!)" data-tex="F_1 := 2 \\cdot \\frac{\\mathrm{prec} \\cdot \\mathrm{rec}}{\\mathrm{prec} + \\mathrm{rec}} = \\frac{2\\,TP}{2\\,TP + FP + FN} \\in [0,1]">F1 := 2·(prec·rec)/(prec + rec) = 2·TP/(2·TP + FP + FN)</div>
 <p>F1 is the <b>harmonic mean</b> of precision and recall, <b>ignores the TNs</b>, and is frequently used with <b>imbalanced data</b>.</p>
 <div class="trap">Denominators: recall/tpr divides by the <b>true</b> positives (column TP+FN); precision divides by the <b>predicted</b> positives (row TP+FP); fpr divides by the true negatives (TN+FP).</div>`,
-        food: `<p>Positive = <b>spoiled</b>. TP: spoiled dish binned; <b>FP: good food thrown away</b>; <b>FN: spoiled food served</b> (the dangerous error); TN: fresh dish served. Recall = share of spoiled dishes caught; specificity = share of fresh dishes let through (FPR = fresh ones wrongly binned); precision = how often "spoiled" is right; F1 ignores the many correctly served dishes (TN).</p>`,
-        football: `<p>Positive = <b>future starter</b> (we draft him). TP: drafted a real starter; <b>FP: wasted pick</b> on a bust; <b>FN: passed on a star</b>; TN: correctly passed on a bust. Recall = share of real starters we grabbed; precision = hit rate of our picks; FPR = share of busts we wasted picks on; F1 ignores the hundreds of busts correctly passed on (TN).</p>`,
-        moto: `<p>Positive = <b>unsafe</b> (fail). TP: unsafe bike failed; <b>FP: safe bike failed</b> (angry owner); <b>FN: dangerous bike passed</b> (the error that ends in a crash); TN: safe bike passed. Recall = share of unsafe bikes caught; specificity = share of safe bikes passed (FPR = safe ones failed); precision = how often FAIL is right; F1 ignores the mass of correctly passed bikes (TN).</p>`,
-        keyPoints: ["Rows = predicted, columns = true (slide layout).","tpr = rec = sens = TP/(TP+FN); tnr = spec = TN/(TN+FP); fpr = 1 − tnr.","prec = TP/(TP+FP); F1 = 2·prec·rec/(prec+rec), ignores TN.","acc/mce neglect error type → unsuitable for imbalanced data."],
+        food: "<p>With positive = spoiled, an FP is good food thrown away and an FN is spoiled food served, the dangerous error. Recall is the share of spoiled dishes caught, precision how often \"spoiled\" is right, and F1 ignores the many fresh dishes correctly served (TN).</p>",
+        football: "<p>With positive = future starter, an FP is a wasted pick on a bust and an FN is a star you passed on. Recall is the share of real starters landed, precision the hit rate of your picks, and F1 ignores the hundreds of busts correctly passed on (TN).</p>",
+        moto: "<p>With positive = unsafe, an FP is a safe bike failed (angry owner) and an FN is a dangerous bike passed, the error that ends in a crash. Recall is the share of unsafe bikes caught, specificity the share of safe bikes passed, and F1 ignores the mass of correct passes (TN).</p>",
+        keyPoints: ["Rows = predicted, columns = true (slide layout).", "Recall/sensitivity/tpr = TP/(TP+FN); specificity/tnr = TN/(TN+FP); fpr = 1 − tnr.", "Precision = TP/(TP+FP); F1 = 2·prec·rec/(prec+rec), ignores TN."],
         code: [{ caption: 'Measures in mlr3', src: 'pred$confusion\npred$score(msrs(c("classif.acc", "classif.ce", "classif.tpr", "classif.tnr",\n                  "classif.fpr", "classif.precision", "classif.recall",\n                  "classif.fbeta")))   # fbeta with beta = 1 is F1' }],
-        viz: [{ title: 'Metrics calculator — enter TP, FP, FN, TN', caption: 'Every formula is filled in with your numbers. Try the imbalanced preset: 99% accuracy, 0 recall.', mount: mountCalc },
-          { title: 'Lens view: the confusion matrix as four bins', caption: 'Drag θ: each of twenty items lands in TP, FP, FN or TN; green bins = correct, red bins = the two kinds of error.', mount: mountCMScene }]
+        viz: [{ title: 'Metrics calculator — enter TP, FP, FN, TN', caption: "Your numbers fill every formula; the imbalanced preset shows 99% accuracy with 0 recall.", mount: mountCalc },
+          { title: 'Lens view: the confusion matrix as four bins', caption: "Drag θ and watch twenty items land in TP, FP, FN or TN.", mount: mountCMScene }]
       },
       {
         id: 'roc',
         title: 'Thresholds, ROC curve and AUC',
-        tldr: "The ROC curve plots tpr against fpr over all thresholds; AUC summarises it, with 0.5 = random and 1 = perfect.",
+        tldr: "The ROC curve plots tpr against fpr over all thresholds; AUC summarises it (0.5 = random, 1 = perfect).",
         check: { type: 'mc', q: "Where on the ROC plot is the ideal classifier?", options: ["Bottom-left (0,0)","Top-left (0,1)","On the diagonal","Top-right (1,1)"], answer: 1, explain: "Top-left means fpr = 0 (no FPs) and tpr = 1 (no FNs). The diagonal is the random baseline." },
         html: `<p>FP, TP, FN and TN depend on a <b>threshold parameter θ</b> (predict "true" if p̂<sub>C<sub>True</sub></sub>(x) ≥ θ). This creates a <b>trade-off between specificity and sensitivity</b>.</p>
 <p>The <b>receiver operating characteristics (ROC) curve</b> shows it: x-axis = False Positive Rate (1 − specificity), y-axis = True Positive Rate (sensitivity).</p>
@@ -863,13 +860,13 @@
 <li>Models with a <b>large AUC</b> are quite <b>robust regarding the choice of the threshold</b>.</li>
 <li>If ROC curves of different models <b>cross</b> each other, <b>none is superior</b> to the other.</li></ul>
 <p>Lowering θ moves the point <b>up and to the right</b> (more predicted positives: tpr and fpr both increase); θ = 0 gives (1,1), θ above all scores gives (0,0).</p>`,
-        food: `<p>The threshold is <b>how picky</b> the taster is: low θ ("bin at the faintest doubt") catches nearly every spoiled dish (high TPR) but wastes good food (high FPR); high θ wastes little but serves some spoiled dishes. The ROC curve is his whole menu of pickiness settings; AUC = chance he rates a random spoiled dish as more suspicious than a random fresh one.</p>`,
-        football: `<p>Move the <b>draft-grade cut-off</b>: a low one lands almost all future starters (high TPR) but burns picks on busts (high FPR); a high one wastes few picks but passes on stars. The ROC curve traces <b>share of busts drafted (FPR, x) against share of starters landed (TPR, y)</b>; AUC = probability the board ranks a random starter above a random bust. Crossing curves: neither model dominates.</p>`,
-        moto: `<p>The threshold is <b>how strict the inspector is</b>: low θ ("fail at the slightest doubt") catches almost every unsafe bike (high TPR) but fails many safe ones (high FPR); high θ lets dangerous bikes roll out. The ROC curve is her whole range of strictness settings; AUC = chance she rates a random unsafe bike riskier than a random safe one. Crossing curves: neither inspector dominates.</p>`,
-        keyPoints: ['ROC: x = fpr (1 − spec), y = tpr (sens); one point per threshold θ.', 'Ideal = top-left (0,1); diagonal = random baseline; AUC ∈ [0,1], 0.5 = random.', 'Large AUC → robust to threshold choice; crossing curves → no model superior.', 'Only for binary classification. Lower θ → both tpr and fpr go up.'],
+        food: "<p>The threshold is how picky the taster is: binning at the faintest doubt catches nearly every spoiled dish but wastes good food. The ROC curve is his whole menu of pickiness settings, and AUC is the chance he rates a random spoiled dish more suspicious than a random fresh one.</p>",
+        football: "<p>The threshold is the draft-grade cut-off: set it low and you land almost every future starter but burn picks on busts. The ROC curve traces busts drafted (FPR) against starters landed (TPR), and AUC is the chance the board ranks a random starter above a random bust.</p>",
+        moto: "<p>The threshold is how strict the inspector is: failing at the slightest doubt catches almost every unsafe bike but fails many safe ones. The ROC curve is her whole range of strictness settings, and AUC is the chance she rates a random unsafe bike riskier than a random safe one.</p>",
+        keyPoints: ["Ideal point: top-left (0, 1); diagonal = random baseline.", "Large AUC → robust to threshold; crossing curves → neither model superior.", "Binary only; lowering θ raises both tpr and fpr."],
         code: [{ caption: 'ROC & AUC in mlr3', src: 'learner = lrn("classif.rpart", predict_type = "prob")\nlearner$train(task, split$train)\npred = learner$predict(task, split$test)\npred$score(msr("classif.auc"))\nlibrary(mlr3viz)\nautoplot(pred, type = "roc")   # needs package precrec' }],
-        viz: [{ title: 'Drag the threshold: confusion matrix, rates and the point on the ROC curve', caption: 'Drag θ: scores right of it (squares truly positive, circles truly negative) are predicted positive; the dot is your ROC point. Tutorial 02 flights reproduce Exercise 2.', mount: mountROC },
-          { title: 'ROC vs. precision–recall, balanced vs. imbalanced', caption: 'Same classifier and scores: with 10× more negatives the ROC curve is unchanged but precision drops — why F1/precision matter for imbalanced data.', mount: mountPRROC }]
+        viz: [{ title: 'Drag the threshold: confusion matrix, rates and the point on the ROC curve', caption: "Drag θ: scores right of it are predicted positive and the dot is your ROC point (flights preset = Exercise 2).", mount: mountROC },
+          { title: 'ROC vs. precision–recall, balanced vs. imbalanced', caption: "With 10× more negatives the ROC curve stays put but precision drops.", mount: mountPRROC }]
       },
       {
         id: 'design-decisions',
@@ -883,10 +880,10 @@
   <li>Are we interested in a ratio w.r.t. the <b>predicted</b> class (precision) or the <b>true</b> class (recall, specificity)?</li>
   <li>Are all classes equally important, or which <b>threshold</b> should be used?</li></ul></li>
 <li><b>Further issues:</b> stability / robustness of predictions; interpretability of the classifier.</li></ul>`,
-        food: `<p>Kitchen policy meeting: verdict or confidence score? Serving a spoiled dish (FN, food poisoning) is worse than binning a fresh one (FP, waste), so we care about recall of "spoiled" and set a low threshold. Also: is the taster consistent day to day (stability), and can he explain himself to the health inspector (interpretability)?</p>`,
-        football: `<p>Front-office meeting: hard yes/no grades or probabilities, and is a wasted 1st-round pick (FP) as bad as missing a star (FN)? Judge scouts by hit rate on picks (precision, relative to predicted) or by real starters found (recall, relative to truth)? Also: is the board stable year to year, and can the GM explain it to the owner?</p>`,
-        moto: `<p>Workshop policy: PASS/FAIL sticker or risk score? Passing a bike with failing brakes (FN) is worse than failing a fine one (FP), so we want recall of "unsafe" and a low threshold. Judge her by "is a failed bike really unsafe" (precision, relative to predicted) or "unsafe bikes caught" (recall, relative to truth) — plus consistency (stability) and explainable FAILs (interpretability).</p>`,
-        keyPoints: ['Decide: labels vs. probabilities.', 'Decide the measure: equal costs? ratio w.r.t. predicted (precision) or true class (recall)? class importance/threshold?', 'Also: stability/robustness and interpretability.']
+        food: "<p>Serving a spoiled dish (FN, food poisoning) is worse than binning a fresh one (FP, waste), so the kitchen wants high recall of \"spoiled\" and a low threshold. It also wants a taster who is consistent day to day and can explain himself to the health inspector.</p>",
+        football: "<p>The front office must decide whether a wasted 1st-round pick (FP) is as bad as missing a star (FN). Judge scouts by hit rate on picks (precision) or by real starters found (recall), and ask whether the board is stable and explainable to the owner.</p>",
+        moto: "<p>Passing a bike with failing brakes (FN) is worse than failing a fine one (FP), so the workshop wants high recall of \"unsafe\" and a low threshold. It also wants consistent verdicts (stability) and FAILs she can explain (interpretability).</p>",
+        keyPoints: ["Precision is relative to the predicted class; recall to the true class.", "Also weigh stability/robustness and interpretability.", "Multilabel and cost-sensitive classification are not part of this course."]
       },
       {
         id: 'regression-loss',
@@ -898,11 +895,11 @@
 <p><b>Visualising squared errors</b> (slides 26–27): each residual y<sub>i</sub> − ŷ<sub>i</sub> is the vertical gap between the true point and the prediction; its squared error is the <b>area of a square</b> with that gap as side length.</p>
 <p>Slide numbers: 1.96, 5.71, 0.57, 3.27 in the first fit; 0.69, 1.15, 1.21, 0.57 in the better fit — smaller squares = better model. Squaring makes all errors positive and punishes big misses disproportionately.</p>
 <p>Literature: Montgomery, Peck & Vining (2012), <em>Introduction to Linear Regression Analysis</em>; Auer & Rottmann (2015), <em>Statistik und Ökonometrie für Wirtschaftswissenschaftler</em>.</p>`,
-        food: `<p>The kitchen now predicts a number: the <b>portion weight</b> a recipe yields (chef = regression model, scale on the pass = truth y). Each miss (actual − predicted grams) is a residual; squared, a 40 g miss costs 16× as much as a 10 g miss.</p>`,
-        football: `<p>Regression = <b>projecting rushing yards</b> for a running back. The <b>residual</b> is actual − projected yards. Squared error treats a 300-yard miss as 9× worse than a 100-yard miss, not 3×.</p>`,
-        moto: `<p>Now the workshop predicts a <b>number</b>: a bike's <b>lap time</b> after tuning. The <b>residual</b> = actual − predicted lap time. Squared error: 2 s off costs 4, 4 s off costs 16 — a doubled miss is punished 4×, not 2×; picture each residual as the side of a square whose area is the squared error.</p>`,
-        viz: [{ title: 'Lens view: residuals as arrows', caption: 'Item = true value, marker on the line = prediction, arrow = residual y − ŷ; switch models and watch SSRes, MSE and MAE.', mount: mountResidScene }],
-        keyPoints: ['Regression: f : 𝒳<sup>p</sup> → ℝ minimizing a loss.', 'L2-loss / squared error: L(y, ŷ) = (y − ŷ)² ≥ 0.', 'Squared error = area of the square on the residual.']
+        food: "<p>The kitchen now predicts a number, the portion weight, and each miss in grams is a residual. Squared, a 40 g miss costs 16× as much as a 10 g miss.</p>",
+        football: "<p>Projecting a running back's rushing yards is regression, and actual − projected yards is the residual. Squared error treats a 300-yard miss as 9× worse than a 100-yard miss, not 3×.</p>",
+        moto: "<p>Predicting a bike's lap time after tuning is regression, and actual − predicted time is the residual. Squared, 2 s off costs 4 and 4 s off costs 16: doubling the miss quadruples the penalty.</p>",
+        viz: [{ title: 'Lens view: residuals as arrows', caption: "Arrows are residuals y − ŷ; switch models and watch SSRes, MSE and MAE.", mount: mountResidScene }],
+        keyPoints: ["Model f : 𝒳<sup>p</sup> → ℝ (real-valued target).", "Squared error = area of the square on the residual."]
       },
       {
         id: 'sums-of-squares',
@@ -918,27 +915,27 @@
 <div class="formula" data-label="Decomposition (holds for a least-squares fit with intercept)" data-tex="SS_{Tot} = SS_{Reg} + SS_{Res}">SSTot = SSReg + SSRes</div><p>For the <b>least-squares linear model with intercept</b>: <b>SSTot = SSReg + SSRes</b> (Tutorial 02, Ex. 3 checks this numerically: SST − (SSR + SSE) ≈ −2.7·10⁻¹² ≈ 0).</p>
 <p>The tutorial uses the alternative names SST (= SSTot), SSR (= SSReg) and SSE (error sum of squares = SSRes).</p>
 <div class="trap">Name clash: in the tutorial "SSR" means regression sum of squares, but many textbooks use SSR for the <em>residual</em> sum. Stick to the lecture's SSTot/SSReg/SSRes and always write down the formula.</div>`,
-        food: `<p><b>SSTot</b> = total plate-to-plate variation in portion weight around the average plate; always predicting "average plate" leaves all of it unexplained. <b>SSReg</b> = how far the cook's predictions move away from the average plate (explained); <b>SSRes</b> = Σ (actual − predicted plate)², what remains.</p>`,
-        football: `<p><b>SSTot</b> = total spread of rushing yards around the league-average back; projecting "league average" for everyone explains nothing. <b>SSReg</b> = the spread your projections create by differentiating backs (carries, O-line grade); <b>SSRes</b> = Σ (actual − projected)², the misses the analytics staff gets grilled about.</p>`,
-        moto: `<p><b>SSTot</b> = total spread of lap times around the average — it needs only the stopwatch, not the model. <b>SSReg</b> = spread the predictions create by telling bikes apart (power, tyres, rider), the explained part; <b>SSRes</b> = Σ (actual − predicted lap)², the unexplained part. Least-squares line with intercept: SSTot = SSReg + SSRes.</p>`,
-        keyPoints: ['SSTot = Σ(y<sub>i</sub> − ȳ)² — total variation, baseline, independent of the model.', 'SSReg = Σ(ŷ<sub>i</sub> − ȳ)² — explained variation; want SSReg → SSTot.', 'SSRes = Σ(y<sub>i</sub> − ŷ<sub>i</sub>)² — unexplained/errors; want SSRes → 0.', 'Least squares with intercept: SSTot = SSReg + SSRes.'],
-        viz: [{ title: 'Draw the sums of squares as real squares', caption: 'Tilt the line: "Fit least squares" gives minimal SSRes and SSReg + SSRes = SSTot, "Predict the mean" gives R² = 0, a bad line makes R² negative.', mount: mountSS }]
+        food: "<p>SSTot is the plate-to-plate spread in portion weight around the average plate, all of it unexplained if you always predict \"average\". SSReg is how far the cook's predictions move away from the average (explained), and SSRes = Σ (actual − predicted)² is what remains.</p>",
+        football: "<p>SSTot is the spread of rushing yards around the league-average back; projecting \"league average\" for everyone explains none of it. SSReg is the spread your projections create by telling backs apart, and SSRes = Σ (actual − projected)² is the misses.</p>",
+        moto: "<p>SSTot is the spread of lap times around the average, which needs only the stopwatch, not the model. SSReg is the spread the predictions create by telling bikes apart (explained), and SSRes = Σ (actual − predicted lap)² is the unexplained part.</p>",
+        keyPoints: ["SSTot is independent of the model: the predict-the-mean baseline.", "Good models: SSReg → SSTot and SSRes → 0.", "Tutorial names: SST, SSR (= regression!), SSE (= residual); beware the clash."],
+        viz: [{ title: 'Draw the sums of squares as real squares', caption: "Tilt the line: least squares minimises SSRes, the mean gives R² = 0, a bad line makes R² negative.", mount: mountSS }]
       },
       {
         id: 'r2',
         title: 'Coefficient of determination R² and adjusted R²',
-        tldr: "R² = 1 − SSRes/SSTot is the share of explained variation; prefer adjusted R², since R² never drops when features are added.",
+        tldr: "R² = 1 − SSRes/SSTot is the explained share; prefer adjusted R², since R² never drops when features are added.",
         check: { type: 'tf', q: "R² can be negative.", answer: true, explain: "If SSRes > SSTot, the model is worse than predicting the mean, so R² < 0." },
         html: `<div class="formula" data-label="Coefficient of determination" data-tex="R^2 = 1 - \\frac{SS_{Res}}{SS_{Tot}}">R² = 1 − SSRes/SSTot</div>
 <ul><li>Ratio of variation that is <b>explained</b> by the regression model.</li><li>Values close to <b>1</b> are preferable.</li><li>In extreme cases R² can be <b>negative</b> → the model is <b>worse than predicting the mean</b> value (SSRes &gt; SSTot).</li><li>As R² is basically a ratio, it is mostly <b>independent of the variable's scaling</b>.</li></ul>
 <div class="formula" data-label="Adjusted R² (n observations, p features)" data-tex="R^2_{adj} = 1 - (1 - R^2)\\,\\frac{n - 1}{n - p - 1} = 1 - \\frac{SS_{Res}/(n - p - 1)}{SS_{Tot}/(n - 1)}">R²<sub>adj</sub> = 1 − (1 − R²) · (n − 1)/(n − p − 1)</div>
 <ul><li>R² <b>increases</b> (never decreases) when additional features are added to the model — even useless ones.</li><li>The adjusted version counteracts this; n observations, p features.</li><li>R²<sub>adj</sub> <b>is to be preferred over R²</b>.</li></ul>
 <p>Tutorial 02: <code>lm(Volume ~ Girth + Height, data = trees)</code> gives Multiple R² ≈ 0.95 and Adjusted R² ≈ 0.94 (n = 31, p = 2) → Girth and Height together explain 94.8% of the variance in tree volume.</p>`,
-        food: `<p>R² = share of plate-to-plate variation in portion weight the prediction explains (0.9 → 90% "understood"); negative R² = worse than always saying "average plate". Adding "colour of the chef's apron" still nudges R² up; R²<sub>adj</sub> charges a fee per added ingredient so useless ones don't look helpful.</p>`,
-        football: `<p>R² = share of the variance in rushing yards your projection explains. Adding "jersey number" never lowers R². R²<sub>adj</sub> penalises each extra feature (p) relative to sample size (n), like a salary-cap hit per roster spot: only features that pay for themselves raise it.</p>`,
-        moto: `<p>R² = share of lap-time variation the prediction explains (0.95 → 95% captured); negative R² = worse than saying "average lap" for every bike. Adding "colour of the fairing" never lowers R². <b>R²<sub>adj</sub></b> charges a weight penalty per extra part (p) relative to the number of bikes (n): only parts that genuinely help raise it.</p>`,
-        viz: [{ title: 'R² as the explained share of SSTot (Tutorial 02 trees)', caption: 'Click a model to split SSTot = 8106.1 into SSReg and SSRes; the Girth-only bar and the bad model are extra illustrations, not course material.', mount: mountR2Bar }],
-        keyPoints: ["R² = 1 − SSRes/SSTot; close to 1 good; negative = worse than the mean.","R² is mostly scale-independent.","R²<sub>adj</sub> = 1 − (1 − R²)(n − 1)/(n − p − 1); preferred, since R² grows with every feature."]
+        food: "<p>R² is the share of plate-to-plate weight variation the prediction explains, and a negative R² is worse than always saying \"average plate\". Adding \"colour of the chef's apron\" still nudges R² up, so R²<sub>adj</sub> charges a fee per added ingredient.</p>",
+        football: "<p>R² is the share of rushing-yard variance your projection explains, and adding \"jersey number\" never lowers it. R²<sub>adj</sub> charges a salary-cap hit per extra feature (p) relative to sample size (n), so only features that pay for themselves raise it.</p>",
+        moto: "<p>R² is the share of lap-time variation the prediction explains, and a negative R² is worse than saying \"average lap\" for every bike. Adding \"fairing colour\" never lowers R², so R²<sub>adj</sub> charges a penalty per extra part (p) relative to the number of bikes (n).</p>",
+        viz: [{ title: 'R² as the explained share of SSTot (Tutorial 02 trees)', caption: "Click a model to split SSTot = 8106.1 into SSReg and SSRes (Girth-only and bad model are extras).", mount: mountR2Bar }],
+        keyPoints: ["R² &lt; 0 when SSRes &gt; SSTot: worse than predicting the mean.", "R² is mostly independent of the variable's scaling.", "R²<sub>adj</sub> = 1 − (1 − R²)(n − 1)/(n − p − 1)."]
       },
       {
         id: 'mse-mae',
@@ -953,12 +950,12 @@
 <div class="formula" data-label="Mean absolute error (L1)" data-tex="\\mathrm{MAE} = \\frac{1}{n} \\sum_{i=1}^{n} \\lvert y_i - \\hat y_i \\rvert">MAE = (1/n) Σ |y<sub>i</sub> − ŷ<sub>i</sub>|</div>
 <p>The MAE puts <b>less emphasis on large deviations</b> / residuals (outliers) than the MSE.</p>
 <p>mlr3: <code>msr("regr.mse")</code>, <code>msr("regr.rmse")</code>, <code>msr("regr.mae")</code>, <code>msr("regr.rsq")</code>.</p>`,
-        food: `<p>MSE = average squared miss on portion weight, in g² (hard to picture); RMSE brings it back to grams ("typically about 12 g off"); MAE = average absolute miss in grams. One plate 200 g off (dropped ladle) blows up the MSE but moves the MAE only moderately.</p>`,
-        football: `<p>MSE of rushing-yard projections is in yards² — meaningless to a coach; RMSE is in yards ("typically ~150 yards off over a season"); MAE is the average miss in yards. One back hurt in week 2 (off by 900 yards) dominates MSE/RMSE but counts only linearly in MAE.</p>`,
-        moto: `<p>MSE of lap-time predictions is in s² (meaningless on the pit wall); <b>RMSE</b> is back in seconds ("typically ~0.8 s off"); <b>MAE</b> = average absolute miss in seconds. One bike that crashed on lap 1 (off by 40 s) dominates MSE/RMSE but counts only linearly in MAE — pick MAE if such outliers shouldn't steer the tuning.</p>`,
-        keyPoints: ['MSE = SSRes/n (L2); RMSE = √MSE, same unit as y.', 'MAE = (1/n)Σ|y<sub>i</sub> − ŷ<sub>i</sub>| (L1), less sensitive to large residuals.'],
+        food: "<p>MSE of portion weight is in g², hard to picture, while RMSE is back in grams (\"typically about 12 g off\") and MAE is the average absolute miss. One plate 200 g off (dropped ladle) blows up the MSE but moves the MAE only moderately.</p>",
+        football: "<p>MSE of rushing-yard projections is in yards², meaningless to a coach, while RMSE is in yards and MAE is the average miss in yards. One back hurt in week 2 (off by 900 yards) dominates MSE/RMSE but counts only linearly in MAE.</p>",
+        moto: "<p>MSE of lap-time predictions is in s², while RMSE is back in seconds (\"typically ~0.8 s off\") and MAE is the average absolute miss. One bike that crashed on lap 1 (40 s off) dominates MSE/RMSE but counts only linearly in MAE.</p>",
+        keyPoints: ["MSE = SSRes/n, so it does not grow with the sample size.", "MSE uses the L2 (Euclidean) loss; MAE the L1 (Manhattan) loss.", "mlr3: <code>msr(\"regr.mse\")</code>, <code>\"regr.rmse\"</code>, <code>\"regr.mae\"</code>, <code>\"regr.rsq\"</code>."],
         code: [{ caption: 'Regression measures in mlr3', src: 'task = tsk("mtcars")\nlearner = lrn("regr.lm")\nlearner$train(task)\npred = learner$predict(task)\npred$score(msrs(c("regr.mse", "regr.rmse", "regr.mae", "regr.rsq")))' }],
-        viz: [{ title: 'MSE vs. MAE: drag one residual into an outlier', caption: 'Grow the outlier: the squared bar (L2) explodes, the absolute bar (L1) grows linearly — see how much of SSRes the single outlier owns.', mount: mountLoss }]
+        viz: [{ title: 'MSE vs. MAE: drag one residual into an outlier', caption: "Grow the outlier: the squared bar explodes while the absolute bar grows linearly.", mount: mountLoss }]
       },
       {
         id: 'regression-comments',
@@ -973,10 +970,10 @@
 <ul><li><b>What is the actual task?</b> Classification (probabilities vs. labels; binary vs. multi-class) or regression?</li>
 <li><b>How to measure success/failure?</b> Typical performance measures in supervised ML; weight/importance of different classes; robustness of learned models.</li></ul>
 <p>The three wrap-up pictures summarise the module: kNN decision boundary (k = 5), ROC curve (AUC = 0.92), and residual squares.</p>`,
-        food: `<p>Before the taster starts: is the job "label spoiled/fresh" or "estimate the portion weight", verdicts or confidence levels, and which mistake hurts more? For the weights, maybe work on the log scale if a few banquet platters are huge.</p>`,
-        football: `<p>Before building the draft model: a yes/no starter call (classification) or a yards projection (regression), probabilities or hard grades? How much worse is a wasted 1st-rounder than a missed 7th-round star, and is the model stable across draft classes?</p>`,
-        moto: `<p>Before modelling: is the job "PASS/FAIL" (classification) or "predict the lap time" (regression), sticker or risk score, and which mistake hurts more? Her risk score <em>is</em> a regression into [0,1]. For lap times, maybe transform the target (log, or km/h instead of seconds) if a few very slow outliers distort the fit.</p>`,
-        keyPoints: ['Regression matters for classification (probabilities).', 'Fewer design decisions: prediction vs. explainability, measure; maybe transform features/target.', 'Wrap-up: define the task, then the success measure (class weights, robustness).']
+        food: "<p>Before the taster starts, decide whether the job is \"label spoiled/fresh\" or \"estimate the portion weight\", and which mistake hurts more. For weights, maybe work on the log scale if a few banquet platters are huge.</p>",
+        football: "<p>Before building the draft model, decide between a yes/no starter call (classification) and a yards projection (regression), and between probabilities and hard grades. Then ask how much worse a wasted 1st-rounder is than a missed 7th-round star.</p>",
+        moto: "<p>Before modelling, decide between PASS/FAIL (classification) and lap-time prediction (regression); her risk score itself is a regression into [0,1]. For lap times, a transformed target (log) can tame a few very slow outliers.</p>",
+        keyPoints: ["Regression has fewer design decisions: prediction vs. explainability, performance measure.", "Transforming features or the target (log, say) can improve the fit."]
       },
       {
         id: 'tutorial',
@@ -1010,10 +1007,10 @@
 <p>(b) SST = Σ(y − ȳ)² ≈ 8106.1, SSR = Σ(ŷ − ȳ)² ≈ 7684.2, SSE = Σ(y − ŷ)² ≈ 421.9; check SST − (SSR + SSE) ≈ 0. Then:</p><div class="formula" data-label="Exercise 3 worked out (n = 31, p = 2)" data-tex="R^2 = 1 - \\frac{421.9}{8106.1} \\approx 0.95, \\qquad R^2_{adj} = 1 - \\frac{421.9}{8106.1}\\cdot\\frac{31 - 1}{31 - 2 - 1} \\approx 0.94">R² = 1 − 421.9/8106.1 ≈ 0.95; R²adj = 1 − (421.9/8106.1)·30/28 ≈ 0.94</div>
 <p>(c) Plot Volume vs. Girth coloured by Height with a fitted line.</p>
 <p>(d) The linear model performs well: Girth and Height are both significant and together explain 94.8% of the variance in volume; the fitted line closely follows the points.</p>`,
-        food: `<p>Exercise 1: the taster never bins a fresh dish (precision 1) but lets 1 in 3 spoiled dishes through (recall 2/3) — the worse error in a kitchen, so lower his threshold. Exercise 2 is the threshold dial: at 0.6 he catches 5 of 6 spoiled dishes without binning any fresh one.</p>`,
-        football: `<p>Exercise 1: every player the scouts called a starter became one (precision 1, no wasted picks), but they passed on a third of the eventual starters (recall 2/3). Exercise 2: at cut-off 0.6 you land 5 of 6 starters with zero wasted picks. Exercise 3: projecting a back's yards from two stats with 94.8% of the variation explained.</p>`,
-        moto: `<p>Exercise 1: the inspector never fails a safe bike (precision 1) but passes 1 in 3 unsafe bikes (recall 2/3) — the dangerous error, so make her stricter. Exercise 2: at θ = 0.6 she catches 5 of 6 unsafe bikes without failing a safe one. Exercise 3: predicting a number (like a lap time) from two measurements with 94.8% of the variation explained.</p>`,
-        keyPoints: ['Ex1: TP 4, FP 0, FN 2, TN 4 → acc 0.8, prec 1, rec 2/3, F1 0.8.', 'Ex2: θ = 0.5 → TP 6, FP 2, FN 0, TN 4; ROC points (5/6,1), (4/6,1), (2/6,1), (0,5/6), (0,2/6).', 'Ex3: R² ≈ 0.95, R²<sub>adj</sub> ≈ 0.94; SST = SSR + SSE.'],
+        food: "<p>In Exercise 1 the taster never bins a fresh dish (precision 1) but lets 1 in 3 spoiled dishes through (recall 2/3), so lower his threshold. In Exercise 2, at 0.6 he catches 5 of 6 spoiled dishes without binning any fresh one.</p>",
+        football: "<p>In Exercise 1 every player the scouts called a starter became one (precision 1), but they missed a third of the eventual starters (recall 2/3). At cut-off 0.6 (Exercise 2) you land 5 of 6 starters with zero wasted picks.</p>",
+        moto: "<p>In Exercise 1 the inspector never fails a safe bike (precision 1) but passes 1 in 3 unsafe bikes (recall 2/3), so make her stricter. At θ = 0.6 (Exercise 2) she catches 5 of 6 unsafe bikes without failing a safe one.</p>",
+        keyPoints: ["Ex1 (spam): acc 0.8, prec 1, rec 2/3, F1 0.8.", "Ex2 (flights): best θ = 0.6 gives tpr 5/6, fpr 0.", "Ex3 (trees): R² ≈ 0.95, R²<sub>adj</sub> ≈ 0.94; SST = SSR + SSE."],
         code: [
           { caption: 'Exercise 1', src: 'classification = c("spam", "valid", "valid", "valid", "valid",\n                   "spam", "spam", "valid", "spam", "valid")\nground_truth = c("spam", "valid", "spam", "valid", "valid",\n                 "spam", "spam", "valid", "spam", "spam")\nconv_mat = table(classification, ground_truth)\ntp = conv_mat[1,1]; fp = conv_mat[1,2]\nfn = conv_mat[2,1]; tn = conv_mat[2,2]\nacc  = (tp + tn)/sum(conv_mat)   # 0.8\nprec = tp/(tp + fp)              # 1\nrec  = tp/(tp + fn)              # 0.6666667\nF1   = 2 * (prec * rec)/(prec + rec)   # 0.8' },
           { caption: 'Exercise 2', src: 'library(tidyverse)\nflights <- data.frame(\n  flight = 1:12,\n  actual = c(1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0),\n  prob = c(0.92, 0.45, 0.78, 0.68, 0.57, 0.55,\n           0.80, 0.42, 0.55, 0.28, 0.68, 0.08))\npred_flights <- flights %>% mutate(pred = ifelse(prob >= 0.5, 1, 0))\ntable(factor(pred_flights$pred, levels = c(1, 0)),\n      factor(pred_flights$actual, levels = c(1, 0)))\nthre_pred_flights <- flights %>%\n  mutate(thre1 = ifelse(prob >= 0.1, 1, 0), thre3 = ifelse(prob >= 0.3, 1, 0),\n         thre5 = ifelse(prob >= 0.5, 1, 0), thre6 = ifelse(prob >= 0.6, 1, 0),\n         thre8 = ifelse(prob >= 0.8, 1, 0))\nroc_points <- tibble(threshold = c(0.1, 0.3, 0.5, 0.6, 0.8),\n                     fpr = c(5/6, 4/6, 2/6, 0, 0),\n                     tpr = c(1, 1, 1, 5/6, 2/6))\nroc_points %>% arrange(desc(threshold)) %>%\n  ggplot(aes(x = fpr, y = tpr)) + geom_point(size = 3) + geom_line() +\n  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +\n  scale_x_continuous(limits = c(0, 1)) + scale_y_continuous(limits = c(0, 1)) +\n  theme_minimal()' },

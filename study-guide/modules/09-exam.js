@@ -539,20 +539,19 @@
     title: 'Exam Prep: The Whole Course',
     short: 'Exam Prep',
     lecture: 'MDA_00–MDA_09 · Tutorials 00–08 · mlr3 cheat sheet',
-    summary: 'A synthesis of the entire course for the 90-minute written exam: the full ML pipeline on one page, every formula, every mlr3 function, comparison tables, the classic "A vs B" confusions and a recap of each tutorial sheet — plus a timed mock exam.',
+    summary: 'The whole course condensed for the 90-minute written exam: pipeline, formulas, mlr3 calls, comparisons, confusions and tutorial recaps.',
     goals: [
-      'Walk through the whole supervised-ML pipeline (task → learner → resampling → measure → benchmark → tuning → nested resampling → final model) and name the lecture, mlr3 call and formula of each stage.',
-      'Write down and apply every formula of the course from memory (confusion-matrix metrics, R², MSE/RMSE/MAE, Gini/entropy/impurity decrease, bootstrap 0.63, selection probabilities, EI, SH/HB budgets).',
-      'Read and debug mlr3 code: know what each sugar function returns and which arguments it needs.',
-      'Choose a resampling strategy, an HPO method and a learner for a described scenario and justify the choice.',
-      'Separate the classic look-alike concepts (parameter vs hyperparameter, inner vs outer loop, TPR vs precision, (μ+λ) vs (μ,λ), …).',
-      'Recall the key takeaway and code of every tutorial sheet 00–08.'
+      'Write and apply every formula from memory, as in tutorials 00–08.',
+      'Trace the pipeline stage by stage, with its lecture and mlr3 call.',
+      'Read mlr3 code: know what each sugar function returns.',
+      'Choose and justify resampling, HPO method and learner for a scenario.',
+      'Separate look-alikes: parameter vs hyperparameter, inner vs outer, recall vs precision.'
     ],
     bigIdea: {
-      plain: 'The course is one pipeline: task, learner + hyperparameters, honest error estimates by resampling, benchmarks, and tuning as black-box optimisation — kept in an inner loop so the outer loop stays honest.',
-      food: 'A restaurant kitchen: order ticket (task), recipe + oven settings (learner + hyperparameters), blind tastings (resampling), cook-off (benchmark), test batches (HPO) — and a critic who never tasted the test batches (nested resampling).',
-      football: 'An NFL front office: scouting question (task), scheme + pre-game settings (learner + hyperparameters), scrimmages (resampling), combine (benchmark), practice-week tweaks (tuning) — and Sunday games never used to design the plan (nested resampling).',
-      moto: 'A race workshop: job card (task), method + pre-session settings (learner + hyperparameters), test rides (resampling), shootout (benchmark), dyno sessions (HPO) — and race day on a track never used on the dyno (nested resampling).'
+      plain: 'One pipeline: task, learner + hyperparameters, resampling for honest estimates, benchmarks, and tuning as black-box optimisation inside an inner loop, keeping the outer loop honest.',
+      food: 'Order ticket (task), recipe + oven settings (learner + HPs), blind tastings (resampling), cook-off (benchmark), test batches (HPO), and an outside critic (nested resampling).',
+      football: 'An NFL front office: scouting question (task), scheme + pre-game settings (learner + HPs), scrimmages (resampling), combine (benchmark), practice-week tweaks (tuning), Sunday games (nested resampling).',
+      moto: 'A race workshop: job card (task), method + settings (learner + HPs), test rides (resampling), shootout (benchmark), dyno sessions (HPO), an untested track (nested resampling).'
     },
     sections: [
       /* ---------------- 1 ---------------- */
@@ -593,16 +592,11 @@
 </ul>
 <div class="trap">Before computing any classification metric: write down <b>which class is positive</b> and put the matrix in the slide's layout (rows = predicted, columns = true). Half the lost points in metric questions come from a transposed matrix.</div>
 <div class="note">🏰 <b>Dresden aside:</b> Exzellenzuniversität or not, the exam still lasts 90 minutes. Plan them.</div>`,
-        food: `<p>The exam is a <b>90-minute dinner service</b>: read the whole order list first, then send quick dishes (formula calculations) out before the slow braise (code, long explanations). Bonus points are the <b>dessert</b> — they only count once the main course passed. Last 10 minutes: taste every plate again (denominators). Where it breaks: a burned dish can be remade, an exam task cannot.</p>`,
-        moto: `<p>The exam is a <b>90-minute endurance race</b>: a <b>sighting lap</b> first (read every task), then bank the fast straights (formula calculations) before the technical chicanes (code, compare questions). Bonus points are <b>fastest-lap points</b> — they only count if you are classified at the finish (passed). Last 10 minutes = pit-lane inspection: denominators, positive class, units. Where it breaks: a lost position can be recovered later, a skipped task never comes back.</p>`,
-        football: `<p>You are the QB managing a <b>90-minute game clock</b>: pre-snap read of all tasks, then easy completions first (calculation questions) and long developing plays (code, compare questions) after. Bonus points are a two-point conversion — they only matter once you scored the touchdown (passed). The 2-minute drill at the end = re-check units and denominators.</p>`,
-        keyPoints: [
-          'Written exam, 90 minutes; register via Selma; materials/quizzes on OPAL.',
-          'Bonus points count only after you have passed the exam.',
-          'Lecture goal = correctly apply the ML pipeline to a new data set → expect application questions.',
-          'Always write the formula first, then the numbers; state which class is positive.'
-        ],
-        viz: [{ title: 'Plan your 90 minutes', caption: 'Drag the sliders: time per task after a read-through and a final check; weight high-point tasks more.', mount: vizTimePlanner }]
+        food: `<p>The exam is a <b>90-minute dinner service</b>: read the whole order list first, then send quick dishes (formula calculations) out before the slow braise (code, long explanations). Bonus points are the <b>dessert</b> — they only count once the main course passed.</p>`,
+        moto: `<p>The exam is a <b>90-minute endurance race</b>: a <b>sighting lap</b> first (read every task), then bank the fast straights (formula calculations) before the technical chicanes (code, compare questions). Bonus points are <b>fastest-lap points</b> — they only count if you are classified at the finish (passed).</p>`,
+        football: `<p>You are the QB managing a <b>90-minute game clock</b>: pre-snap read of all tasks, easy completions (calculation questions) first, long developing plays (code, compare questions) after. Bonus points are a two-point conversion — they only matter once you scored the touchdown (passed).</p>`,
+        keyPoints: ['Register via Selma; materials and bonus quizzes live on OPAL.', 'Expect application questions: compute metrics, read code, pick strategies.', 'Write the formula first, then the numbers; state the positive class.'],
+        viz: [{ title: 'Plan your 90 minutes', caption: 'Drag the sliders to budget read-through, tasks and a final check.', mount: vizTimePlanner }]
       },
 
       /* ---------------- 2 ---------------- */
@@ -635,26 +629,22 @@
 <li>assess plausibility — which features are used, are predictions feasible, communicate with domain experts, visualise</li>
 </ol></div>
 <div class="trap">Classic exam statement to evaluate: "I tuned on the whole data set with 5-fold CV and report the best CV error as my performance estimate." → Wrong: that number is optimistically biased (MDA_08: "the tuned model will likely be too optimistic … as we used the same data for tuning and testing"). Fix: nested resampling.</div>`,
-        food: `<p>One kitchen cast for the whole module: <b>order ticket</b> = task, <b>recipe + oven settings</b> = learner + hyperparameters, <b>the cook's learned know-how</b> = model parameters, <b>critic's scorecard</b> = measure. <b>Blind tastings</b> = resampling, <b>cook-off</b> = benchmark, <b>test batches</b> = tuning (inner loop). The <b>outside critic who never saw the test batches</b> = outer loop; the <b>signature dish</b> cooked from everything = final model.</p>`,
-        moto: `<p>One workshop cast: <b>job card</b> = task, <b>method + pre-session settings</b> = learner + hyperparameters, <b>trims the ECU learns on the dyno</b> = model parameters, <b>lap timer</b> = measure. <b>Test rides on unseen bikes</b> = resampling, <b>shootout</b> = benchmark, <b>dyno sessions</b> = tuning (inner loop), <b>race day on an untested track</b> = outer loop. Where it breaks: a real ECU keeps adapting while you ride; an mlr3 model is frozen after <code>$train()</code>.</p>`,
+        food: `<p>One kitchen cast: <b>order ticket</b> = task, <b>recipe + oven settings</b> = learner + hyperparameters, <b>the cook's learned know-how</b> = model parameters, <b>critic's scorecard</b> = measure. <b>Blind tastings</b> = resampling, <b>cook-off</b> = benchmark, <b>test batches</b> = tuning (inner loop), the <b>outside critic who never saw them</b> = outer loop, the <b>signature dish</b> = final model.</p>`,
+        moto: `<p>One workshop cast: <b>job card</b> = task, <b>method + pre-session settings</b> = learner + hyperparameters, <b>trims the ECU learns on the dyno</b> = model parameters, <b>lap timer</b> = measure. <b>Test rides on unseen bikes</b> = resampling, <b>shootout</b> = benchmark, <b>dyno sessions</b> = tuning (inner loop), <b>race day on an untested track</b> = outer loop.</p>`,
         football: `<p>One front-office cast: <b>scouting question</b> = task, <b>scheme + pre-game settings</b> = learner + hyperparameters, <b>tendencies learned from tape</b> = model parameters, <b>stat sheet</b> = measure. <b>Scrimmages vs unseen opponents</b> = resampling, <b>combine</b> = benchmark, <b>practice-week call-sheet tweaks</b> = tuning, <b>Sunday games</b> = outer loop, <b>regular-season playbook</b> = final model.</p>`,
-        keyPoints: [
-          'Pipeline: task → learner(+HPs) → train → predict → measure, inside resample/tune loops.',
-          'Resampling estimates performance; it does not produce the final model.',
-          'Tuning = inner loop; performance estimation of the tuned learner = outer loop.',
-          'Final model: train once on the full data (AutoTuner: tune + fit on all data).'
-        ],
+        keyPoints: ['Pipeline: task → learner (+HPs) → train → predict → measure.', 'Inner loop tunes; outer loop estimates the tuned learner\'s performance.', 'AutoTuner tunes, then fits on all data; fold models are discarded.'],
         code: [{ caption: 'The entire course in ~15 lines (vehicle task from MDA_05/06/08)', src: 'library(mlr3verse)\ntask = TaskClassif$new(id = "vehicle", df.veh, target = "Class")\nsearch_space = ps(cp = p_dbl(lower = 0.001, upper = 0.5),\n                  minsplit = p_int(lower = 1, upper = 10))\nat = auto_tuner(tuner = tnr("grid_search", resolution = 7L),\n                learner = lrn("classif.rpart", id = "auto rpart"),\n                resampling = rsmp("cv", folds = 3L),       # inner loop\n                measure = msr("classif.ce"),\n                search_space = search_space,\n                terminator = trm("evals", n_evals = 50))\ndesign = benchmark_grid(tasks = task,\n                        learners = list(lrn("classif.featureless"), lrn("classif.svm"), at),\n                        resamplings = rsmp("cv", folds = 5L))  # outer loop\nbmr = benchmark(design)\nbmr$aggregate()            # honest estimates\nautoplot(bmr)\nat$train(task)             # final model on ALL data' }],
-        viz: [{ title: 'Pipeline map — click a stage', caption: 'Click a stage for its lecture, key mlr3 call, key formula and a typical exam question; the analogy follows the lens.', mount: vizPipeline }]
+        viz: [{ title: 'Pipeline map — click a stage', caption: 'Click a stage for its lecture, mlr3 call, formula and typical exam question.', mount: vizPipeline }]
       },
 
       /* ---------------- 3 ---------------- */
       {
         id: 'formulas',
         title: 'Formula sheet (every formula of the course)',
-        tldr: 'Know each formula and what it conditions on: precision on the prediction, TPR/TNR/FPR on the truth; F1 ignores true negatives.',
+        tldr: 'Know what each formula conditions on: precision on the prediction (row), TPR/TNR/FPR on the truth (column).',
         check: { type: 'mc', q: 'Which measure does not use the true negatives (TN) at all?', options: ['Accuracy', 'TNR', 'FPR', 'F1'], answer: 3, explain: 'F1 = 2TP/(2TP+FP+FN); accuracy, TNR and FPR = FP/(FP+TN) all involve TN.' },
         html: `<p>Every formula of the course, grouped by lecture. Each card is one formula: <b>say its name out loud, cover it, write it down</b>, then compare. Exam habit: write the formula first, then the numbers.</p>
+<p><b>Groups:</b> A classification measures · B kNN &amp; distances · C regression &amp; loss · D trees · E resampling · F evolutionary optimisation · G hyperparameter optimisation.</p>
 <h4 class="fs-head">A · Classification measures — MDA_03 (Tutorial 02)</h4>
 <p>Confusion matrix layout on the slides: rows = predicted class ŷ, columns = true class y.</p>
 <table><tr><th></th><th>true positive</th><th>true negative</th></tr><tr><td>predicted positive</td><td>TP</td><td>FP</td></tr><tr><td>predicted negative</td><td>FN</td><td>TN</td></tr></table>
@@ -728,14 +718,14 @@
 <p>η = budget factor (2 = halving, 3 = recommended default), R = max budget relative to the minimum budget 1.</p>
 <p>Slide example η = 2, R = 8: brackets (budget, n) = {(1,8),(2,4),(4,2),(8,1)}, {(2,6),(4,3),(8,1)}, {(4,4),(8,2)}, {(8,4)} — each bracket uses 32 = (3+1)·8 units, total 4·32 = 128.</p>
 <div class="formula" data-label="Nested resampling cost" data-tex="\\#\\text{fits} = \\text{outer folds} \\times \\left(\\text{evals} \\times \\text{inner folds} + 1\\right)">#fits = outer folds × (evals × inner folds + 1)</div>`,
-        food: `<p>Your <b>recipe card box</b>. Precision = "of all plates I <em>sent out</em> as vegan, how many really were" (row, predicted); recall = "of all vegan orders that <em>came in</em>, how many got a vegan plate" (column, truth). Gini/entropy = how <b>mixed a bowl</b> is (only peas = 0). Hyperband = sip many sauces briefly, keep the best third, simmer those 3× longer.</p>`,
-        moto: `<p>The <b>torque-spec page</b>, read at a TÜV line where "positive" = <b>unsafe bike</b>: recall = share of unsafe bikes the inspector failed (column, truth); precision = share of <em>failed</em> bikes that were unsafe (row, prediction). Gini/entropy = how <b>mixed a parts bin</b> is (only M8 bolts = 0). Successive halving = <b>qualifying</b>: the slowest riders are knocked out, survivors ride longer. Where it breaks: an inspector uses judgement; formulas only count.</p>`,
-        football: `<p>The <b>analytics department's stat glossary</b>. Recall = "of all real blitzes, how many did the QB read pre-snap"; precision = "of all the times he <em>called</em> blitz, how often was it one"; FPR = false alarms among non-blitz snaps. R² = share of yardage variance explained beyond the league-average guess. Successive halving = rookie camp: many invitees get few reps, the bottom is cut weekly, survivors get more — Hyperband runs several such camps.</p>`,
-        keyPoints: ['Precision conditions on the prediction (row); TPR/TNR/FPR condition on the truth (column).', 'F1 = 2TP/(2TP+FP+FN) ignores TN; R² = 1 − SSRes/SSTot.', 'Gini = 1 − Σp²; entropy = −Σ p log₂ p.', 'Bootstrap ≈ 0.63 in-bag; SH budget (⌊log_η R⌋+1)·R, Hyperband (⌊log_η R⌋+1)²·R.'],
+        food: `<p>Your <b>recipe card box</b>: precision = "of all plates I <em>sent out</em> as vegan, how many really were" (row, predicted); recall = "of all vegan orders that <em>came in</em>, how many got a vegan plate" (column, truth). Gini/entropy = how <b>mixed a bowl</b> is (only peas = 0), and Hyperband = sip many sauces briefly, keep the best third, simmer those 3× longer.</p>`,
+        moto: `<p>The <b>torque-spec page</b> at a TÜV line where "positive" = <b>unsafe bike</b>: recall = share of unsafe bikes the inspector failed (column, truth); precision = share of <em>failed</em> bikes that were unsafe (row, prediction). Gini/entropy = how <b>mixed a parts bin</b> is (only M8 bolts = 0), and successive halving = <b>qualifying</b>: the slowest are knocked out, survivors ride longer.</p>`,
+        football: `<p>The <b>analytics department's stat glossary</b>: recall = "of all real blitzes, how many did the QB read pre-snap"; precision = "of all the times he <em>called</em> blitz, how often was it one"; FPR = false alarms among non-blitz snaps. Successive halving = rookie camp (many invitees get few reps, the bottom is cut weekly, survivors get more), and Hyperband runs several such camps.</p>`,
+        keyPoints: ['F1 = 2TP/(2TP+FP+FN) ignores TN; R² = 1 − SSRes/SSTot.', 'Gini = 1 − Σp²; entropy = −Σ p log₂ p.', 'Bootstrap ≈ 0.63 in-bag; SH budget (⌊log_η R⌋+1)·R, Hyperband (⌊log_η R⌋+1)²·R.'],
         viz: [
-          { title: 'Formula flash — fill the blank', caption: 'One part of a course formula is hidden — pick the missing piece; aim for 20/20.', mount: vizFormulaFlash },
-          { title: 'Confusion-matrix calculator', caption: 'Set TP/FP/FN/TN and every metric updates; start values = Tutorial 02 spam example (acc 0.8, prec 1, rec 0.67, F1 0.8).', mount: vizConfusion },
-          { title: 'Impurity-decrease calculator', caption: 'Set class counts in both children of a split; compare Gini, entropy, misclassification and the impurity decrease.', mount: vizImpurity }
+          { title: 'Confusion-matrix calculator', caption: 'Set TP/FP/FN/TN and watch every metric update (starts at the Tutorial 02 spam example).', mount: vizConfusion },
+          { title: 'Formula flash — fill the blank', caption: 'One part of a course formula is hidden; pick the missing piece.', mount: vizFormulaFlash },
+          { title: 'Impurity-decrease calculator', caption: 'Set class counts per child; compare Gini, entropy, misclassification and impurity decrease.', mount: vizImpurity }
         ]
       },
 
@@ -779,24 +769,19 @@
 <tr><td><code>as_learner(graph)</code></td><td>GraphLearner (usable like any learner; HPs prefixed, e.g. <code>regr.svm.cost</code>)</td><td>—</td><td>Tut 07</td></tr>
 </table>
 <div class="trap">mlr3 uses R6: methods mutate the object in place (<code>learner$train(task)</code> changes <code>learner</code>), and the <code>$</code> syntax replaces S3 <code>predict(model, newdata)</code>. Classic code-reading trap: <code>rsmp("holdout")</code> printed shows "Instantiated: FALSE" — only <code>$instantiate(task)</code> assigns rows.</div>`,
-        food: `<p>The <b>kitchen's station map</b>: <code>tsk()</code> = order ticket, <code>lrn()</code> = recipe card, <code>$train()</code> cooks, <code>$predict()</code> plates, <code>msr()</code> = critic's scorecard. <code>rsmp()</code> plans the tasting portions, <code>resample()</code> runs them, <code>benchmark()</code> is the cook-off. <code>ps()</code>/<code>to_tune()</code> mark the oven knobs, <code>trm()</code> is the timer, <code>tnr()</code> the knob-trying strategy, <code>auto_tuner()</code> a self-adjusting oven; <code>po()</code>/<code>%>>%</code> are prep stations before the stove.</p>`,
-        moto: `<p>The <b>tool wall of the race workshop</b>: <code>tsk()</code> = job card, <code>lrn()</code> = mechanic's method, <code>$train()</code> = dyno setup session, <code>msr()</code> = the gauge you read. <code>rsmp()</code> = test-ride schedule, <code>benchmark()</code> = shootout, <code>ps()</code>/<code>to_tune()</code> = adjusters that may turn, <code>trm()</code> = dyno-time budget, <code>tnr()</code> = search strategy, <code>auto_tuner()</code> = self-mapping ECU. Where it breaks: workshop tools rarely return objects — in mlr3 knowing <b>what each call returns</b> is half the exam.</p>`,
-        football: `<p>The <b>front-office org chart</b>: <code>tsk()</code> = scouting assignment, <code>lrn()</code> = scheme, <code>$train()</code> = training camp, <code>$predict()</code> = game day, <code>msr()</code> = the stat you grade on. <code>rsmp()</code> = scrimmage schedule, <code>benchmark()</code> = combine. <code>ps()</code> = adjustable settings, <code>trm()</code> = play clock for tuning, <code>tnr()</code> = how the coordinator searches the call sheet, <code>auto_tuner()</code> = a self-tuning coordinator, <code>po()</code> %>>% learner = conditioning staff before the scheme runs.</p>`,
-        keyPoints: [
-          'Sugar: tsk / lrn / msr / rsmp / trm / tnr / po / ppl (plural: tsks, lrns, msrs).',
-          'resample → ResampleResult; benchmark → BenchmarkResult; both have $score() and $aggregate().',
-          'ti() + tnr()$optimize() = tuning on fixed data; auto_tuner() inside resample() = nested resampling.',
-          'Graph via %>>%, then as_learner() to use it like a learner.'
-        ],
+        food: `<p>The <b>kitchen's station map</b>: <code>tsk()</code> = order ticket, <code>lrn()</code> = recipe card, <code>$train()</code> cooks, <code>$predict()</code> plates, <code>msr()</code> = critic's scorecard, <code>rsmp()</code>/<code>resample()</code> plan and run the tastings, <code>benchmark()</code> is the cook-off. <code>ps()</code>/<code>to_tune()</code> mark the oven knobs, <code>trm()</code> is the timer, <code>tnr()</code> the knob-trying strategy, <code>auto_tuner()</code> a self-adjusting oven; <code>po()</code>/<code>%>>%</code> are prep stations before the stove.</p>`,
+        moto: `<p>The <b>tool wall of the race workshop</b>: <code>tsk()</code> = job card, <code>lrn()</code> = mechanic's method, <code>$train()</code> = dyno setup session, <code>msr()</code> = the gauge you read, <code>rsmp()</code> = test-ride schedule, <code>benchmark()</code> = shootout. <code>ps()</code>/<code>to_tune()</code> = adjusters that may turn, <code>trm()</code> = dyno-time budget, <code>tnr()</code> = search strategy, <code>auto_tuner()</code> = self-mapping ECU — but unlike workshop tools, every mlr3 call <b>returns an object</b> you must know.</p>`,
+        football: `<p>The <b>front-office org chart</b>: <code>tsk()</code> = scouting assignment, <code>lrn()</code> = scheme, <code>$train()</code> = training camp, <code>$predict()</code> = game day, <code>msr()</code> = the stat you grade on, <code>rsmp()</code> = scrimmage schedule, <code>benchmark()</code> = combine. <code>ps()</code> = adjustable settings, <code>trm()</code> = play clock for tuning, <code>tnr()</code> = how the coordinator searches the call sheet, <code>auto_tuner()</code> = a self-tuning coordinator, <code>po()</code> %>>% learner = conditioning staff before the scheme runs.</p>`,
+        keyPoints: ['resample() → ResampleResult; benchmark() → BenchmarkResult; plurals tsks/lrns/msrs exist.', 'ti() + tnr()$optimize() tunes on fixed data; auto_tuner() in resample() = nested.', 'Build graphs with %>>%, then as_learner() to use them like a learner.'],
         code: [{ caption: 'Tutorial 07 — pipelines for kNN/SVM on penguins (NAs + factors)', src: 'task = tsk("penguins")\nresampling = rsmp("cv"); set.seed(0xC0FFEE); resampling$instantiate(task)\ngraph_svm = po("imputemedian") %>>% po("imputemode") %>>% po("encode") %>>% lrn("classif.svm")\nlearner_svm_gr = as_learner(graph_svm)\nrr_svm = resample(task, learner_svm_gr, resampling)\nrr_svm$aggregate()' }],
-        viz: [{ title: 'What does it return?', caption: 'Pick the object each random mlr3 call returns — return types are the key to code-reading questions.', mount: vizReturns }]
+        viz: [{ title: 'What does it return?', caption: 'Pick the object each random mlr3 call returns.', mount: vizReturns }]
       },
 
       /* ---------------- 5 ---------------- */
       {
         id: 'compare',
         title: 'Comparison tables: resampling, HPO methods, learners',
-        tldr: 'Match the method to the situation: avoid holdout on small data, pick the HPO method by search space and budget, and preprocess per learner needs.',
+        tldr: 'Match method to situation: no holdout on small data, HPO by search space and budget, preprocessing per learner.',
         check: { type: 'tf', q: 'kNN needs scaled features, whereas decision trees do not.', answer: true, explain: 'kNN uses distances, so feature scale matters; tree splits are invariant to scaling.' },
         html: `<p><b>Resampling strategies (MDA_06).</b></p>
 <table>
@@ -835,13 +820,13 @@
 <tr><td>Gradient boosting</td><td><code>regr.xgboost</code></td><td>low</td><td>no</td><td>eta, nrounds, max_depth</td><td>boosting of trees (Tut 08 BO example)</td></tr>
 </table>
 <div class="note">Other learners only <em>listed</em> in MDA_02/04: naive Bayes, discriminant analysis (LDA/QDA/RDA), perceptrons/neural networks, bagging & boosting. Multi-class from binary: one-vs-one (majority vote over pairwise classifiers) and one-vs-all (pick the most likely class).</div>`,
-        food: `<p><b>Resampling</b> = tasting formats: one big tasting (holdout), k rotating panels (CV), n spoonfuls with replacement (bootstrap). <b>HPO</b> = finding oven settings: every knob combination (grid), random twists (random search), a chef's mental taste model picking the next try (BO), quick sips with only the best simmered longer (SH/Hyperband). <b>Learners</b> = recipes: copy the nearest past dish (kNN, same units!), a yes/no flow-chart (tree), a linear seasoning formula (regression).</p>`,
-        moto: `<p><b>Resampling</b> = test-ride formats: one road test (holdout), k riders on k stretches (CV), n corners drawn with replacement (bootstrap). <b>HPO</b> = fuel-map search: dyno every combination (grid), random settings (random search), a lap-time <b>simulator</b> picking the next dyno run (BO with EI), qualifying cutting slow setups (SH/Hyperband). <b>Learners</b>: the k most similar bikes (kNN, comparable scales!), a fault-finding chart (tree). Where it breaks: real dyno runs are noisier than toy examples.</p>`,
-        football: `<p><b>Resampling</b> = scrimmage formats: one preseason game (holdout), a k-week rotation against the scout team (CV), re-drawn opponents with repeats (bootstrap). <b>HPO</b> = searching the call sheet: chart every combination (grid), random game plans (random search), an analytics model predicting the best untested play (BO with EI), rookie-camp cuts with growing reps (SH/Hyperband). <b>Learners</b>: the k most similar past players (kNN, comparable scales!), a yes/no decision chart (tree), a linear grading formula (regression).</p>`,
-        keyPoints: ['Small data: avoid holdout, few-fold CV and small-ratio subsampling.', 'Bootstrap ≈ 63.2 % unique obs. per training set; duplicates can hurt.', 'HPO: random > grid; CMA-ES cheap real-valued; GP-BO expensive; SMAC complex; Hyperband/BOHB with fidelities.', 'kNN: scaling, no NAs; trees: no scaling, handle NAs; SVM: encoded numeric features.'],
+        food: `<p><b>Resampling</b> = tasting formats: one big tasting (holdout), k rotating panels (CV), n spoonfuls with replacement (bootstrap); <b>learners</b> = recipes, e.g. copy the nearest past dish (kNN, same units!) or a yes/no flow-chart (tree). <b>HPO</b> = finding oven settings: every knob combination (grid), random twists (random search), a chef's mental taste model picking the next try (BO), quick sips with only the best simmered longer (SH/Hyperband).</p>`,
+        moto: `<p><b>Resampling</b> = test-ride formats: one road test (holdout), k riders on k stretches (CV), n corners drawn with replacement (bootstrap); <b>learners</b> = the k most similar bikes (kNN, comparable scales!) or a fault-finding chart (tree). <b>HPO</b> = fuel-map search: dyno every combination (grid), random settings (random search), a lap-time <b>simulator</b> picking the next dyno run (BO with EI), qualifying cutting slow setups (SH/Hyperband).</p>`,
+        football: `<p><b>Resampling</b> = scrimmage formats: one preseason game (holdout), a k-week rotation against the scout team (CV), re-drawn opponents with repeats (bootstrap); <b>learners</b> = the k most similar past players (kNN, comparable scales!) or a yes/no decision chart (tree). <b>HPO</b> = searching the call sheet: chart every combination (grid), random game plans (random search), an analytics model predicting the best untested play (BO with EI), rookie-camp cuts with growing reps (SH/Hyperband).</p>`,
+        keyPoints: ['Bootstrap ≈ 63.2 % unique obs. per training set; duplicates can hurt.', 'HPO: random > grid; CMA-ES cheap real-valued; GP-BO expensive; SMAC complex; Hyperband/BOHB with fidelities.', 'kNN: scaling, no NAs; trees: no scaling, handle NAs; SVM: encoded numeric features.'],
         viz: [
-          { title: 'Resampling by the numbers', caption: 'Pick n and a metric: compare model fits, unique training observations and tests per observation (Tutorial 05&06 Ex. 1).', mount: vizResampling },
-          { title: '"Which method would you choose?" decision helper', caption: 'Answer the scenario questions; the helper applies the slide recommendations (MDA_06, MDA_09).', mount: vizDecision }
+          { title: '"Which method would you choose?" decision helper', caption: 'Answer the scenario questions; the helper applies the MDA_06/MDA_09 recommendations.', mount: vizDecision },
+          { title: 'Resampling by the numbers', caption: 'Pick n and a metric: fits, unique training observations and tests per observation.', mount: vizResampling }
         ]
       },
 
@@ -878,18 +863,18 @@
 <tr><td><code>rsmp()</code></td><td><code>$instantiate()</code></td><td>Resampling description (task-independent) vs. instance with concrete row ids.</td></tr>
 <tr><td><code>ti()</code> + <code>$optimize()</code></td><td><code>auto_tuner()</code></td><td>Tunes once on given data (result optimistic if re-evaluated on the same data) vs. a learner that tunes itself whenever trained (nested when resampled).</td></tr>
 </table>`,
-        food: `<p><b>Parameter vs hyperparameter</b> = salt the cook learns by tasting vs oven temperature set beforehand. <b>Learner vs model</b> = recipe card vs today's dish; <b>inner vs outer</b> = test batches picking the oven setting vs the critic grading the menu. <b>Recall vs precision</b> = share of allergy guests served a safe plate vs share of "safe" plates that were. <b>(μ+λ) vs (μ,λ)</b> = best of old menu plus new trials vs new trials only.</p>`,
-        moto: `<p><b>Parameter vs hyperparameter</b> = fuel trims the ECU learns vs gearing fixed beforehand. <b>Learner vs model</b> = setup method vs today's set-up bike; <b>inner vs outer</b> = dyno sessions picking the map vs race day grading it. <b>Recall vs precision</b> = share of unsafe bikes the inspector failed vs share of failed bikes that were unsafe; <b>FNR</b> = unsafe bikes waved through. <b>(μ+λ) vs (μ,λ)</b> = best of old bikes plus prototypes vs prototypes only.</p>`,
-        football: `<p><b>Parameter vs hyperparameter</b> = film-learned tendencies vs pre-set tempo. <b>Learner vs model</b> = playbook template vs this week's game plan; <b>inner vs outer</b> = practice reps choosing the plan vs the Sunday game grading it. <b>Recall vs precision</b> = share of real blitzes the QB identified vs share of his blitz calls that were real; <b>FNR</b> = missed blitzes (sacks). <b>(μ+λ) vs (μ,λ)</b> = best of veterans and rookies stay vs every veteran cut.</p>`,
-        keyPoints: ['Parameters are learned; hyperparameters are set/tuned.', 'Inner loop selects, outer loop evaluates.', 'Precision = row (predicted), recall = column (truth).', 'Elitism only for (μ+λ); bootstrap = with replacement, subsampling = without.'],
-        viz: [{ title: 'Spot the difference', caption: 'Decide which side of the pair each one-line description fits (32 statements, shuffled).', mount: vizSpot }]
+        food: `<p><b>Parameter vs hyperparameter</b> = salt the cook learns by tasting vs oven temperature set beforehand; <b>learner vs model</b> = recipe card vs today's dish. <b>Inner vs outer</b> = test batches picking the oven setting vs the critic grading the menu, and <b>recall vs precision</b> = share of allergy guests served a safe plate vs share of "safe" plates that were.</p>`,
+        moto: `<p><b>Parameter vs hyperparameter</b> = fuel trims the ECU learns vs gearing fixed beforehand; <b>learner vs model</b> = setup method vs today's set-up bike. <b>Inner vs outer</b> = dyno sessions picking the map vs race day grading it, and <b>recall vs precision</b> = share of unsafe bikes the inspector failed vs share of failed bikes that were unsafe.</p>`,
+        football: `<p><b>Parameter vs hyperparameter</b> = film-learned tendencies vs pre-set tempo; <b>learner vs model</b> = playbook template vs this week's game plan. <b>Inner vs outer</b> = practice reps choosing the plan vs the Sunday game grading it, and <b>recall vs precision</b> = share of real blitzes the QB identified vs share of his blitz calls that were real.</p>`,
+        keyPoints: ['Parameters are learned; hyperparameters are set beforehand or tuned.', 'Inner loop selects, outer evaluates; precision = row, recall = column.', 'Elitism only for (μ+λ); bootstrap = with replacement, subsampling = without.'],
+        viz: [{ title: 'Spot the difference', caption: 'Decide which side of the pair each statement fits.', mount: vizSpot }]
       },
 
       /* ---------------- 7 ---------------- */
       {
         id: 'tutorials',
         title: 'Tutorial recap 00–08',
-        tldr: 'The tutorials apply each topic hands-on; know their key results, e.g. 10×10 CV on n = 100 trains each observation 90× and tests it 10×.',
+        tldr: 'Know each tutorial\'s key result, e.g. 10×10 CV on n = 100: each observation trained 90×, tested 10×.',
         check: { type: 'mc', q: 'Spam example: precision 1 and recall 0.67 (= 2/3). What is F1?', options: ['0.67', '0.8', '0.83', '1'], answer: 1, explain: 'F1 = 2·P·R/(P+R) = 2·1·(2/3)/(5/3) = 0.8.' },
         html: `<p><b>Tutorial 00 — Introduction (R, dplyr, ggplot2; mpg data).</b></p>
 <ul>
@@ -947,21 +932,16 @@
 <li><em>Takeaway:</em> multi-fidelity needs an explicit budget parameter; BO = surrogate + acquisition.</li>
 </ul>
 <div class="trap">Tutorial-based exam favourites: the 10×10 CV / LOO / bootstrap counting table; the EA by hand (fitness, selection probability, crossover, (μ+λ)); computing F1 from a 2×2 table; explaining why featureless has acc 0.70 but bacc 0.50.</div>`,
-        food: `<p>The tutorials are the <b>practical shifts</b> after each theory class. T00–T02: knife skills (dplyr/ggplot), copying the 3 most similar past dishes (kNN), grading plates with the critic's scorecard (metrics). T03–T06: a yes/no recipe flow-chart (trees), tasting panels and a recipe-evolution contest (resampling, EA). T07–T08: prep stations and a self-adjusting oven (pipelines, AutoTuner), quick-sip pre-tastings (Hyperband) and a predictive palate (BO).</p>`,
-        moto: `<p>The tutorials are the <b>apprentice's workshop shifts</b>. T00–T02: learning the tool wall (R, dplyr, ggplot), diagnosing by the 3 most similar bikes (kNN), reading the inspector's checklist and lap timer (metrics, SS, R²). T03–T06: a fault-finding flow-chart (trees, mlr3), test-ride schedules and evolving a setup over generations (resampling, EA). T07–T08: a prep bench and self-mapping ECU (pipelines, AutoTuner), qualifying knock-outs (Hyperband) and a lap-time simulator choosing the next dyno run (BO).</p>`,
-        football: `<p>The tutorials are the <b>practice weeks</b>. T00–T02: conditioning (R basics), comparing a prospect with his 3 most similar past players (kNN), grading film with the stat sheet (metrics). T03–T06: a 4th-down decision chart (trees, mlr3), scrimmage formats and a depth-chart evolution drill (resampling, EA). T07–T08: strength staff before the scheme and a self-tuning coordinator (pipelines, AutoTuner), rookie-camp cuts (Hyperband) and an analytics model suggesting the next play to test (BO).</p>`,
-        keyPoints: [
-          'T02: spam → acc 0.8, prec 1, rec 0.67, F1 0.8.',
-          'T05&06: 10×10 CV → 90×/10×; LOO → 99×/1×; bootstrap → ≈63 / ≈37.',
-          'T07: impute + encode inside a GraphLearner; AutoTuner with logscale = TRUE.',
-          'T08: Hyperband needs a budget parameter (subsample frac); BO = surrogate + acquisition + optimiser + loop.'
-        ],
+        food: `<p>The tutorials are the <b>practical shifts</b> after each theory class. Knife skills (dplyr/ggplot), copying the 3 most similar past dishes (kNN), grading plates (metrics), a yes/no recipe flow-chart (trees), tasting panels and a recipe-evolution contest (resampling, EA), then prep stations, a self-adjusting oven, quick-sip pre-tastings and a predictive palate (pipelines, AutoTuner, Hyperband, BO).</p>`,
+        moto: `<p>The tutorials are the <b>apprentice's workshop shifts</b>. Learning the tool wall (R, dplyr, ggplot), diagnosing by the 3 most similar bikes (kNN), reading the checklist and lap timer (metrics, SS, R²), a fault-finding flow-chart (trees, mlr3), test-ride schedules and evolving a setup (resampling, EA), then a prep bench, a self-mapping ECU, qualifying knock-outs and a lap-time simulator (pipelines, AutoTuner, Hyperband, BO).</p>`,
+        football: `<p>The tutorials are the <b>practice weeks</b> after each lecture. Conditioning (R basics), comparing a prospect with his 3 most similar past players (kNN), grading film (metrics), a 4th-down decision chart (trees, mlr3), scrimmage formats and a depth-chart evolution drill (resampling, EA), then strength staff before the scheme, a self-tuning coordinator, rookie-camp cuts and an analytics model suggesting the next play (pipelines, AutoTuner, Hyperband, BO).</p>`,
+        keyPoints: ['T02 spam: acc 0.8, prec 1, rec 0.67, F1 0.8.', 'T05&06: LOO → 99×/1×; bootstrap ×100 → ≈63 training / ≈37 test uses.', 'T07: impute + encode inside a GraphLearner; T08: Hyperband needs a budget parameter.'],
         code: [
           { caption: 'Tutorial 05&06 Ex. 2 — benchmark with probabilities, acc & bacc', src: 'task = tsk("german_credit")\nlearners = lrns(c("classif.rpart", "classif.ranger", "classif.kknn", "classif.featureless"),\n                predict_type = "prob")\nresampling = rsmp("bootstrap", repeats = 100)\nbmr = benchmark(benchmark_grid(task, learners, resampling))\nbmr$aggregate(msrs(list("classif.acc", "classif.bacc")))\nautoplot(bmr, measure = msr("classif.bacc"))' },
           { caption: 'Tutorial 07 Ex. 2 — AutoTuner with CMA-ES (inner holdout, log-scale search space)', src: 'search_space = ps(\n  regr.svm.cost  = p_dbl(lower = 1e-5, upper = 1e5, logscale = TRUE),\n  regr.svm.gamma = p_dbl(lower = 1e-5, upper = 1e5, logscale = TRUE))\nat_cmaes = AutoTuner$new(learner = svm_graph_learner, resampling = rsmp("holdout"),\n                         measure = msr("regr.rmse"), terminator = trm("evals", n_evals = 100),\n                         tuner = tnr("cmaes"), search_space = search_space)' },
           { caption: 'Tutorial 08 Ex. 1 — Hyperband with a subsample budget (sketch)', src: 'graph = po("subsample") %>>% ppl("robustify", task = task, learner = lrn("regr.rpart")) %>>% lrn("regr.rpart")\nglrn = as_learner(graph)\nsearch_space = ps(\n  regr.rpart.minsplit = p_int(2, 64, logscale = TRUE),\n  regr.rpart.cp       = p_dbl(1e-4, 1e-1, logscale = TRUE),\n  subsample.frac      = p_dbl(3^-3, 1, tags = "budget"))   # R = 27, s_max = 3 for eta = 3\ninstance = ti(task, glrn, rsmp("holdout"), msr("regr.rmse"), terminator = trm("none"), search_space = search_space)\ntnr("hyperband", eta = 3)$optimize(instance)\ninstance$result' }
         ],
-        viz: [{ title: 'Tutorial 05&06 Ex. 3 — run the bitstring EA', caption: 'Click bits to update fitness and selection probabilities, then run crossover (ind 1 × ind 3 after bit 3), one bit flip per child and (4+2)-selection.', mount: vizBitEA }]
+        viz: [{ title: 'Tutorial 05&06 Ex. 3 — run the bitstring EA', caption: 'Click bits to update fitness, then run crossover, mutation and (4+2)-selection.', mount: vizBitEA }]
       }
     ],
 

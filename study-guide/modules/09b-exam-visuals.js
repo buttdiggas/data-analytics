@@ -729,7 +729,7 @@
   const secCheat = {
     id: 'visual-cheatsheet',
     title: 'Visual cheat sheet: 12 pictures to know by heart',
-    tldr: 'Twelve key exam concepts as one picture each: if you can redraw these from memory, you can rebuild the formulas.',
+    tldr: 'Twelve exam concepts as one picture each: redraw them from memory and you can rebuild the formulas.',
     check: { type: 'mc', q: 'On the ROC poster, where is the ideal classifier and what is the random baseline?', options: ['Bottom-right; the x-axis', 'Top-left (0,1); the diagonal with AUC 0.5', 'Top-right (1,1); the y-axis', 'Center; AUC 1'], answer: 1,
       explain: 'Top-left means TPR = 1 and FPR = 0. The diagonal is random guessing (AUC 0.5).' },
     html: `<p>Pictures are easier to recall under exam pressure than paragraphs (<b>dual coding</b>: words + images are stored twice). Each poster below shows one concept the exam loves. Study routine:</p>
@@ -738,15 +738,16 @@
 <li>Compare, fix what you missed, and come back tomorrow (spacing).</li></ol>
 <p>Covered: confusion matrix, ROC/AUC, sums of squares, under/overfitting, tree anatomy, impurity curves, holdout/CV/bootstrap, the mlr3 object flow, the evolutionary loop, grid vs random search, nested resampling and successive halving.</p>
 <div class="note">Every picture is computed, not decorative: the impurity curves are the real formulas, the SS numbers come from a real least-squares fit, the bootstrap rows are real draws with replacement.</div>`,
-    food: '<p>Like the <b>plating photos taped above the pass</b> in a restaurant kitchen: a cook does not reread the recipe mid-service, one glance at the picture says which components go where. Redrawing a poster from memory = plating the dish without looking at the photo.</p>',
-    football: '<p>Like the <b>play diagrams on a QB\'s wristband</b>: under the play clock nobody reads paragraphs, the quarterback recognises the drawn formation and routes instantly. Redrawing a poster from memory = drawing the play on the whiteboard in the film room without the playbook.</p>',
-    keyPoints: ['One concept = one picture; redraw each from memory.', 'Confusion matrix columns → TPR/FPR, top row → precision.', 'Test error is U-shaped; training error only falls.', 'Trees = axis-parallel boxes; random search covers the important axis better.'],
+    food: '<p>Like the <b>plating photos taped above the pass</b>: mid-service a cook glances at the picture instead of rereading the recipe. Redrawing a poster from memory = plating without the photo, and saying its rule (which denominator?) out loud.</p>',
+    football: '<p>Like the <b>play diagrams on a QB\'s wristband</b>: under the play clock the quarterback recognises the drawn formation instantly, no paragraphs needed. Redrawing a poster from memory = drawing the play on the film-room whiteboard without the playbook.</p>',
+    moto: '<p>Like the <b>exploded-view diagrams on the workshop wall</b>: mid-job a mechanic glances at the drawing instead of reading the manual. Redrawing a poster from memory = reassembling the gearbox without the diagram, plus writing down the formula it stands for.</p>',
+    keyPoints: ['Confusion matrix: columns → TPR/FPR, top row → precision.', 'Test error is U-shaped; training error only falls.', 'Trees = axis-parallel boxes; random search covers the important axis better.'],
     viz: POSTERS
   };
   const secDrills = {
     id: 'visual-drills',
     title: 'Picture this: visual exam drills',
-    tldr: 'See a picture, name the concept: overfitting, better ROC, tree partitions, bootstrap, lower Gini, successive halving and more.',
+    tldr: 'See a picture, name the concept: overfitting, ROC, tree partitions, bootstrap, Gini, successive halving.',
     check: { type: 'tf', q: 'A partition made of axis-parallel rectangles is the typical fingerprint of a decision tree.', answer: true,
       explain: 'Each tree split uses one feature and one threshold, so all region borders are parallel to the axes.' },
     html: `<p>Exams often show a <b>plot or diagram</b> and ask you to interpret it. These ${DRILLS.length} picture questions train exactly that skill: look, decide, then read the explanation. Retrieval practice works best when you commit to an answer <em>before</em> checking.</p>
@@ -756,10 +757,11 @@
 <li><b>Trees</b>: only axis-parallel boundaries. <b>kNN with small k</b>: jagged islands.</li>
 <li><b>Bootstrap</b>: duplicates and out-of-bag observations. <b>CV</b>: each observation tested exactly once.</li>
 <li><b>Successive halving</b>: many short bars, then fewer and longer ones.</li></ul>`,
-    food: '<p>A <b>blind tasting</b>: you get the plate without the menu card and have to name the dish from what you see and taste. The more plates you identify, the faster you recognise them on exam day.</p>',
-    football: '<p><b>Film-room quiz</b>: the coach freezes the tape on a formation and you have to call it (Cover 2 or Cover 3? blitz or not?) from the picture alone before he unpauses.</p>',
+    food: '<p>A <b>blind tasting</b>: name the dish from the plate alone, without the menu card. Jagged islands of flavour = small-k kNN, neat rectangular portions = a tree, a sauce reduced in rounds = successive halving.</p>',
+    football: '<p><b>Film-room quiz</b>: the coach freezes the tape on a formation and you call it (Cover 2 or Cover 3, blitz or not) before he unpauses. Same here: freeze-frame of a plot, you call "overfitting", "bootstrap" or "better ROC" before reading the explanation.</p>',
+    moto: '<p><b>Diagnosis by photo</b>: the senior mechanic shows a worn tyre or spark plug and you name the cause before he tells you. Here the worn parts are plots: a curve hitting every point = overfitting, duplicates + never-picked items = bootstrap, many short sessions then a few long ones = successive halving.</p>',
     keyPoints: ['Commit to an answer before reading the feedback.', 'Look for fingerprints: rectangles = tree, duplicates + OOB = bootstrap.', 'Closer to top-left = better ROC; U-shape = test error.'],
-    viz: [{ title: 'Picture drill: name what you see', caption: `${DRILLS.length} picture questions: pick an answer, read the explanation, go on; the score counts this session only.`, mount: mountDrills }]
+    viz: [{ title: 'Picture drill: name what you see', caption: `${DRILLS.length} picture questions; the score counts this session only.`, mount: mountDrills }]
   };
 
 
@@ -1169,34 +1171,26 @@
 <p><b>Planning rule:</b> priority = weight × error rate.</p>
 <ul><li>A heavy topic you already master needs only spaced review.</li><li>A heavy topic with a red bar gets today's slot.</li><li>Re-run the quiz with "missed only" after revising.</li></ul>
 <div class="note">The chart counts pages, not points. MDA_00 (organisation) and the R tutorial are excluded; combined tutorial sheets (03&04, 05&06) are split evenly between their two lectures.</div>`,
-    food: '<p>Like <b>planning a week of prep in a restaurant</b>: the topic-weight chart is the <b>sales report</b>, the weak-spot chart the list of <b>plates sent back</b>. Practise the big seller that keeps coming back — high sales × high return rate. Where it breaks: sales are known exactly; the exam\'s point split is only estimated from page counts.</p>',
-    football: '<p><b>Self-scouting film week</b>: the topic-weight chart is the <b>play-call frequency report</b> (what the exam runs most, estimated from the course\'s own tape), the weak-spot chart your <b>missed-assignment report</b>. A coverage you face every series and keep busting gets the most reps. Where it breaks: tendencies come from real games; page counts are only a proxy for exam questions.</p>',
-    moto: '<p><b>Pre-season planning in the race workshop</b>: the topic-weight chart is the <b>track map counting each corner type</b> (estimated from the course pages), the weak-spot chart your <b>sector-time analysis</b>. Train the corner type that is both frequent and slow for you: frequency × time lost. Where it breaks: circuit layouts are known; the exam\'s question mix is only estimated.</p>',
-    keyPoints: ['Pages per lecture are a proxy, not an official weighting.', 'Priority = topic weight × your own error rate.', 'The weak-spot chart reads the guide\'s local quiz history (read-only).', 'After revising, re-quiz the missed questions only.'],
+    food: '<p>Like <b>planning a week of prep in a restaurant</b>: the topic-weight chart is the <b>sales report</b>, the weak-spot chart the list of <b>plates sent back</b>. Practise the big seller that keeps coming back, but remember the exam\'s "sales" are only estimated from page counts.</p>',
+    football: '<p><b>Self-scouting film week</b>: the topic-weight chart is the <b>play-call frequency report</b>, the weak-spot chart your <b>missed-assignment report</b>. The coverage you face every series and keep busting gets the most reps, though page counts only estimate what the exam will run.</p>',
+    moto: '<p><b>Pre-season planning in the race workshop</b>: the topic-weight chart is the <b>track map counting each corner type</b>, the weak-spot chart your <b>sector-time analysis</b>. Train corners that are both frequent and slow for you, though the exam\'s layout is only estimated from page counts.</p>',
+    keyPoints: ['Page counts are a proxy, not an official point weighting.', 'Priority = topic weight × your own error rate.', 'After revising, re-quiz only the questions you missed.'],
     viz: [
-      { title: 'Topic weight: course pages per lecture', caption: 'Slide pages (+ tutorial-solution pages) per lecture, counted from the PDFs; top 3 highlighted, hover a bar for exact numbers.', mount: mountWeight },
-      { title: 'My weak spots (from your quiz history)', caption: 'Error rate per module or exam-quiz topic from this browser\'s progress store; shows example data until you have answered some questions.', mount: mountWeak }
+      { title: 'Topic weight: course pages per lecture', caption: 'Slide + tutorial-solution pages per lecture, counted from the PDFs; hover for exact numbers.', mount: mountWeight },
+      { title: 'My weak spots (from your quiz history)', caption: 'Your error rate per module from this browser\'s quiz history (example data until you answer).', mount: mountWeak }
     ]
   };
-
-  /* lens analogies for the two picture sections (moto added, food/football extended) */
-  secCheat.food = '<p>Like the <b>plating photos taped above the pass</b>: mid-service a cook glances at the picture instead of rereading the recipe. Each poster = one plating photo; redrawing it from memory = plating without the photo. Where it breaks: a photo shows one dish; a poster also encodes a rule (such as which denominator) that you must say out loud.</p>';
-  secCheat.football = '<p>Like the <b>play diagrams on a QB\'s wristband</b>: under the play clock nobody reads paragraphs, the quarterback recognises the drawn formation instantly. Each poster = one wristband card (confusion matrix = "called blitz / no blitz" against "was blitz / wasn\'t"). Redrawing a poster from memory = drawing the play on the film-room whiteboard without the playbook.</p>';
-  secCheat.moto = '<p>Like the <b>exploded-view diagrams on the workshop wall</b>: mid-job a mechanic glances at the drawing instead of reading the manual. Each poster = one exploded view (confusion matrix = the inspection sheet\'s four boxes, successive halving = qualifying knock-outs). Redrawing a poster from memory = reassembling the gearbox without the diagram. Where it breaks: a diagram shows parts; an exam poster also stands for a formula you must write down.</p>';
-  secDrills.food = '<p>A <b>blind tasting</b>: you get the plate without the menu card and name the dish from what you see — jagged islands of flavour = small-k kNN, neat rectangular portions = a tree, a sauce reduced in rounds = successive halving. The more plates you identify, the faster you recognise them on exam day.</p>';
-  secDrills.football = '<p><b>Film-room quiz</b>: the coach freezes the tape on a formation and you call it (Cover 2 or Cover 3, blitz or not) before he unpauses. Same here: freeze-frame of a plot, you call "overfitting", "bootstrap" or "better ROC" before reading the explanation.</p>';
-  secDrills.moto = '<p><b>Diagnosis by photo</b>: the senior mechanic shows a worn tyre or spark plug and you name the cause before he tells you. Here the "worn parts" are plots: a curve that hits every point = overfitting, duplicates + never-picked items = bootstrap, many short sessions then a few long ones = successive halving. Commit to the diagnosis first, then check.</p>';
 
   if (!m.sections.some(s => s.id === 'visual-cheatsheet')) {
     m.sections.splice(1, 0, secFocus, secCheat, secDrills);
     m.quiz = (m.quiz || []).concat(QUIZ);
     m.flashcards = (m.flashcards || []).concat(CARDS);
     const addViz = (sid, v) => { const sec = m.sections.find(s => s.id === sid); if (sec) sec.viz = (sec.viz || []).concat(v); };
-    addViz('pipeline', { title: 'The whole ML pipeline in one picture (your lens world)', caption: 'The whole pipeline drawn as kitchen, gridiron or workshop — switch the lens to redraw, click a station or step through.', mount: mountPipeScene });
-    addViz('formulas', { title: 'Confusion matrix of real items', caption: 'Each cell shows the actual items: picture = true state, row = decision (rows = predicted, columns = truth, slide layout); metrics recompute below.', mount: mountCMScene });
+    addViz('pipeline', { title: 'The whole ML pipeline in one picture (your lens world)', caption: 'The pipeline as kitchen, gridiron or workshop; switch lens to redraw, click or step through.', mount: mountPipeScene });
+    addViz('formulas', { title: 'Confusion matrix of real items', caption: 'Each cell shows the real items (rows = predicted, columns = truth); metrics recompute below.', mount: mountCMScene });
     addViz('compare', [
-      { title: 'HPO methods side by side (radar)', caption: 'Pick up to three methods; five properties from the comparison table, scored 0–3 — no method wins every axis.', mount: mountRadar },
-      { title: 'Which HPO method? — the decision path', caption: 'Click a question to flip yes/no; the highlighted path ends at the MDA_09 recommendation (questions follow your lens).', mount: mountDecisionScene }
+      { title: 'HPO methods side by side (radar)', caption: 'Compare up to three HPO methods on five properties scored 0–3.', mount: mountRadar },
+      { title: 'Which HPO method? — the decision path', caption: 'Flip yes/no answers; the path ends at the MDA_09 recommendation.', mount: mountDecisionScene }
     ]);
   }
 })();

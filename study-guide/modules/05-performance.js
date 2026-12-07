@@ -675,27 +675,25 @@
     title: 'Performance Assessment & Resampling',
     short: 'Resampling',
     lecture: 'MDA_06 · Tutorial 05&06 (Ex. 1–2)',
-    summary: 'How good is a model on data it has never seen? Training error lies (too optimistic), so we estimate the generalization error with holdout, k-fold CV, LOO, repeated CV, bootstrap or subsampling — and compare learners fairly with mlr3 benchmark().',
+    summary: 'Training error lies, so estimate generalization error by resampling (holdout, CV, LOO, bootstrap, subsampling) and benchmark learners fairly in mlr3.',
     goals: [
-      'Explain why the apparent (resubstitution/training) error is too optimistic and what the generalization error is.',
-      'Recognise under- vs overfitting on a train/test error curve and relate it to model complexity.',
-      'Describe holdout, k-fold CV, LOO, repeated CV, bootstrap and subsampling — incl. their sizes, counts and pros/cons.',
-      'Derive the 63.2 % / 36.8 % bootstrap rule from 1 − (1 − 1/n)ⁿ → 1 − e⁻¹.',
-      'Write mlr3 code: rsmp(), $instantiate(), resample(), $aggregate(), $score(), benchmark_grid(), benchmark(), autoplot().',
-      'Design a fair benchmark incl. a featureless baseline and interpret acc vs balanced accuracy.',
-      'Know that resampling only assesses — the final model is trained on the complete data.'
+      'Explain why apparent error is optimistic and what generalization error is.',
+      'Read under- vs overfitting from a train/test error curve.',
+      'Compare holdout, k-fold CV, LOO, repeated CV, bootstrap, subsampling: sizes, counts, pros/cons.',
+      'Derive the 63.2 % bootstrap rule from (1 − 1/n)ⁿ → 1/e.',
+      'Run resample()/benchmark() with a featureless baseline; refit final model on all data.'
     ],
     bigIdea: {
-      plain: 'Never grade a model on the data it learned from: repeatedly hide part of the data, train on the rest, test on the hidden part, and average.',
+      plain: 'Never grade a model on its training data: repeatedly hide part, train on the rest, test on the hidden part, and average.',
       food: 'No apprentice grades their own dish: guests who did not watch the cooking taste it in rotation, and the average verdict counts.',
-      football: 'Judge a QB not by practice completion % but on games he was not coached on: rotate which games are film and which are the test, then average.',
-      moto: 'Never judge a new engine map on the dyno run it was tuned on: rotate which track days are for tuning and which are for timing, and average the lap-time misses.'
+      football: 'Judge a QB on games he was not coached on, not practice completion %: rotate film and test games, then average.',
+      moto: 'Never judge an engine map on the dyno run it was tuned on: rotate tuning and timing track days, then average the misses.'
     },
     sections: [
       {
         id: 'surrogate',
         title: 'Surrogate models for real-world problems',
-        tldr: 'A surrogate is a cheap approximation of an expensive real problem, so its reliability and accuracy must be validated systematically.',
+        tldr: 'A surrogate is a cheap approximation of an expensive real problem, so validate its reliability and accuracy systematically.',
         check: { type: 'tf', q: 'Because a surrogate model is cheap to query, its optimum can be trusted as the optimum of the real problem.', answer: false, explain: 'A surrogate only approximates the real problem: it can be biased, uncertain or point to an incorrect optimum. That is why it must be validated.' },
         html: `<p>Real-world problems are often <b>very complex</b> and <b>expensive to evaluate</b> (a crash simulation, a field experiment, a traffic-flow simulation). So we fit a <b>surrogate</b> (= <b>meta-model</b>), e.g. a classification or regression model, that is cheap to query.</p>
 <p>But a surrogate can only <b>approximate</b> the original problem. Possible side effects:</p>
@@ -703,15 +701,15 @@
 <p>Therefore: <b>validate the model's reliability and accuracy systematically</b>.</p>
 <p>Reference on the slide: Bischl, Mersmann, Trautmann &amp; Weihs (2012), <em>Resampling Methods for Meta-Model Validation with Recommendations for Evolutionary Computation</em>, Evolutionary Computation 20(2).</p>
 <div class="note">🏰 <b>Dresden aside:</b> Testing on your training data is like letting the Exzellenzuniversität grade its own application. Use a held-out test set.</div>`,
-        food: `<p>Real problem = Saturday's full dining room, too expensive to experiment on. <b>Surrogate</b> = the apprentice's <b>recipe card</b>, a cheap predictor of guest ratings. It can be biased (always too salty), uncertain, or name the wrong "best dish" — so the school validates the card first.</p>`,
-        football: `<p>Real problem = <b>Sunday games</b>: only 17 a season, each expensive. <b>Surrogate</b> = the analytics model predicting yards per play call. It can be biased (overrates deep shots), uncertain, or pick the wrong "optimal" 4th-down call — so the front office validates it before game day.</p>`,
-        moto: `<p>Real problem = a <b>full race weekend</b>, too expensive for trying every engine map. <b>Surrogate</b> = the workshop's <b>dyno model</b> predicting lap times: it can be <b>biased</b> (reads 5 hp high), <b>uncertain</b> (±1 s) or crown an <b>incorrect optimum</b>, so check it against real laps. <em>Where it breaks:</em> a dyno is a machine, a surrogate a fitted statistical model.</p>`,
-        keyPoints: ['Surrogate = meta-model = cheap approximation of an expensive real-world function.', 'Side effects: bias, large confidence intervals, incorrect optimum.', 'Hence: systematically validate reliability and accuracy.']
+        food: `<p>Real problem = Saturday's full dining room; <b>surrogate</b> = the apprentice's cheap <b>recipe card</b> predicting guest ratings. It can be biased (always too salty), uncertain, or name the wrong "best dish", so the school validates the card first.</p>`,
+        football: `<p>Real problem = only 17 expensive <b>Sunday games</b>; <b>surrogate</b> = the analytics model predicting yards per play call. It can be biased (overrates deep shots), uncertain, or pick the wrong "optimal" 4th-down call, so the front office validates it before game day.</p>`,
+        moto: `<p>Real problem = a costly <b>race weekend</b>; <b>surrogate</b> = the workshop's <b>dyno model</b> predicting lap times. It can be <b>biased</b> (reads 5 hp high), <b>uncertain</b> (±1 s) or crown an <b>incorrect optimum</b>, so check it against real laps.</p>`,
+        keyPoints: ['Surrogate = meta-model, e.g. a classification or regression model.', 'Side effects: bias, large confidence intervals, incorrect optimum.']
       },
       {
         id: 'error-rates',
         title: 'True error rate vs. empirical error rate',
-        tldr: 'The true error rate is what we want but is unknown; the empirical error rate estimates it and approaches it as n grows.',
+        tldr: 'The true error rate is unknown; the empirical error rate estimates it and converges to it as n → ∞.',
         check: { type: 'mc', q: 'What happens to the empirical error rate as the number of observations n → ∞?', options: ['It converges to the true error rate', 'It converges to 0', 'It always exceeds the true error rate', 'It becomes meaningless'], answer: 0, explain: 'The empirical error rate (1/n) Σ error(obs i) is an estimate of the true error rate and converges to it for n → ∞.' },
         html: `<p>We actually want a model's <b>true error rate</b> — its error on the whole (infinite) population. It is <b>usually unknown</b>. Ideally the training data perfectly represents the underlying distribution of all data.</p>
 <p>The <b>empirical error rate</b> is the average error per observation on the data we have:</p>
@@ -719,15 +717,15 @@
 <p>For large data sets (<b>n → ∞</b>) we assume: <b>empirical error rate → true error rate</b>.</p>
 <div class="formula" data-label="Large-sample assumption" data-tex="\\text{empirical error rate} \\;\\xrightarrow{\\;n \\to \\infty\\;}\\; \\text{true error rate}">empirical error rate → true error rate (n → ∞)</div>
 <p> The central question: <em>how can we estimate a model's error in a reasonable way?</em></p>`,
-        food: `<p><b>True error rate</b> = how much <em>every possible guest, ever</em> would dislike the dish — unknowable. <b>Empirical error rate</b> = the complaint share among the guests actually served. Two complaints from three guests say little; 200 from 1 000 say a lot (n → ∞).</p>`,
-        football: `<p><b>True error rate</b> = a QB's interception rate over infinitely many games. <b>Empirical error rate</b> = INTs per attempt in the games actually played. Over a long career (n → ∞) it converges to the true rate; after one game it is noise.</p>`,
-        moto: `<p><b>True error rate</b> = the engine map's lap-time miss over <em>every lap ever ridden</em> — unknowable. <b>Empirical error rate</b> = the average miss over the laps in your data logger. Ten laps are noisy; thousands across a season (n → ∞) settle on the true value.</p>`,
-        keyPoints: ['True error rate: what we want, usually unknown.', 'Empirical error rate = (1/n) Σ error(obs i).', 'n → ∞: empirical → true error rate.']
+        food: `<p><b>True error rate</b> = how much every possible guest, ever, would dislike the dish (unknowable); <b>empirical error rate</b> = the complaint share among guests actually served. Two complaints from three guests say little; 200 from 1 000 say a lot (n → ∞).</p>`,
+        football: `<p><b>True error rate</b> = a QB's interception rate over infinitely many games; <b>empirical error rate</b> = INTs per attempt in the games actually played. Over a long career (n → ∞) it converges to the true rate; after one game it is noise.</p>`,
+        moto: `<p><b>True error rate</b> = the map's lap-time miss over every lap ever ridden (unknowable); <b>empirical error rate</b> = the average miss over the laps in your data logger. Ten laps are noisy; thousands across a season (n → ∞) settle on the true value.</p>`,
+        keyPoints: ['Empirical error rate = (1/n) Σ error(obs i).', 'Ideal: training data perfectly represents the underlying distribution.']
       },
       {
         id: 'notation',
         title: 'Notation & fitness function vs. surrogate model',
-        tldr: 'f is the true, unknown fitness function; the surrogate f̂ approximates it, and a loss L compares y_i with the prediction ŷ_i.',
+        tldr: 'f is the true, unknown fitness function; the surrogate f̂ approximates it, and a loss L(y_i, ŷ_i) measures the miss.',
         check: { type: 'mc', q: 'In this notation, what is f̂?', options: ['The true (unknown) fitness function', 'The surrogate model approximating f', 'The loss function', 'The test set'], answer: 1, explain: 'f is the unknown true function; f̂ is the fitted surrogate that approximates it.' },
         html: `<p>Data set <b>Z</b> with n rows: target column Y and p features X:</p>
 <div class="formula" data-label="Data set Z and one observation z_i" data-tex="Z = \\begin{pmatrix} Y_1 & X_{11} & \\cdots & X_{1p} \\\\ \\vdots & \\vdots & \\ddots & \\vdots \\\\ Y_n & X_{n1} & \\cdots & X_{np} \\end{pmatrix}, \\qquad z_i = (y_i, x_{i1}, \\dots, x_{ip})">Z = ( Y<sub>1</sub> X<sub>11</sub> … X<sub>1p</sub> ; … ; Y<sub>n</sub> X<sub>n1</sub> … X<sub>np</sub> ), &nbsp; one observation (row): z<sub>i</sub> = (y<sub>i</sub>, x<sub>i1</sub>, …, x<sub>ip</sub>)</div>
@@ -739,15 +737,15 @@
 <p>Resampling notation (next sections): training set <b>Z<sub>train</sub><sup>(i)</sup></b> (in the figure: D<sup>(i)</sup><sub>Train</sub>) and test set <b>Z<sub>test</sub><sup>(i)</sup> = Z \\ Z<sub>train</sub><sup>(i)</sup></b> (D<sup>(i)</sup><sub>Test</sub>) of fold i; the trained model of fold i is f̂<sup>(i)</sup>, its loss L<sup>(i)</sup>.</p>
 <div class="formula" data-label="Test set = complement of the training set" data-tex="Z_{\\text{test}}^{(i)} = Z \\setminus Z_{\\text{train}}^{(i)}">Z<sub>test</sub><sup>(i)</sup> = Z \\ Z<sub>train</sub><sup>(i)</sup></div>
 <div class="note">Example: y = (3, 5, 2), ŷ = (2, 5, 4) ⇒ mse = (1² + 0² + 2²)/3 = 5/3 ≈ 1.67.</div>`,
-        food: `<p>Z = the exam logbook: row z<sub>i</sub> is one guest with rating y<sub>i</sub> and ingredient amounts x<sub>i1</sub>…x<sub>ip</sub>. <b>f</b> = the guests' true, hidden taste; <b>f̂</b> = the apprentice's recipe card predicting ŷ. <b>Loss</b> = the miss; MSE squares it, so a 3-star miss hurts 9× as much as a 1-star miss.</p>`,
-        football: `<p>Z = the play-by-play log: each row is one play with yards gained y<sub>i</sub> and situation features (down, distance, formation). <b>f</b> = the true, unknowable "football physics"; <b>f̂</b> = the analytics model's prediction ŷ. <b>MSE</b> punishes a 20-yard miss 400× as hard as a 1-yard miss.</p>`,
-        moto: `<p>Z = the <b>data-logger export</b>: row z<sub>i</sub> is one lap with lap time y<sub>i</sub> and settings x<sub>i1</sub>…x<sub>ip</sub> (ignition advance, fuel trim, tyre temperature). <b>f</b> = the real physics turning settings into a lap time; <b>f̂</b> = the tuner's model predicting ŷ. <b>MSE</b> squares the miss: 2 seconds off counts <b>4×</b> as much as 1 second.</p>`,
-        keyPoints: ['z_i = (y_i, x_i1, …, x_ip) is one row of Z.', 'f = true (unknown) fitness function; f̂ = surrogate approximating it.', 'Loss L(y_i, ŷ_i); regression example mse = (1/n) Σ (y_i − ŷ_i)².', 'Z_test^(i) = Z \\ Z_train^(i) (complement).']
+        food: `<p>Z = the exam logbook (row z<sub>i</sub> = one guest's rating y<sub>i</sub> and ingredient amounts), <b>f</b> = the guests' hidden true taste, <b>f̂</b> = the apprentice's recipe card predicting ŷ. <b>Loss</b> = the miss; MSE squares it, so a 3-star miss hurts 9× as much as a 1-star miss.</p>`,
+        football: `<p>Z = the play-by-play log (row = one play: yards y<sub>i</sub> plus down, distance, formation), <b>f</b> = the unknowable true "football physics", <b>f̂</b> = the analytics model's prediction ŷ. <b>MSE</b> punishes a 20-yard miss 400× as hard as a 1-yard miss.</p>`,
+        moto: `<p>Z = the <b>data-logger export</b> (row z<sub>i</sub> = one lap: time y<sub>i</sub> plus settings like ignition advance and fuel trim), <b>f</b> = the real physics, <b>f̂</b> = the tuner's model predicting ŷ. <b>MSE</b> squares the miss: 2 seconds off counts <b>4×</b> as much as 1 second.</p>`,
+        keyPoints: ['z_i = (y_i, x_i1, …, x_ip) is one row of Z.', 'Regression loss: mse = (1/n) Σ (y_i − ŷ_i)².', 'Z_test^(i) = Z \\ Z_train^(i) (complement).']
       },
       {
         id: 'apparent-error',
         title: 'Why training error is optimistic (apparent error)',
-        tldr: 'Training and assessing on the same data (apparent error) is too optimistic; estimate the generalization error on data not used for training.',
+        tldr: 'Training and assessing on the same data (apparent error) is too optimistic; measure generalization error on unseen data.',
         check: { type: 'tf', q: '1-NN reaches 0 training error, which shows that the apparent error is a good estimate of generalization error.', answer: false, explain: '1-NN memorises the training data, so its 0 apparent error is purely optimistic. Generalization error must be measured on data not used for training.' },
         html: `<p>Models learn the structure of their data set <b>as well as possible</b> ⇒ danger of <b>overfitting</b> (adapting too well to the given data).</p>
 <p><b>Apparent error</b> (= <b>resubstitution error</b>): the loss measured when the <b>same data set is used for training and assessing</b> a model. It is <b>usually too optimistic</b>.</p>
@@ -759,11 +757,11 @@
 <p>Two options to get test data:</p>
 <ol><li>if possible, use a <b>second data set as test data</b>;</li><li>otherwise perform <b>resampling</b>: repeatedly split the given data into <b>disjoint</b> training and test sets.</li></ol>
 <div class="trap">"1-NN has 0 % training error, so it is the best model" — wrong. Resubstitution error says nothing about generalization.</div>`,
-        food: `<p>Training error = <b>the apprentice tasting their own dish</b> — of course they love it. A 1-NN apprentice re-serves each guest's remembered plate: perfect score, zero insight into new guests. The <b>generalization error</b> comes from guests who were not in the kitchen.</p>`,
-        football: `<p>Training error = <b>judging a QB by his practice completion %</b> against a scout team running plays he has seen all week. 1-NN is the QB who memorised every practice rep: 100 % in practice. <b>Generalization error</b> = his grade on Sunday against a defense he did not script.</p>`,
-        moto: `<p>Training error = <b>judging the engine map on the dyno run it was tuned on</b>. A 1-NN "map" just <b>replays the recorded dyno curve</b>: zero error there, no clue about another day. <b>Generalization error</b> = the miss on a track it was never tuned on. <em>Where it breaks:</em> a real tuner knows physics; 1-NN only knows its stored rows.</p>`,
-        keyPoints: ['Apparent error = resubstitution error = train and assess on the same data.', 'Too optimistic; 1-NN gives 0 training error.', 'Generalization error = performance on data not used for training.', 'Estimate it with a second data set or resampling (disjoint train/test splits).'],
-        viz: [{ title: 'Lens visual: the memoriser vs the generaliser', caption: 'Switch the learner: the memoriser (1-NN) has apparent error 0 but stumbles on new items, while the generaliser (5-NN) is steadier.', mount: el => vizSceneOverfit(el) }]
+        food: `<p>Training error = <b>the apprentice tasting their own dish</b>: of course they love it. A 1-NN apprentice re-serves each guest's remembered plate (perfect score, zero insight); the <b>generalization error</b> comes from guests who were not in the kitchen.</p>`,
+        football: `<p>Training error = <b>judging a QB by his practice completion %</b> against a scout team running plays he saw all week. 1-NN is the QB who memorised every rep (100 % in practice); <b>generalization error</b> = his grade on Sunday against a defense he did not script.</p>`,
+        moto: `<p>Training error = <b>judging the engine map on the dyno run it was tuned on</b>. A 1-NN "map" just replays the recorded curve (zero error there, no clue elsewhere); <b>generalization error</b> = the miss on a track it was never tuned on.</p>`,
+        keyPoints: ['Apparent error = resubstitution error.', 'Example: 1-NN always reaches 0 training error.', 'Test data: a second data set, or resampling (disjoint splits).'],
+        viz: [{ title: 'Lens visual: the memoriser vs the generaliser', caption: 'The memoriser (1-NN) has apparent error 0 but stumbles on new items; the generaliser (5-NN) is steadier.', mount: el => vizSceneOverfit(el) }]
       },
       {
         id: 'under-over',
@@ -776,16 +774,16 @@
 <li>Left of the minimum: <b>underfitting</b> (model too simple, high error everywhere). Right of it: <b>overfitting</b> (model fits the noise of the training data; gap between train and test grows).</li></ul>
 <p>The widget below does the same with polynomial regression: real least-squares fits of degree 0–12 to 15 noisy points of sin(2πx), evaluated on 300 fresh test points.</p>
 <div class="trap">For kNN, complexity <em>increases</em> as k <em>decreases</em> — the slide's axis runs 15 → 0. Large k = underfitting, k = 1 = overfitting.</div>`,
-        food: `<p><b>Underfitting</b> = an apprentice whose only rule is "add salt": bland for every guest, in class and outside. <b>Overfitting</b> = <b>a chef who memorised one critic's preferences</b>: that critic scores 10/10, every new guest frowns. Sweet spot = a recipe that pleases tasters the chef never met.</p>`,
-        football: `<p><b>Underfitting</b> = a playbook with one run play up the middle — fails in practice and on Sunday. <b>Overfitting</b> = <b>a game plan tuned to beat exactly one opponent</b> that falls apart against everyone else. Sweet spot = the plan that wins against teams not on this week's film.</p>`,
-        moto: `<p><b>Underfitting</b> = <b>one flat fuel map for every rpm</b>: rough on the dyno <em>and</em> on the road. <b>Overfitting</b> = <b>a map tuned to one track on one cold morning</b>: perfect there, pinging everywhere else — it learned the morning's noise. Model complexity = the number of map cells the tuner may adjust.</p>`,
-        keyPoints: ['Training error decreases monotonically with complexity.', 'Test error is U-shaped: underfitting left, overfitting right.', 'kNN: small k = complex; k = 1 → training error 0.', 'Choose complexity by (estimated) test error, never training error.'],
-        viz: [{ title: 'Polynomial degree slider: training vs test error', caption: 'Drag the degree: training MSE only falls, test MSE (log scale) is U-shaped; "New data set" shifts the best degree a bit.', mount: el => vizOverfit(el) }]
+        food: `<p><b>Underfitting</b> = an apprentice whose only rule is "add salt" (bland for everyone); <b>overfitting</b> = <b>a chef who memorised one critic's preferences</b> (10/10 from that critic, frowns from new guests). The sweet spot is a recipe that pleases tasters the chef never met.</p>`,
+        football: `<p><b>Underfitting</b> = a playbook with one run play up the middle; <b>overfitting</b> = <b>a game plan tuned to beat exactly one opponent</b> that falls apart against everyone else. The sweet spot wins against teams not on this week's film.</p>`,
+        moto: `<p><b>Underfitting</b> = <b>one flat fuel map for every rpm</b>; <b>overfitting</b> = <b>a map tuned to one track on one cold morning</b> that pings everywhere else, because it learned that morning's noise. Model complexity = the number of map cells the tuner may adjust.</p>`,
+        keyPoints: ['Left of the test minimum: underfitting; right: overfitting (train–test gap grows).', 'kNN: small k = complex; k = 1 → training error 0.'],
+        viz: [{ title: 'Polynomial degree slider: training vs test error', caption: 'Training MSE only falls as the degree grows, while test MSE (log scale) is U-shaped.', mount: el => vizOverfit(el) }]
       },
       {
         id: 'holdout',
         title: 'Holdout',
-        tldr: 'Holdout uses a single random train/test split: simple, but the estimate has high variance and needs a large data set.',
+        tldr: 'Holdout uses one random train/test split: simple, but its estimate has high variance and needs a large data set.',
         check: { type: 'mc', q: 'What is the main weakness of a single holdout split?', options: ['It can only be used for regression', 'It always trains on 100 % of the data', 'It requires fitting k models', 'Its estimate depends heavily on the random split'], answer: 3, explain: 'With only one split, the estimate varies strongly with which observations land in the test set, so its variance is high.' },
         html: `<p><b>Holdout</b>: split the data set <b>exactly once</b> into two parts:</p>
 <ul><li><b>training data</b> for training ("fitting") the model,</li><li><b>test data</b> to evaluate/assess the model's quality (the "holdout").</li></ul>
@@ -801,16 +799,16 @@
 <li><b>too much</b> training data ⇒ almost <b>nothing remains for testing</b> (noisy estimate);</li>
 <li>too little ⇒ the model is worse than the final one (<b>pessimistic bias</b>);</li></ul></li>
 <li>very effective alternative: <b>resampling</b>.</li></ul>`,
-        food: `<p>Holdout = <b>one guest panel tastes</b>: the apprentice practises on 80 % of the guests, one fixed table of the other 20 % grades. If that table is all chili-lovers, the grade is a fluke (high variance). A bigger test table leaves fewer guests to learn from.</p>`,
-        football: `<p>Holdout = <b>one preseason game</b>: study film from most games, judge the QB on a single held-out game. A soft defense makes him an All-Pro, the league's best pass rush a backup — high variance. Holding out more games leaves less film to prepare with.</p>`,
-        moto: `<p>Holdout = <b>one test track</b>: the map is built from 80 % of the logged sessions and timed once on the other 20 %. Tailwind that day and it looks brilliant, drizzle and it looks awful — <b>high variance</b>. More test sessions leave fewer laps to tune on (pessimistic); fewer rest the verdict on a handful of laps.</p>`,
-        keyPoints: ['One random split; train on 50–90 %: rsmp("holdout", ratio = 4/5).', 'Sensitive to the split → high variance of the estimate.', 'Needs a large data set.', 'Too much training data → too little to test; too little → pessimistic estimate.'],
-        viz: [{ title: 'Holdout variance: 50 random holdout splits vs 50 × 10-fold CV', caption: 'Simulated data: holdout estimates of the same kNN spread far wider than 10-fold CV ones; raise the ratio and the spread grows.', mount: el => vizHoldoutVar(el) }]
+        food: `<p>Holdout = <b>one guest panel tastes</b>: the apprentice practises on 80 % of the guests while one fixed table of the other 20 % grades. If that table is all chili-lovers the grade is a fluke (high variance), and a bigger table leaves fewer guests to learn from.</p>`,
+        football: `<p>Holdout = <b>one preseason game</b>: study film from most games, judge the QB on a single held-out game. A soft defense makes him an All-Pro, the league's best pass rush a backup (high variance), and holding out more games leaves less film.</p>`,
+        moto: `<p>Holdout = <b>one test track</b>: build the map from 80 % of the logged sessions and time it once on the other 20 %. Tailwind that day and it looks brilliant, drizzle and it looks awful: <b>high variance</b>.</p>`,
+        keyPoints: ['Train on 50–90 %: rsmp("holdout", ratio = 4/5).', 'Too much training data → noisy test; too little → pessimistic bias.', 'Training data should resemble data the model will meet in future.'],
+        viz: [{ title: 'Holdout variance: 50 random holdout splits vs 50 × 10-fold CV', caption: 'Holdout estimates spread far wider than 10-fold CV ones, and more so as the ratio rises.', mount: el => vizHoldoutVar(el) }]
       },
       {
         id: 'resampling-concept',
         title: 'Basic concept of resampling',
-        tldr: 'Resampling repeatedly trains on one part and tests on the disjoint rest, then aggregates the per-iteration losses, usually by the mean.',
+        tldr: 'Resampling repeatedly trains on one part, tests on the disjoint rest, and aggregates the per-iteration losses, usually by mean.',
         check: { type: 'tf', q: 'Within one resampling iteration, the training and test sets may share observations.', answer: false, explain: 'The test set is the complement of the training set, Z_test^(i) = Z \\ Z_train^(i), so they are disjoint.' },
         html: `<ol><li>Draw k training data sets Z<sub>train</sub><sup>(1)</sup>, …, Z<sub>train</sub><sup>(k)</sup> from Z.</li>
 <li>The corresponding test set follows straightforwardly: <b>Z<sub>test</sub><sup>(i)</sup> = Z \\ Z<sub>train</sub><sup>(i)</sup></b>.</li>
@@ -826,17 +824,17 @@
 <ul><li>helps to assess model quality when the data set is <b>too small for simple holdout</b>;</li>
 <li>the training set should <b>not be much smaller</b> than the original data set (else we train with much less information than the final model);</li>
 <li>quality of the resampling error depends on: <b>selection</b> of training and test data, <b>size</b> of training and test sets (relative to the original), <b>number of folds</b> (train-test splits), <b>similarity</b> of training, test and original data.</li></ul>`,
-        food: `<p>Resampling = <b>several tasting rounds</b>: in each, some guests watch the apprentice cook (training), the others taste blind (test). Each round's average complaint score is L<sup>(i)</sup>; the exam grade ρ is the mean over rounds. Tasters never watched that round's cooking.</p>`,
-        football: `<p>Resampling = <b>several film/test cycles</b>: study some games (training), grade the QB on the others (test), record the grade L<sup>(i)</sup>. The season evaluation is the mean of the cycle grades. A cycle's test games are never in that cycle's film.</p>`,
-        moto: `<p>Resampling = <b>several tune-then-time rounds</b>: in round i the mechanic tunes on some laps (Z<sub>train</sub><sup>(i)</sup>), the inspector times the rest (Z<sub>test</sub><sup>(i)</sup>) and notes the miss L<sup>(i)</sup>. The verdict ρ is the mean over rounds. A lap tuned on is never timed in the same round — and don't tune on a tiny slice of laps.</p>`,
-        keyPoints: ['Z_test^(i) = Z \\ Z_train^(i): disjoint.', 'Per fold: train → predict test → average loss L^(i).', 'Aggregate the fold losses (usually arithmetic mean).', 'Quality depends on selection, sizes, number of folds, similarity of sets.'],
-        viz: [{ title: 'Resampling visualiser (n = 20 observations)', caption: 'Rows = iterations, columns = observations: switch strategies and check how often each observation is tested (CV exactly once, bootstrap OOB ≈ 36 %).', mount: el => vizResampling(el) },
-          { title: 'Learning curve: why the training set should not be much smaller than n', caption: 'Simulated 5-NN: markers show how many rows each strategy trains on; the further left, the more pessimistic its error estimate.', mount: el => vizLearningCurve(el) }]
+        food: `<p>Resampling = <b>several tasting rounds</b>: in each, some guests watch the apprentice cook (training) and the others taste blind (test). Each round's average complaint score is L<sup>(i)</sup>, and the exam grade ρ is the mean over rounds.</p>`,
+        football: `<p>Resampling = <b>several film/test cycles</b>: study some games (training), grade the QB on the others (test), record the grade L<sup>(i)</sup>. The season evaluation is the mean of the cycle grades; a cycle's test games are never in its film.</p>`,
+        moto: `<p>Resampling = <b>several tune-then-time rounds</b>: in round i the mechanic tunes on some laps (Z<sub>train</sub><sup>(i)</sup>) and the inspector times the rest, noting the miss L<sup>(i)</sup>. The verdict ρ is the mean over rounds.</p>`,
+        keyPoints: ['Z_test^(i) = Z \\ Z_train^(i).', 'Training sets should not be much smaller than n.', 'Quality depends on selection, set sizes, number of folds, similarity.'],
+        viz: [{ title: 'Resampling visualiser (n = 20 observations)', caption: 'Switch strategies and count how often each observation is tested (CV exactly once, bootstrap OOB ≈ 36 %).', mount: el => vizResampling(el) },
+          { title: 'Learning curve: why the training set should not be much smaller than n', caption: 'The fewer rows a strategy trains on (further left), the more pessimistic its error estimate.', mount: el => vizLearningCurve(el) }]
       },
       {
         id: 'kfold',
         title: 'k-fold cross-validation & the number of folds',
-        tldr: 'k-fold CV splits the data into k blocks; each block is the test set exactly once while the other k − 1 blocks train.',
+        tldr: 'k-fold CV: k random blocks, each the test set exactly once while the other k − 1 train.',
         check: { type: 'mc', q: 'In 5-fold CV, how often is each observation in a test set?', options: ['Exactly once', 'Exactly 4 times', 'It depends on the random draw', 'Exactly 5 times'], answer: 0, explain: 'Each of the 5 blocks is the test set exactly once, so each observation is tested once (and trained on 4 times).' },
         html: `<ul><li>Split data <b>randomly</b> into <b>k blocks</b> of (roughly) equal size.</li>
 <li>Create <b>k training-test splits</b> (called <b>folds</b>).</li>
@@ -847,19 +845,19 @@
 <div class="formula" data-label="k-fold CV estimate = fold average" data-tex="\\widehat{\\mathrm{GE}}_{\\text{CV}} = \\frac{1}{k} \\sum_{i=1}^{k} L^{(i)}\\big(y_{\\text{test}}^{(i)}, \\hat{f}^{(i)}(x_{\\text{test}}^{(i)})\\big)">CV estimate = (1/k) Σ<sub>i=1</sub><sup>k</sup> L<sup>(i)</sup></div>
 <p><b>Remarks on the number of folds</b>: most common choices are <b>k = 5</b>, <b>k = 10</b> and <b>k = n</b> (= "LOO"). The ideal k depends on the <b>structure of the data</b>, e.g. <b>daily data: k = 7</b> (one block per weekday), <b>monthly data: k = 12</b>.</p>
 <div class="note">Larger k ⇒ training sets closer to n (less pessimistic) but more model fits (more compute) and fold test sets get tiny.</div>`,
-        food: `<p>k-fold CV = <b>every guest table tastes in rotation</b>. With 5 tables, round 1 lets table 1 taste blind while tables 2–5 train the apprentice, and so on. After 5 rounds every guest judged exactly once and helped train 4 times; a weekly menu suggests 7 tables.</p>`,
-        football: `<p>k-fold CV = <b>rotating which games are film and which are the test</b>. Split the season into 5 blocks; each block is the test exactly once while the other 4 are film. With k = 17 (LOO) you hold out one game at a time.</p>`,
-        moto: `<p>k-fold CV = <b>rotating tuning and test tracks</b>. With laps from 5 tracks: tune on 4, time on the fifth, rotate until <b>every track was the test exactly once</b>; the CV verdict is the mean of the 5 misses. <em>Where it breaks:</em> real CV blocks are random, not one track each — that would be a different (grouped) scheme.</p>`,
-        keyPoints: ['k blocks, each test exactly once; train on k − 1 blocks.', 'rsmp("cv", folds = 5).', 'Common: k = 5, 10, n (LOO).', 'Data structure: daily → k = 7, monthly → k = 12.'],
+        food: `<p>k-fold CV = <b>every guest table tastes in rotation</b>: with 5 tables, table 1 tastes blind while tables 2–5 train the apprentice, then the next table takes its turn. After 5 rounds every guest judged exactly once and helped train 4 times.</p>`,
+        football: `<p>k-fold CV = <b>rotating which games are film and which are the test</b>: split the season into 5 blocks, each the test exactly once while the other 4 are film. With k = 17 (LOO) you hold out one game at a time.</p>`,
+        moto: `<p>k-fold CV = <b>rotating tuning and test tracks</b>: tune on 4 tracks, time on the fifth, and rotate until every track was the test exactly once. The CV verdict is the mean of the 5 misses (real CV blocks are random, though, not one track each).</p>`,
+        keyPoints: ['rsmp("cv", folds = 5); estimate = mean of the k fold losses.', 'Common k: 5, 10, n (LOO); daily data 7, monthly 12.', 'Larger k: less pessimistic, but more fits and tiny test folds.'],
         viz: [
-          { title: 'Lens visual: k-fold CV as rotating rounds', caption: 'Press "Next round": the test group rotates through all 4 groups, and the CV estimate is the mean of the four losses L(i).', mount: el => vizSceneCV(el) },
-          { title: 'Bias and variance of the CV estimate vs number of folds', caption: 'Simulation (30 data sets × 6 fold counts): the diamonds (bias) move toward 0 as k grows, while the cost rises to k model fits.', mount: el => vizFoldK(el) }
+          { title: 'Lens visual: k-fold CV as rotating rounds', caption: 'The test group rotates through all 4 groups; the CV estimate is the mean of the four losses L(i).', mount: el => vizSceneCV(el) },
+          { title: 'Bias and variance of the CV estimate vs number of folds', caption: 'As k grows the bias (diamonds) shrinks toward 0, while the cost rises to k model fits.', mount: el => vizFoldK(el) }
         ]
       },
       {
         id: 'cv-variants',
         title: 'Special CV variants: LOO and repeated CV',
-        tldr: 'LOO is CV with k = n and is deterministic; repeated CV reruns k-fold with new fold assignments and aggregates over all iterations.',
+        tldr: 'LOO is CV with k = n (deterministic); repeated CV reruns k-fold with new fold assignments and aggregates everything.',
         check: { type: 'mc', q: 'How many train/test iterations does rsmp("repeated_cv", repeats = 5, folds = 10) produce?', options: ['10', '15', '50', '5'], answer: 2, explain: 'Each of the 5 repetitions runs a full 10-fold CV, so 5 × 10 = 50 iterations.' },
         html: `<p><b>Leave-one-out (LOO) CV</b></p>
 <ul><li>every observation is a block of its own (k = n);</li><li>given a data set, LOO is <b>deterministic</b> (no randomness in the split);</li><li><b>computationally expensive</b>: fitting <b>n models</b> on <b>n − 1</b> observations each.</li></ul>
@@ -879,13 +877,13 @@
 <div class="note">Stratified CV (keeping class proportions equal in every fold) is not on the slides; in mlr3 it is done via the task's <code>stratum</code> column role, not via a separate rsmp key.</div>`,
         food: `<p><b>LOO</b> = every guest gets a private blind tasting while all others trained the apprentice: n cooking sessions, but no luck in the seating. <b>Repeated CV</b> = rerun the table rotation 5 times with reshuffled seating and average everything, so one bad seating plan cannot decide the grade.</p>`,
         football: `<p><b>LOO</b> = grade the QB on each game after preparing with the film of all others — 17 evaluations, fully determined by the schedule. <b>Repeated CV</b> = redo the 5-block rotation with reshuffled blocks and average across replications and blocks, so no lucky block of soft defenses carries the grade.</p>`,
-        moto: `<p><b>LOO</b> = <b>every lap is the test lap once</b>: tune on the other n − 1, time that one, repeat n times — deterministic but n tuning sessions, and fragile if a lap was special or the tuner is stochastic. <b>Repeated CV</b> = <b>reshuffle the laps into 10 blocks</b>, rerun the rotation 5 times and average all 50 verdicts.</p>`,
-        keyPoints: ['LOO: k = n, deterministic, n fits on n − 1 obs; rsmp("loo").', 'Repeated CV: new fold assignment per repetition; aggregate over reps and folds.', 'rsmp("repeated_cv", repeats = 5, folds = 10) → 50 iterations.', 'n = 100, 10×10 CV: each obs trained 90×, tested 10×.']
+        moto: `<p><b>LOO</b> = <b>every lap is the test lap once</b>: tune on the other n − 1 and time that one, n times — deterministic but costly. <b>Repeated CV</b> = <b>reshuffle the laps into 10 blocks</b>, rerun the rotation 5 times and average all 50 verdicts.</p>`,
+        keyPoints: ['LOO: n fits on n − 1 obs each; rsmp("loo").', 'rsmp("repeated_cv", repeats = 5, folds = 10) → 50 iterations.', 'n = 100, 10×10 CV: each obs trained 90×, tested 10×.']
       },
       {
         id: 'bootstrap',
         title: 'Bootstrap sampling (e0-bootstrap) & the 63.2 % rule',
-        tldr: 'Bootstrap draws n observations with replacement; about 63.2 % are unique in-bag, and the ≈ 36.8 % out-of-bag observations form the test set.',
+        tldr: 'Bootstrap draws n observations with replacement: ≈ 63.2 % unique ones train (in-bag), the ≈ 36.8 % out-of-bag test.',
         check: { type: 'mc', q: 'For large n, the probability that an observation is never drawn into a bootstrap sample is about', options: ['0.63', '0.5', '0.37', '0.1'], answer: 2, explain: '(1 − 1/n)^n → 1/e ≈ 0.37; these out-of-bag observations are the test set.' },
         html: `<ul><li>Also known as <b>e0-bootstrap</b>.</li><li>Create <b>B</b> training-test splits.</li>
 <li>Each split: draw <b>randomly with replacement n observations</b> from the original data (size n).</li>
@@ -897,12 +895,12 @@
 <div class="formula" data-label="In-bag probability — the 63.2 % rule" data-tex="P(i \\text{ in-bag at least once}) = 1 - \\left(1 - \\frac{1}{n}\\right)^{n} \\;\\xrightarrow{\\;n \\to \\infty\\;}\\; 1 - \\frac{1}{e} \\approx 0.63">P(i in-bag at least once) = 1 − (1 − 1/n)<sup>n</sup> &nbsp;→&nbsp; 1 − e<sup>−1</sup> ≈ 0.63</div>
 <p>So asymptotically <b>≈ 63.2 %</b> of the original observations end up (at least once) in a fold's training set and <b>≈ 36.8 %</b> are OOB. Already for n = 10: 0.9<sup>10</sup> ≈ 0.35; n = 100: ≈ 0.37.</p>
 <div class="trap">The in-bag sample has n rows, not 0.63·n — it contains duplicates. "63.2 %" refers to <em>unique</em> observations.</div>`,
-        food: `<p>Bootstrap = <b>drawing tasters with replacement</b>: draw n names from the hat of n regulars, putting each back. Mrs. Müller may be drawn three times (her taste counts triple) and about 37 % are never drawn. Those undrawn regulars are the blind test panel (OOB).</p>`,
-        football: `<p>Bootstrap = <b>resampling games with replacement</b>: build a 17-game "season" by drawing from the 17 real games with replacement. Week 3 may appear twice, and about 6 of 17 games (≈ 37 %) never appear. The QB is coached on the drawn games and graded on the undrawn (OOB) ones.</p>`,
-        moto: `<p>Bootstrap = <b>resampling laps with replacement</b>: pull n lap numbers from a helmet, <b>putting each slip back</b>. Lap 7 may be pulled three times, about <b>36.8 % are never pulled</b> — those <b>OOB laps</b> are the test; repeat B = 200 times. <em>Where it breaks:</em> you can't ride the same lap twice; duplicates are just copied log rows.</p>`,
-        keyPoints: ['Draw n with replacement → in-bag (train); rest → OOB (test).', 'P(never drawn) = (1 − 1/n)^n → 1/e ≈ 0.37.', '≈ 63.2 % unique observations in-bag.', 'rsmp("bootstrap", repeats = 200).'],
-        viz: [{ title: 'Bootstrap probability: (1 − 1/n)ⁿ → 1/e', caption: 'Move n: the OOB probability climbs from 0 (n = 1) through 0.25 (n = 2) and quickly settles at ≈ 0.37.', mount: el => vizBootProb(el) },
-          { title: 'Lens visual: drawing with replacement — stacks and leftovers', caption: 'Draw 8 items with replacement: duplicates stack in-bag, never-drawn items are the OOB test set, averaging (7/8)⁸ ≈ 34.4 % (→ 36.8 % for large n).', mount: el => vizSceneBoot(el) }]
+        food: `<p>Bootstrap = <b>drawing tasters with replacement</b>: draw n names from the hat of n regulars, putting each back. Frau Müller may be drawn three times while about 37 % are never drawn, and those undrawn regulars are the blind test panel (OOB).</p>`,
+        football: `<p>Bootstrap = <b>resampling games with replacement</b>: build a 17-game "season" by drawing from the 17 real games, putting each back. Week 3 may appear twice and about 6 of 17 games (≈ 37 %) never appear; the QB is graded on those undrawn (OOB) games.</p>`,
+        moto: `<p>Bootstrap = <b>resampling laps with replacement</b>: pull n lap numbers from a helmet, putting each slip back, B = 200 times. Lap 7 may be pulled three times while about <b>36.8 % are never pulled</b>, and those <b>OOB laps</b> are the test.</p>`,
+        keyPoints: ['P(never drawn) = (1 − 1/n)^n → 1/e ≈ 0.37.', 'In-bag has n rows incl. duplicates; also called e0-bootstrap.', 'rsmp("bootstrap", repeats = 200).'],
+        viz: [{ title: 'Bootstrap probability: (1 − 1/n)ⁿ → 1/e', caption: 'The OOB probability climbs from 0 (n = 1) through 0.25 (n = 2) and quickly settles at ≈ 0.37.', mount: el => vizBootProb(el) },
+          { title: 'Lens visual: drawing with replacement — stacks and leftovers', caption: 'Duplicates stack in-bag; never-drawn items form the OOB test set, on average (7/8)⁸ ≈ 34.4 % (→ 36.8 % for large n).', mount: el => vizSceneBoot(el) }]
       },
       {
         id: 'bootstrap-remarks',
@@ -918,10 +916,10 @@
 <li>common split ratios: <b>4/5</b> and <b>9/10</b>; common numbers of subsamples: <b>100 to 1 000</b>.</li></ul>
 <div class="formula" data-label="Subsampling split · mlr3: rsmp(&quot;subsampling&quot;, repeats = 200, ratio = 4/5)" data-tex="\\big|Z_{\\text{train}}^{(b)}\\big| = \\text{ratio} \\cdot n \\;(\\text{no duplicates}), \\qquad \\text{ratio} \\in \\{\\tfrac{4}{5}, \\tfrac{9}{10}\\}, \\qquad B = 100 \\dots 1000">rsmp("subsampling", repeats = 200, ratio = 4/5): train = ratio · n without replacement</div>
 <div class="note">Subsampling = repeated holdout. Unlike CV, an observation can be tested many times or never; unlike bootstrap, there are no duplicates.</div>`,
-        food: `<p>If Mrs. Müller is drawn three times, the apprentice over-learns her love of garlic (overemphasis), and some kitchen tools (learners) break when the same order arrives twice. <b>Subsampling</b> = invite a random 80 % of the regulars <em>without</em> repeats, let the other 20 % taste — 200 times.</p>`,
+        food: `<p>If Frau Müller is drawn three times, the apprentice over-learns her love of garlic, and some kitchen tools (learners) break when the same order arrives twice. <b>Subsampling</b> = invite a random 80 % of the regulars <em>without</em> repeats and let the other 20 % taste, 200 times.</p>`,
         football: `<p>Duplicated games in a bootstrap season make the staff over-prepare for one opponent, and the OOB grade is harsh because the QB studied only ≈ 63 % of distinct games. <b>Subsampling</b> = 200 times, pick a random 80 % of the games as film (no repeats) and test on the other 20 %.</p>`,
-        moto: `<p>A tailwind lap pulled three times <b>over-tunes the map to it</b>; some tuning software rejects <b>duplicate rows</b>; and the OOB verdict is <b>harsh</b>, since each map saw only ≈ 63 % of distinct laps. <b>Subsampling</b> = tune on a random 80 % of the laps drawn <em>without</em> replacement, time the other 20 %, repeat 200 times: no duplicates, but a lap may be timed many times or never.</p>`,
-        keyPoints: ['Bootstrap: B = 200 … 1 000; duplicates; OOB can be pessimistic.', 'Subsampling: without replacement, ratio 4/5 or 9/10, B = 100 … 1 000.', 'rsmp("subsampling", repeats = 200, ratio = 4/5).', 'Subsampling = bootstrap idea + holdout split.']
+        moto: `<p>A tailwind lap pulled three times <b>over-tunes the map to it</b>, some tuning software rejects <b>duplicate rows</b>, and the OOB verdict is <b>harsh</b> since each map saw only ≈ 63 % of distinct laps. <b>Subsampling</b> = tune on a random 80 % drawn <em>without</em> replacement, time the other 20 %, repeat 200 times.</p>`,
+        keyPoints: ['Bootstrap B = 200 … 1 000; some learners cannot handle duplicates.', 'Subsampling: ratio 4/5 or 9/10, B = 100 … 1 000.', 'rsmp("subsampling", repeats = 200, ratio = 4/5).']
       },
       {
         id: 'best-practices',
@@ -940,8 +938,8 @@
 <li>train <b>one final model on the complete data set</b> (use as much information as possible).</li></ul>`,
         food: `<p>If the apprentice also picks the spice level (tuning), that must happen inside every tasting round — else the test guests' opinions leak into the recipe. Afterwards the school does not serve "round-3's dish": the final dish is cooked using everything learned from <b>all</b> guests.</p>`,
         football: `<p>If the coordinator tweaks the playbook (tuning/feature selection) using the test games, the grade is contaminated — tweaking belongs inside each film/test cycle (nested). Afterwards you don't take the "cycle-3 game plan" to the playoffs; you build the final plan from <b>all</b> the film.</p>`,
-        moto: `<p>Picking the ignition advance (a hyperparameter) by peeking at test-track times contaminates the verdict — choose it <b>inside every round</b> (nested resampling). Afterwards you don't flash "round-3's map": you <b>tune one final map on all logged laps</b>. Scatter between rounds is no defect — the logged laps are themselves just a sample.</p>`,
-        keyPoints: ['Resampling variance is natural, not a flaw.', 'Put tuning / feature selection inside resampling (nested resampling).', 'Small data: no holdout / few-fold CV / small-ratio subsampling.', 'Resampling assesses; the final model is trained on all data.']
+        moto: `<p>Picking the ignition advance (a hyperparameter) by peeking at test-track times contaminates the verdict, so choose it <b>inside every round</b> (nested resampling). Afterwards you don't flash "round-3's map": you <b>tune one final map on all logged laps</b>.</p>`,
+        keyPoints: ['Resampling variance is natural: the data set itself is a sample.', 'Small data: avoid holdout, few-fold CV, small-ratio subsampling.', 'Report the strategy precisely: folds, repetitions, ratio, measure.']
       },
       {
         id: 'mlr3-resampling',
@@ -961,11 +959,11 @@
 <li>pass measures, e.g. <code>res$aggregate(msr("classif.acc"))</code>.</li></ul>
 <div class="formula" data-label="$aggregate() = mean of the $score() rows (default)" data-tex="\\texttt{res\\$aggregate()} = \\frac{1}{k} \\sum_{i=1}^{k} \\texttt{res\\$score()}_i, \\qquad \\text{e.g. } \\frac{0.28 + 0.27 + 0.32}{3} = 0.29">res$aggregate() = (1/k) Σ res$score()<sub>i</sub>, e.g. (0.28 + 0.27 + 0.32)/3 = 0.29</div>
 <div class="note">On the slides, <code>res$score()</code> shows ≈ 0.28, 0.27, 0.32 (mean ≈ 0.29) while <code>res$aggregate()</code> shows ≈ 0.33 — those were two different runs; for the same ResampleResult, aggregate = mean of the per-fold scores. Likewise the slide prints <code>Instantiated: FALSE</code> even for <code>rinst</code> (copy-paste slip): after <code>$instantiate(task)</code> a resampling is instantiated (TRUE).</div>`,
-        food: `<p><code>rsmp("cv", folds = 3)</code> = the <b>exam regulation</b> ("three tasting rounds"), written before any guest list exists. <code>$instantiate(task)</code> = the <b>actual seating plan</b>. <code>resample()</code> runs the exam; <code>$score()</code> is each round's grade sheet, <code>$aggregate()</code> the final grade.</p>`,
-        football: `<p><code>rsmp()</code> = the <b>evaluation policy</b> ("3-block rotation"); <code>$instantiate(task)</code> fixes <b>which games land in which block</b>. <code>resample()</code> runs the cycles: <code>$score()</code> = grade per cycle, <code>$aggregate()</code> = season grade. One shared block assignment for every coordinator keeps a later comparison fair.</p>`,
-        moto: `<p><code>rsmp("cv", folds = 3)</code> = the <b>test protocol</b> ("three rotating track days"), written before any laps exist (<code>Instantiated: FALSE</code>); <code>$instantiate(task)</code> = the <b>actual calendar</b> (<code>$instance</code>). <code>resample()</code> runs the rounds: <code>$score()</code> = <b>time sheet per round</b>, <code>$aggregate()</code> = their mean. One calendar reused gives every mechanic identical days.</p>`,
-        keyPoints: ['rsmp() = description; $instantiate(task) = concrete split; $instance shows it.', 'resample(task, learner, resampling) → ResampleResult.', '$aggregate() = overall; $score() = per iteration.', 'Default classification measure: classif.ce.'],
-        viz: [{ title: '$score() vs $aggregate(): how much do the fold scores scatter?', caption: 'Simulated data: each dot is one row of res$score(), the black line is res$aggregate(); reshuffle and the aggregate itself wanders — hence repeated CV.', mount: el => vizFoldScores(el) }],
+        food: `<p><code>rsmp("cv", folds = 3)</code> = the <b>exam regulation</b> ("three tasting rounds") written before any guest list exists, and <code>$instantiate(task)</code> = the <b>actual seating plan</b>. <code>resample()</code> runs the exam: <code>$score()</code> is each round's grade sheet, <code>$aggregate()</code> the final grade.</p>`,
+        football: `<p><code>rsmp()</code> = the <b>evaluation policy</b> ("3-block rotation"), and <code>$instantiate(task)</code> fixes <b>which games land in which block</b>. <code>resample()</code> runs the cycles: <code>$score()</code> = grade per cycle, <code>$aggregate()</code> = season grade.</p>`,
+        moto: `<p><code>rsmp("cv", folds = 3)</code> = the <b>test protocol</b> ("three rotating track days", <code>Instantiated: FALSE</code>), and <code>$instantiate(task)</code> = the <b>actual calendar</b>. <code>resample()</code> runs the rounds: <code>$score()</code> = <b>time sheet per round</b>, <code>$aggregate()</code> = their mean.</p>`,
+        keyPoints: ['Reuse one instance across learners → identical splits, fair comparison.', 'Default classification measure: classif.ce; $aggregate() = mean of $score().', 'Other measures: res$aggregate(msr("classif.acc")).'],
+        viz: [{ title: '$score() vs $aggregate(): how much do the fold scores scatter?', caption: 'Dots are res$score() rows, the line is res$aggregate(), and reshuffling moves even the aggregate (hence repeated CV).', mount: el => vizFoldScores(el) }],
         code: [
           { caption: 'Description vs. instance', src: 'rdesc = rsmp("holdout", ratio = 4/5)\nrdesc                      # <ResamplingHoldout> * Iterations: 1 * Instantiated: FALSE\nrinst = rsmp("holdout", ratio = 4/5)$instantiate(task)\nrinst$instance             # $train: row ids ...  $test: row ids ...\n\nrinst = rsmp("repeated_cv", repeats = 5, folds = 10)$instantiate(task)\nrinst$instance             # data.table: row_id, rep, fold' },
           { caption: 'All resampling strategies from the slides', src: 'rsmp("holdout", ratio = 4/5)\nrsmp("cv", folds = 5)\nrsmp("loo")\nrsmp("repeated_cv", repeats = 5, folds = 10)\nrsmp("bootstrap", repeats = 200)\nrsmp("subsampling", repeats = 200, ratio = 4/5)' },
@@ -990,19 +988,19 @@
 <p><b>Featureless baseline</b> (tutorial): <code>lrn("classif.featureless")</code> ignores all features and predicts the most frequent class (or the class distribution).</p>
 <p>Any real learner should beat it; on german_credit (70 % "good") it reaches acc ≈ 0.70 but <b>balanced accuracy = 0.5</b> exactly.</p>
 <div class="formula" data-label="Featureless baseline (binary task, majority = positive class)" data-tex="\\mathrm{bacc} = \\frac{1}{2}\\big(\\mathrm{TPR} + \\mathrm{TNR}\\big) = \\frac{1}{2}(1 + 0) = 0.5, \\qquad \\mathrm{acc} = \\text{majority share} \\approx 0.70">bacc = (TPR + TNR)/2 = (1 + 0)/2 = 0.5; acc = majority share ≈ 0.70</div>`,
-        food: `<p>Benchmark = a <b>cook-off on identical tasting panels</b>: every apprentice (learner) cooks for the same seating plans, across several menus (tasks). <b>Featureless baseline</b> = the cook who always serves the most-ordered dish; a chef who can't beat that learned nothing. Balanced accuracy asks whether vegetarians <em>and</em> meat-lovers are pleased equally.</p>`,
+        food: `<p>Benchmark = a <b>cook-off on identical tasting panels</b>: every apprentice (learner) cooks for the same seating plans, across several menus (tasks). The <b>featureless baseline</b> always serves the most-ordered dish, and a chef who can't beat it learned nothing.</p>`,
         football: `<p>Benchmark = <b>comparing coordinators on the same schedule</b>: every coordinator (learner) gets the identical film/test split, across several seasons (tasks). <b>Featureless baseline</b> = <b>always calling the most common play</b>: right as often as that play fits, but zero skill on the minority situation (balanced accuracy 0.5).</p>`,
-        moto: `<p>Benchmark = <b>comparing tuners on identical track days</b>: every mechanic (learner) gets the same tuning and test laps, across several bikes (tasks), so a better verdict means a better tuner, not better weather. <b>Featureless baseline</b> = <b>always predicting the average lap time</b> (or always stamping the most common verdict). <code>autoplot(bmr)</code> puts all tuners' boxplots side by side.</p>`,
-        keyPoints: ['benchmark_grid(tasks, learners, resamplings) = cross product; same splits per task.', 'bmr = benchmark(design); bmr$aggregate(); autoplot(bmr).', 'Always include classif.featureless as a baseline.', 'Featureless: acc = majority share, bacc = 0.5.'],
+        moto: `<p>Benchmark = <b>comparing tuners on identical track days</b>: every mechanic (learner) gets the same tuning and test laps across several bikes (tasks), so a better verdict means a better tuner, not better weather. <b>Featureless baseline</b> = always predicting the average lap time; <code>autoplot(bmr)</code> puts all tuners' boxplots side by side.</p>`,
+        keyPoints: ['design = benchmark_grid(...); bmr = benchmark(design); bmr$aggregate(); autoplot(bmr).', 'Featureless: acc = majority share, bacc = 0.5.', 'ROC curves via autoplot(..., type = "roc") need predict_type = "prob".'],
         code: [
           { caption: 'Slides: preparing, designing, executing a benchmark', src: 'task1 = TaskClassif$new(id = "vehicle", df.veh, target = "Class")\ntask2 = tsk("sonar")          ## already available in mlr3\nlearners = list(\n  lrn("classif.rpart", predict_type = "prob"),\n  lrn("classif.randomForest", predict_type = "prob", ntree = 100L),\n  lrn("classif.kknn", predict_type = "prob", k = 5L)\n)\nrsmp.boot = rsmp("bootstrap", repeats = 50L)\n\ndesign = benchmark_grid(\n  tasks = list(task1, task2),\n  learners = learners,\n  resamplings = rsmp.boot\n)\nbmr = benchmark(design)       # <BenchmarkResult> of 300 rows with 6 resampling runs\nbmr$aggregate()\n\nautoplot(bmr) +\n  theme_bw() +\n  ylab("Classification Error") +\n  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 12))\nautoplot(bmr$filter(task_id = "sonar"), type = "roc") + theme_bw()' }
         ],
-        viz: [{ title: 'Benchmark boxplot: featureless vs rpart vs kNN on identical folds', caption: 'Simulated data set (see note below): compare the boxes like autoplot(bmr); switch the measure to classif.bacc and featureless collapses to exactly 0.5.', mount: el => vizBenchmark(el) }]
+        viz: [{ title: 'Benchmark boxplot: featureless vs rpart vs kNN on identical folds', caption: 'Read the boxes like autoplot(bmr); under classif.bacc the featureless learner collapses to exactly 0.5.', mount: el => vizBenchmark(el) }]
       },
       {
         id: 'tutorial',
         title: 'Tutorial 05&06: worked exercises (Ex. 1–2)',
-        tldr: 'Resampling counts follow from the scheme: on n = 100, 10×10 CV trains each observation 90× and tests it 10×; LOO 99× and once.',
+        tldr: 'On n = 100, 10×10 CV trains each observation 90× and tests it 10×; LOO: 99× and once.',
         check: { type: 'mc', q: 'With LOO on n = 100, how often is each observation used for training?', options: ['100', '1', '63', '99'], answer: 3, explain: 'There are 100 iterations; each observation is the test case once and in the training set of the other 99.' },
         html: `<p><b>Exercise 1</b> (n = 100) — see the table in "Special CV variants". Key reasoning:</p>
 <ul><li><b>10×10 CV</b>: per repetition, each instance is in 9 of 10 training sets ⇒ 9 × 10 = <b>90</b> trainings; tested once per repetition ⇒ <b>10</b> tests; training size (1 − 1/10)·100 = <b>90</b>.</li>
@@ -1023,8 +1021,8 @@
 <p>Lesson: <b>always include a baseline and use a measure that suits imbalanced data</b>.</p>`,
         food: `<p>Exercise 2 as a cook-off: 70 % of the regulars order the schnitzel, so the "always schnitzel" cook (featureless) satisfies 70 % — nearly as many as the real apprentices. Scoring <em>each guest group equally</em> (balanced accuracy) shows he never satisfies the vegetarians: 0.5.</p>`,
         football: `<p>Exercise 2 on the field: if 70 % of 3rd-and-short snaps call for a QB sneak, "always sneak" (featureless) is right 70 % of the time. Balanced accuracy — judging run <em>and</em> pass situations equally — shows he has zero read on passing downs (0.5).</p>`,
-        moto: `<p>Exercise 2 at the TÜV station: 70 % of bikes are roadworthy, so an inspector who <b>stamps "pass" on every bike</b> (featureless) is right 70 % of the time. Balanced accuracy weights safe and unsafe bikes equally: (1 + 0)/2 = <b>0.5</b> — he never catches a bad bike. Exercise 1: 100 laps, 10 blocks × 10 repeats ⇒ each lap tunes 90 maps and is timed 10 times.</p>`,
-        keyPoints: ['10×10 CV on n = 100: 90 trainings, 10 tests, train size 90.', 'LOO: 99 trainings, 1 test.', '100 bootstraps: ≈ 63 training sets, ≈ 37 tests per instance.', 'german_credit: ranger best; featureless acc ≈ 0.70, bacc = 0.5.'],
+        moto: `<p>Exercise 2 at the TÜV station: 70 % of bikes are roadworthy, so an inspector who <b>stamps "pass" on every bike</b> (featureless) is right 70 % of the time. Balanced accuracy weights safe and unsafe bikes equally: (1 + 0)/2 = <b>0.5</b>, so he never catches a bad bike.</p>`,
+        keyPoints: ['100 bootstraps: ≈ 63 training sets, ≈ 37 tests per instance.', 'german_credit: ranger best; featureless acc ≈ 0.70, bacc = 0.5.', 'Lesson: always add a baseline; use bacc on imbalanced data.'],
         code: [{ caption: 'Tutorial 05&06, Ex. 2 — solution code', src: 'library(mlr3verse)\n# (a)\ntask <- tsk("german_credit")\ntask                       # 1000 obs, target credit_risk (good/bad)\n# (b)\nlearners <- lrns(\n  c("classif.rpart", "classif.ranger", "classif.kknn", "classif.featureless"),\n  predict_type = "prob"\n)\n# alternatively\nlearners <- list(\n  lrn("classif.rpart", predict_type = "prob"),\n  lrn("classif.ranger", predict_type = "prob"),\n  lrn("classif.kknn", predict_type = "prob"),\n  lrn("classif.featureless", predict_type = "prob")\n)\n# (c)\nresampling <- rsmp("bootstrap", repeats = 100)\n# (d)\ndesign <- benchmark_grid(task, learners, resampling)\nbmr <- benchmark(design)\n# (e)\nbmr$aggregate(msrs(list("classif.acc", "classif.bacc")))\nbmr %>% autoplot(measure = msr("classif.acc"))\nbmr %>% autoplot(measure = msr("classif.bacc"))' }]
       }
     ],

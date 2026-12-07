@@ -723,21 +723,19 @@
     title: 'Hyperparameter Optimization & Tuning in mlr3',
     short: 'HPO & Tuning',
     lecture: 'MDA_08 (HPO Intro) · Tutorial 07',
-    summary: 'Hyperparameters are settings you fix BEFORE training; HPO treats "configuration → resampled performance" as a black-box optimization problem. mlr3tuning gives you search spaces (ps / to_tune), tuners (grid, random, GenSA, CMA-ES), terminators, tuning instances and the AutoTuner — and nested resampling to get an honest estimate.',
+    summary: 'HPO picks a learner\'s pre-training settings by optimizing resampled performance; nested resampling gives the honest estimate.',
     goals: [
-      'Distinguish hyperparameters from model parameters and state HPO as a black-box optimization of resampled performance c(ϑ) over a search space Λ.',
-      'Read a learner\'s $param_set and build search spaces with ps(), p_dbl/p_int/p_fct/p_lgl/p_uty, to_tune(), trafo, logscale and depends.',
-      'Assemble a tuning run: ti() + tnr() + trm(), then read $result_learner_param_vals, $result_y and $archive.',
-      'Explain why the tuning score is optimistically biased and how nested resampling (inner vs. outer loop) fixes it.',
-      'Use auto_tuner() as a learner inside resample()/benchmark() and inspect stability with extract_inner_tuning_results().',
-      'Compare grid search, random search, simulated annealing (GenSA) and CMA-ES — strengths, weaknesses, search behaviour.',
-      'Reproduce tutorial 07: pipelines (imputation, encoding, robustify) and AutoTuners for an SVM with CMA-ES vs. random search.'
+      'Separate hyperparameters from model parameters; state HPO as argmin c(ϑ) over Λ.',
+      'Build search spaces: $param_set, ps(), p_*(), to_tune(), trafo, logscale, depends.',
+      'Run tuning with ti() + tnr() + trm(); read $result and $archive.',
+      'Explain the optimistic tuning bias; fix it with nested resampling/auto_tuner().',
+      'Compare grid, random, GenSA, CMA-ES; build tutorial 07 pipelines and AutoTuners.'
     ],
     bigIdea: {
-      plain: 'Pick the learner\'s settings by trying configurations and scoring each with resampling — and judge the whole tuning procedure only on data it never saw.',
-      food: 'Oven temperature and baking time are set before baking; test-bake to choose them, but only guests who never tasted the test batches give the honest verdict.',
-      football: 'Tempo and blitz rate are fixed before kickoff; preseason picks the settings, but only regular-season games that played no part in choosing grade the scheme honestly.',
-      moto: 'Preload, gearing and ECU map are fixed in the pit; practice picks the setup, but only the race, which played no part in choosing, shows how fast it is.'
+      plain: 'Pick the learner\'s settings by scoring configurations with resampling, then judge the whole tuning procedure only on data it never saw.',
+      food: 'Oven temperature and baking time are set before baking; test-bake to choose them, but only guests who never tasted the test batches judge honestly.',
+      football: 'Tempo and blitz rate are fixed before kickoff; preseason picks them, but only regular-season games unused for choosing grade the scheme honestly.',
+      moto: 'Preload, gearing and ECU map are fixed in the pit; practice picks the setup, but only the race shows how fast it really is.'
     },
     sections: [
       {
@@ -751,10 +749,10 @@
 <p>The SVM clearly wins. The slide's question: <em>"Is it possible to configure the tree such that it will be more competitive?"</em> — exactly what hyperparameter optimization answers.</p>
 <div class="note">Instantiating the resampling (<code>rsmp.cv$instantiate(task)</code>) fixes the folds, so every learner is evaluated on identical splits — a fair comparison.</div>
 <div class="note">🏰 <b>Dresden aside:</b> Tuning by hand is like the Waldschlößchenbrücke: it gets done eventually, it takes years, and someone always complains about the result.</div>`,
-        food: `<p>Two recipes (tree = home-style cake, SVM = pastry chef's cake) were each baked with the <b>default oven settings printed on the box</b>. The pastry cake tasted better. But maybe the home-style cake was just baked at the wrong temperature — before you throw the recipe away, try tuning the oven.</p>`,
-        football: `<p>Two playbooks (tree vs. SVM) ran their <b>default scheme settings</b> and were graded on the same 5 sets of game film (fixed folds). The SVM playbook gave up fewer bad plays. Before cutting the tree playbook: what if its tempo and blitz rate were simply set better?</p>`,
-        moto: `<p>A naked roadster (rpart) and a sport bike (SVM) ran <b>showroom factory settings</b> over the same 5 practice sessions (instantiated folds = identical conditions). The sport bike lapped quicker. Before selling the roadster, <b>set it up</b> properly: that is the question HPO answers.</p>`,
-        keyPoints: ['Default rpart CE 0.34 vs. SVM 0.23 on vehicle (5-fold CV).', 'Defaults are rarely optimal → motivation for HPO.', 'Instantiate the resampling so all learners share the same folds.'],
+        food: `<p>Both cakes were baked at the <b>default oven settings printed on the box</b>, and the pastry chef's cake (SVM) won. Before binning the home-style tree recipe, try tuning its oven.</p>`,
+        football: `<p>Both playbooks (tree vs. SVM) ran their <b>default scheme settings</b> on the same 5 sets of game film, and the SVM won. Before cutting the tree, ask whether its tempo and blitz rate were simply set badly.</p>`,
+        moto: `<p>A naked roadster (rpart) and a sport bike (SVM) ran <b>showroom factory settings</b> over the same 5 practice sessions, and the sport bike lapped quicker. Before selling the roadster, set it up properly: that is what HPO does.</p>`,
+        keyPoints: ['Default rpart CE 0.34 vs. SVM 0.23 on vehicle (5-fold CV).', 'Instantiate the resampling so all learners share the same folds.'],
         code: [{ caption: 'Benchmark recap (slides 3–5)', src: `library(mlr3verse)
 library(tidyverse)
 
@@ -777,7 +775,7 @@ autoplot(bmr) + theme_bw()` }]
       {
         id: 'hpo-def',
         title: 'What is hyperparameter optimization?',
-        tldr: 'HPO treats the resampled performance of a configuration as an expensive, noisy black-box function and searches Λ for the best ϑ.',
+        tldr: 'HPO treats a configuration\'s resampled performance as an expensive, noisy black-box function and searches Λ for the best ϑ.',
         check: { type: 'mc', q: 'What objective does HPO optimize?', options: ['Training error of the final model', 'The learned weights directly', 'The resampled (estimated) performance of a configuration', 'The runtime of the learner'], answer: 2, explain: 'Training error would favour overfitting; HPO evaluates each configuration by resampling.' },
         html: `<ul><li><b>Hyperparameters</b>: settings of the learning algorithm fixed <em>before</em> training, <em>not</em> learned from the data (rpart's <code>cp</code>, <code>minsplit</code>, <code>maxdepth</code>; SVM's <code>cost</code>, <code>gamma</code>, <code>kernel</code>).</li>
 <li><b>Model parameters</b>: what training estimates from the data (a tree's split variables and thresholds, an SVM's support vectors/weights).</li></ul>
@@ -793,10 +791,10 @@ autoplot(bmr) + theme_bw()` }]
 <p>"Black box" means: no gradient, no formula — we can only <em>evaluate</em> c(ϑ). Each evaluation is expensive (a full resampling!) and noisy (depends on the split).</p>
 <p>mlr3 provides the tuning approaches in the package <b>mlr3tuning</b> (optimizers come from <b>bbotk</b>, search spaces from <b>paradox</b>).</p>
 <div class="trap">Exam trap: "hyperparameters are learned during training" — false. They are set before training; the <em>tuner</em> chooses them by repeatedly training + evaluating.</div>`,
-        food: `<p><b>Hyperparameters = oven temperature and baking time</b>, set before baking; <b>model parameters = what the dough "learns"</b> in the oven (rise, crumb). ϑ = one card "180 °C, 35 min", Λ = every card the oven allows, c(ϑ) = average tasting score over several test batches. Black box: you cannot compute tastiness from the dial, you must bake and taste.</p>`,
-        football: `<p><b>Hyperparameters = scheme settings fixed before the game</b> (tempo, blitz rate, formation mix); <b>model parameters = what the players learn on the field</b> (reads, timing). ϑ = one game plan "no-huddle, 30% blitz", Λ = every legal combination, c(ϑ) = average yards allowed over several scrimmages. Black box: no formula from blitz rate to points, you must play and watch the film.</p>`,
-        moto: `<p><b>Hyperparameters = the setup fixed in the pit</b> (preload clicks, sprocket, ECU map); <b>model parameters = what adapts while riding</b> (braking markers, learned fuel trims). ϑ = one setup sheet, Λ = every setup the hardware allows, c(ϑ) = the <b>average</b> lap-time gap over several practice sessions; black box: no formula, you must ride. <em>Where it breaks:</em> a rider feels <em>why</em> a setup is slow; the tuner only sees the number.</p>`,
-        keyPoints: ['Hyperparameter: set before training (cp, minsplit, cost, gamma). Model parameter: learned (splits, weights).', 'HPO = black-box optimization: evaluate c(ϑ), no gradients, expensive & noisy.', 'Objective = RESAMPLED performance, not training error.', 'ϑ = configuration, Λ = search space; packages mlr3tuning (+ bbotk, paradox).']
+        food: `<p><b>Hyperparameters = oven temperature and baking time</b>, set before baking; <b>model parameters = what the dough "learns"</b> in the oven (rise, crumb). ϑ = one card "180 °C, 35 min", Λ = every card the oven allows, c(ϑ) = average tasting score over test batches, and no formula turns a dial into tastiness (black box).</p>`,
+        football: `<p><b>Hyperparameters = scheme settings fixed before the game</b> (tempo, blitz rate); <b>model parameters = what players learn on the field</b> (reads, timing). ϑ = one game plan, Λ = every legal plan, c(ϑ) = average yards allowed over several scrimmages, and no formula links blitz rate to points (black box).</p>`,
+        moto: `<p><b>Hyperparameters = the setup fixed in the pit</b> (preload, sprocket, ECU map); <b>model parameters = what adapts while riding</b> (braking markers, fuel trims). ϑ = one setup sheet, Λ = every possible setup, c(ϑ) = average lap-time gap over several sessions; where it breaks: a rider feels <em>why</em> a setup is slow, the tuner only sees the number.</p>`,
+        keyPoints: ['Hyperparameters set before training (cp, cost); model parameters learned (splits, weights).', 'Objective is resampled error, not training error (that would reward overfitting).', 'Packages: mlr3tuning, with optimizers from bbotk and search spaces from paradox.']
       },
       {
         id: 'approaches',
@@ -809,10 +807,10 @@ autoplot(bmr) + theme_bw()` }]
 <tr><td>stochastic</td><td>(Generalized) Simulated Annealing [Tsallis &amp; Stariolo], CMA-ES [Hansen] (a sophisticated evolution strategy)</td><td><code>"gensa"</code>, <code>"cmaes"</code></td></tr>
 <tr><td>model-based / racing</td><td>iterated F-race (irace) [López-Ibáñez et al.], Hyperband [Li et al.]</td><td><code>"irace"</code>, <code>"hyperband"</code> (next lecture)</td></tr></table>
 <p>All of them follow the same loop: propose configuration(s) → evaluate via resampling → update → stop when the terminator says so. They differ only in <em>how</em> they propose the next ϑ.</p>`,
-        food: `<p>Finding the best oven setting: every dial position in fixed steps (grid), random dial spins (random), wandering but getting pickier over time (simulated annealing), or breeding new settings from the best batches and learning which directions help (CMA-ES). Racing (irace) = stop baking clearly losing batches early.</p>`,
-        football: `<p>Finding the best scheme: every blitz rate in fixed steps (grid), random game plans (random), drifting between plans but getting more conservative as camp goes on (annealing), or evolving new plans from the best ones (CMA-ES). Racing/Hyperband = cut bad plans after a few scrimmage series, like roster cuts.</p>`,
-        moto: `<p>Four crew chiefs: one tries <b>every preload click</b> × every sprocket (grid), one draws <b>random setup sheets</b> (random), one tries wild setups early and gets pickier as the day cools (simulated annealing), one runs variations around the best setup and learns which adjustments go together (CMA-ES). Racing/Hyperband = stop timing a setup after two slow laps.</p>`,
-        keyPoints: ['Baseline: grid, random. Stochastic: GenSA, CMA-ES. Model-based/racing: irace, Hyperband.', 'All share the loop propose → evaluate (resampling) → update → terminate.']
+        food: `<p>Four ways to find the best oven setting: every dial step (grid), random spins (random), wandering but pickier over time (annealing), or breeding settings from the best batches (CMA-ES). Racing (irace, Hyperband) stops baking clearly losing batches early.</p>`,
+        football: `<p>Four ways to find the best scheme: every blitz rate in fixed steps (grid), random game plans (random), drifting but more conservative as camp goes on (annealing), or evolving plans from the best ones (CMA-ES). Racing/Hyperband cuts bad plans after a few series, like roster cuts.</p>`,
+        moto: `<p>Four crew chiefs: one tries every preload click × sprocket (grid), one draws random setup sheets (random), one tries wild setups early and gets pickier as the day cools (annealing), one evolves variations around the best setup (CMA-ES). Racing/Hyperband stops timing a setup after two slow laps.</p>`,
+        keyPoints: ['Baseline: grid, random. Stochastic: GenSA, CMA-ES. Model-based/racing: irace, Hyperband.', 'Tuners differ only in how they propose the next ϑ.']
       },
       {
         id: 'param-set',
@@ -834,10 +832,10 @@ autoplot(bmr) + theme_bw()` }]
 <tr><td>xval</td><td>ParamInt</td><td>0</td><td>Inf</td><td>FALSE</td></tr></table>
 <p>For the SVM (<code>classif.svm</code>, 16 parameters) you find e.g. <code>cost</code> (ParamDbl, 0..Inf), <code>gamma</code> (ParamDbl, 0..Inf), <code>degree</code> (ParamInt, 1..Inf), <code>kernel</code> (ParamFct, 4 levels), <code>type</code> (ParamFct, 2 levels), <code>class.weights</code>/<code>scale</code> (ParamUty).</p>
 <div class="note">Unbounded parameters (upper = Inf) cannot be searched directly — you must give finite bounds in the search space. Tutorial hint: "look up your learner's <code>$param_set</code> to find its exact parameter names" — inside a GraphLearner they get the PipeOp prefix, e.g. <code>regr.svm.cost</code>.</div>`,
-        food: `<p><code>$param_set</code> is the <b>oven's control-panel manual</b>: every dial (id), its type (continuous knob = ParamDbl, step switch = ParamInt, mode selector fan/grill/bake = ParamFct, on/off button = ParamLgl), its min/max and the factory setting (default). Dials that go "to infinity" on paper still need a range you will actually test.</p>`,
-        football: `<p><code>$param_set</code> is the <b>scheme settings sheet</b> in the coordinator's binder: each setting's name, whether it's a continuous rate (blitz % → ParamDbl), a count (number of receivers → ParamInt), a category (base formation 4-3/3-4/nickel → ParamFct) or a yes/no (use no-huddle → ParamLgl), the allowed range and the default the team starts camp with.</p>`,
-        moto: `<p><code>$param_set</code> is the <b>setup page of the service manual</b>: every adjuster (id), its type (tyre pressure in bar = ParamDbl, rebound clicks = ParamInt, ECU map A/B/C = ParamFct, quickshifter on/off = ParamLgl), its range and factory default. Adjusters listed as "0 to ∞" still need a range you will actually test.</p>`,
-        keyPoints: ['lrn$param_set lists id, class, lower, upper, levels, default, …', 'Classes: ParamDbl, ParamInt, ParamFct, ParamLgl, ParamUty.', 'rpart: cp ∈ [0,1], maxdepth ∈ [1,30], minsplit ∈ [1,∞).', 'Infinite bounds must be restricted before tuning.'],
+        food: `<p><code>$param_set</code> is the <b>oven's control-panel manual</b>: every dial, its type (knob = ParamDbl, step switch = ParamInt, mode selector = ParamFct, on/off = ParamLgl), its range and factory setting. Dials that go "to infinity" on paper still need a range you will actually test.</p>`,
+        football: `<p><code>$param_set</code> is the <b>scheme settings sheet</b> in the coordinator's binder: each setting's name, allowed range and default. Its type is a rate (blitz % = ParamDbl), a count (receivers = ParamInt), a category (4-3/3-4/nickel = ParamFct) or a yes/no (no-huddle = ParamLgl).</p>`,
+        moto: `<p><code>$param_set</code> is the <b>setup page of the service manual</b>: every adjuster, its type (tyre pressure = ParamDbl, rebound clicks = ParamInt, ECU map A/B/C = ParamFct, quickshifter on/off = ParamLgl), its range and factory default. Adjusters listed as "0 to ∞" still need a range you will actually test.</p>`,
+        keyPoints: ['Classes: ParamDbl, ParamInt, ParamFct, ParamLgl, ParamUty.', 'rpart: cp ∈ [0,1], maxdepth ∈ [1,30], minsplit ∈ [1,∞).', 'In a GraphLearner ids get the PipeOp prefix, e.g. regr.svm.cost.'],
         code: [{ caption: 'Inspect the hyperparameters', src: `lrn.rpart$param_set$data %>% as_tibble
 lrn.svm = lrn("classif.svm")
 lrn.svm$param_set %>% as_tibble
@@ -857,10 +855,10 @@ lrn.rpart$param_set$default$cp     # default value of cp` }]
 <li><code>trafo</code>, <code>depends</code> (any): transformations and dependencies</li>
 <li>(also <code>logscale</code> for p_dbl/p_int, see <code>?p_int</code> for more)</li></ul>
 <p>In the tuning search space the bounds are always finite, and printing it shows <code>default = &lt;NoDefault&gt;</code> — the search space describes what to <em>try</em>, not what the learner uses by default.</p>`,
-        food: `<p><code>ps()</code> is the <b>test-kitchen plan</b>: "we'll test oven temp between 150 and 220 °C (p_dbl), bake time 20–45 whole minutes (p_int), mode bake/fan (p_fct), steam on/off (p_lgl)". All other dials stay at factory setting. Only what's on the plan gets experimented with.</p>`,
-        football: `<p><code>ps()</code> is the <b>preseason experiment sheet</b>: "test blitz rate 10–50% (p_dbl), 1–4 deep safeties (p_int), base formation {4-3, 3-4} (p_fct), no-huddle yes/no (p_lgl)". Everything not on the sheet stays at the default scheme.</p>`,
-        moto: `<p><code>ps()</code> is the <b>practice-day test plan</b> clipped to the pit board: "tyre pressure 1.9–2.4 bar (p_dbl), rebound 5–15 clicks (p_int), map A or B (p_fct), traction control on/off (p_lgl)". Every adjuster not on the plan stays at factory setting — you only tune a subset.</p>`,
-        keyPoints: ['ps() = ParamSet$new() shortcut (paradox).', 'Five constructors: p_dbl, p_int, p_fct, p_lgl, p_uty.', 'lower/upper (numeric), levels (factor), trafo/depends (any).', 'Tune only a subset of hyperparameters.'],
+        food: `<p><code>ps()</code> is the <b>test-kitchen plan</b>: oven temp 150–220 °C (p_dbl), bake time 20–45 whole minutes (p_int), mode bake/fan (p_fct), steam on/off (p_lgl). Every dial not on the plan stays at factory setting.</p>`,
+        football: `<p><code>ps()</code> is the <b>preseason experiment sheet</b>: blitz rate 10–50% (p_dbl), 1–4 deep safeties (p_int), base formation 4-3/3-4 (p_fct), no-huddle yes/no (p_lgl). Everything not on the sheet stays at the default scheme.</p>`,
+        moto: `<p><code>ps()</code> is the <b>practice-day test plan</b> on the pit board: tyre pressure 1.9–2.4 bar (p_dbl), rebound 5–15 clicks (p_int), map A or B (p_fct), traction control on/off (p_lgl). Every adjuster not on the plan stays at factory setting.</p>`,
+        keyPoints: ['ps() is a shortcut for ParamSet$new() (package paradox).', 'Arguments: lower/upper (numeric), levels (factor), trafo/depends (any).', 'Bounds are finite; printed default = &lt;NoDefault&gt; (what to try, not use).'],
         code: [{ caption: 'Search space for rpart (slide 9)', src: `search_space = ps(
   cp       = p_dbl(lower = 0.001, upper = 0.5),
   minsplit = p_int(lower = 1, upper = 10)
@@ -870,7 +868,7 @@ search_space %>% as_tibble` }]
       {
         id: 'custom-space',
         title: 'Customizing the search space: scale, trafo, logscale, depends, to_tune()',
-        tldr: 'Search spaces can be log-transformed (trafo or logscale = TRUE), made conditional with depends, or marked inside the learner with to_tune().',
+        tldr: 'Search spaces can be log-scaled (trafo, logscale = TRUE), conditional (depends), or marked inside the learner with to_tune().',
         check: { type: 'mc', q: 'With p_dbl(-1, 1, trafo = function(x) 10^x), which values does the learner actually receive?', options: ['−1 to 1', '0.1 to 10', '1 to 10', '0 to 1'], answer: 1, explain: 'The tuner searches −1..1 and the trafo maps it to 10^−1..10^1 = 0.1..10.' },
         html: `<p><b>Regular scale by default.</b> A grid-like approach splits numeric parameters into equidistant values; factor levels stay untouched:</p>
 <div class="formula" data-label="Regular scale, resolution 3" data-tex="C \\in \\{0.10,\\ 5.05,\\ 10.00\\} \\times \\{\\texttt{polydot}, \\texttt{rbfdot}\\} \\;\\Rightarrow\\; 3 \\cdot 2 = 6 \\text{ rows}">C = p_dbl(0.1, 10), kernel = p_fct(c("polydot","rbfdot")), resolution 3 → C ∈ {0.10, 5.05, 10.00} × 2 kernels = 6 rows</div>
@@ -883,17 +881,17 @@ search_space %>% as_tibble` }]
 <p><b>Dependencies.</b> Some parameters only exist if another has a certain value, e.g. SVM <code>degree</code> only for the polynomial kernel: <code>degree = p_int(1, 3, depends = (kernel == "polydot"))</code>.</p>
 <p>For other configurations the parameter is set to <b>NA</b>. With resolution 3: 3 C-values × (3 poly degrees + 1 rbf) = <b>12 rows</b>.</p>
 <div class="formula" data-label="Grid rows with a dependency" data-tex="\\underbrace{3}_{C} \\times \\big(\\underbrace{3}_{\\text{polydot: degree } 1,2,3} + \\underbrace{1}_{\\text{rbfdot: degree NA}}\\big) = 12">3 C-values × (3 polydot degrees + 1 rbfdot row) = 12</div>
-<p> Dependencies are shown in a learner's param set (column <code>parents</code>).</p>
+<p>Dependencies are shown in a learner's param set (column <code>parents</code>).</p>
 <p><b>to_tune() instead of ps().</b> Mark parameters directly inside the learner:</p>
 <ul><li><code>lrn.svm$param_set$values$kernel = "polynomial"</code>; <code>lrn.svm$param_set$values$degree = to_tune(lower = 1, upper = 3)</code></li>
 <li>Then <code>lrn.svm$param_set$search_space()</code> builds the search space automatically (here: degree ∈ {1,2,3}).</li>
 <li>Other forms: <code>to_tune(1e-5, 1e5, logscale = TRUE)</code>, <code>to_tune(c("a","b"))</code>, <code>to_tune(p_dbl(...))</code>.</li></ul>
 <p><b>Trafo for integer/non-numeric params</b>: <code>minsplit = p_dbl(1, 10, trafo = function(x) as.integer(round(x)))</code> lets purely numeric tuners (GenSA, CMA-ES) handle an integer parameter.</p>
 <div class="trap">Exam trap: the grid printed by <code>generate_design_grid()</code> for a trafo'd space shows the <b>untransformed</b> values (−1, 0, 1), not 0.1, 1, 10.</div>`,
-        food: `<p><b>Log scale:</b> for salt, 0.1 g → 1 g changes the dish as much as 1 g → 10 g, so test 0.1, 1, 10 g, not 0.1, 5.05, 10 g. <b>Trafo</b> = the conversion chart on the test card ("setting −1 → 0.1 g"). <b>Dependency:</b> "proofing time" only exists for a yeast dough; for a sponge cake it is NA.</p>`,
-        football: `<p><b>Log scale:</b> for hours of film study per opponent, 0.1 → 1 matters as much as 1 → 10, so test evenly in orders of magnitude. <b>Dependency:</b> "number of blitzing linebackers" only exists if the call is a blitz; otherwise NA. <code>to_tune()</code> = scribbling "test this one" next to a setting in the playbook instead of writing a separate experiment sheet.</p>`,
-        moto: `<p><b>Log scale:</b> for a traction-control slip threshold, 0.1% → 1% changes the feel as much as 1% → 10%; the <b>trafo</b> is the conversion table "dial −1 → 0.1%". <b>depends:</b> "rear sprocket teeth" only exists on a chain-drive bike, otherwise NA (like <code>degree</code> only for polydot). <b>to_tune()</b> = a chalk mark on the adjuster saying "test this one".</p>`,
-        keyPoints: ['Default: equidistant on the regular scale; trafo / logscale = TRUE search on a log scale.', 'trafo = function(x) 10^x → search −1..1, use 0.1..10; grid shows pre-trafo values.', 'depends = (kernel == "polydot") → NA otherwise; 3×(3+1)=12 grid rows.', 'to_tune() marks params in the learner; $search_space() builds the ParamSet.'],
+        food: `<p><b>Log scale:</b> for salt, 0.1 g → 1 g changes the dish as much as 1 g → 10 g, so test 0.1, 1, 10 g (the trafo is the conversion chart "setting −1 → 0.1 g"). <b>Dependency:</b> "proofing time" only exists for a yeast dough; for a sponge cake it is NA.</p>`,
+        football: `<p><b>Log scale:</b> for hours of film study per opponent, 0.1 → 1 matters as much as 1 → 10, so test evenly in orders of magnitude. <b>Dependency:</b> "number of blitzing linebackers" only exists if the call is a blitz (otherwise NA), and <code>to_tune()</code> = scribbling "test this" next to a playbook setting.</p>`,
+        moto: `<p><b>Log scale:</b> for a traction-control slip threshold, 0.1% → 1% feels like 1% → 10%, so the <b>trafo</b> is the table "dial −1 → 0.1%". <b>depends:</b> "sprocket teeth" only exists on a chain-drive bike, otherwise NA (like <code>degree</code> only for polydot), and <code>to_tune()</code> = a chalk mark "test this one".</p>`,
+        keyPoints: ['trafo = function(x) 10^x: search −1..1, learner gets 0.1..10.', 'generate_design_grid() shows pre-trafo values (−1, 0, 1); $transpose() shows used ones.', 'depends = (kernel == "polydot") → NA otherwise; grid 3×(3+1) = 12 rows.'],
         code: [{ caption: 'Slides 12–18', src: `search_space_reg = ps(
   C = p_dbl(lower = 0.1, upper = 10),
   kernel = p_fct(levels = c("polydot", "rbfdot"))
@@ -919,7 +917,7 @@ lrn.svm$param_set$values$kernel = "polynomial"
 lrn.svm$param_set$values$degree = to_tune(lower = 1, upper = 3)
 lrn.svm$param_set$search_space() %>% as_tibble
 generate_design_grid(lrn.svm$param_set$search_space(), 3)   # degree 1, 2, 3` }],
-        viz: [{ title: 'Search-space builder: linear vs. log scale', caption: 'Pick constructor, bounds and scale; see where 80 random (or grid) points land on a linear vs. log axis and read the generated code.', mount: vizSpace }, { title: 'Linear vs. log-scale sampling: where do the values land?', caption: 'Values sampled from [1e-5, 1e5] per decade: linear sampling crams ~90% into the top decade, logscale = TRUE gives ~10% per decade.', mount: vizLogHist }]
+        viz: [{ title: 'Search-space builder: linear vs. log scale', caption: 'Pick constructor, bounds and scale; see where points land on a linear vs. log axis.', mount: vizSpace }, { title: 'Linear vs. log-scale sampling: where do the values land?', caption: 'Linear sampling crams ~90% into the top decade; logscale = TRUE gives ~10% per decade.', mount: vizLogHist }]
       },
       {
         id: 'terminators',
@@ -936,10 +934,10 @@ generate_design_grid(lrn.svm$param_set$search_space(), 3)   # degree 1, 2, 3` }]
 <tr><td><code>trm("none")</code></td><td>never — only if the number of HPO experiments is fixed anyway (e.g. a full grid)</td></tr>
 <tr><td><code>trm("combo", list(trm1, trm2, ...))</code></td><td>combination of several criteria</td></tr></table>
 <div class="note">Grid search may finish <em>before</em> the terminator triggers: with resolution 7 on (cp, minsplit) there are only 49 grid points, so <code>n_evals = 50</code> stops after 49 evaluations.</div>`,
-        food: `<p>Terminators = when the test kitchen closes: after 50 test batches (evals), after 2 hours (run_time), as soon as a batch scores 9/10 (perf_reached), if the last 10 batches brought no improvement (stagnation), at 6 pm sharp (clock_time) — or never, because you planned exactly 12 batches (none).</p>`,
-        football: `<p>Terminators = when preseason experimentation ends: after 50 scrimmage series (evals), after two weeks (run_time), once the defense allows under 3.5 yards per play (perf_reached), if 10 straight tweaks bring nothing (stagnation), at the roster-cut deadline (clock_time).</p>`,
-        moto: `<p>When does practice end? After 50 timed runs (evals), when the 45-minute session ends (run_time), once a lap beats the 1:42 target (perf_reached), after 10 fruitless setup changes in a row (stagnation), at track closing 18:00 (clock_time), never because the plan has exactly 12 setups (none), or whichever comes first (combo).</p>`,
-        keyPoints: ['evals, run_time, perf_reached, stagnation, clock_time, none, combo.', 'trm("none") only when the number of evaluations is fixed by the tuner.', 'Grid search ends when the grid is exhausted, even if n_evals is larger.']
+        food: `<p>Terminators decide when the test kitchen closes: after 50 batches (evals), after 2 hours (run_time), at a 9/10 score (perf_reached), after 10 batches without improvement (stagnation) or at 6 pm sharp (clock_time). "none" means you planned exactly 12 batches anyway.</p>`,
+        football: `<p>Terminators decide when preseason experimentation ends: after 50 series (evals), after two weeks (run_time), once the defense allows under 3.5 yards per play (perf_reached), after 10 fruitless tweaks (stagnation) or at the roster-cut deadline (clock_time). "combo" = whichever comes first.</p>`,
+        moto: `<p>Terminators decide when practice ends: after 50 timed runs (evals), when the 45-minute session ends (run_time), once a lap beats 1:42 (perf_reached), after 10 fruitless changes (stagnation) or at track closing 18:00 (clock_time). "none" = the plan has exactly 12 setups; "combo" = whichever comes first.</p>`,
+        keyPoints: ['Keys: evals, run_time, perf_reached, stagnation, clock_time, none, combo.', 'trm("none") only when the tuner fixes the number of evaluations.', 'Grid search ends when the grid is exhausted, even if n_evals is larger.']
       },
       {
         id: 'tuning-instance',
@@ -957,11 +955,11 @@ generate_design_grid(lrn.svm$param_set$search_space(), 3)   # degree 1, 2, 3` }]
 <li><code>instance$archive</code> — every evaluated configuration with score, runtime, warnings/errors (<code>as.data.table(instance$archive)</code>)</li></ul>
 <p>The shortcut <code>tune(tuner = , task = , learner = , resampling = , measure = , search_space = , terminator = )</code> builds the instance and optimizes in one call.</p>
 <div class="trap">Exam trap: <code>resolution</code> belongs to the <em>tuner</em> (<code>tnr("grid_search", resolution = …)</code>), <code>n_evals</code> belongs to the <em>terminator</em> (<code>trm("evals", n_evals = …)</code>).</div>`,
-        food: `<p>The tuning instance is the <b>test-kitchen order</b>: dish (task), recipe (learner), tastings per setting (resampling), score card (measure), dials to try (search space), closing time (terminator). The tuner is the <b>head chef's strategy</b> for choosing the next setting. <code>$archive</code> = the notebook with every batch; <code>$result</code> = the winning card.</p>`,
-        football: `<p>The tuning instance is the <b>preseason plan</b>: opponent pool (task), playbook (learner), scrimmages per scheme (resampling), grading rubric (measure), settings to try (search space), end of camp (terminator). The tuner is the <b>coordinator's method</b> for picking the next scheme. <code>$archive</code> = the film log of every scheme tried; <code>$result</code> = the scheme that graded best.</p>`,
-        moto: `<p><code>ti()</code> = the <b>test-day work order</b>: track (task), bike (learner), timed sessions per setup (resampling), lap timer (measure), adjusters (search space), stop rule (terminator). <code>tnr()</code> = the crew chief's method for picking the next setup; <code>$optimize()</code> = go ride. <code>$archive</code> = the full timing sheet; <code>$result_learner_param_vals</code> = the fastest setup; <code>$result_y</code> = its average lap time.</p>`,
-        keyPoints: ['ti(task, learner, resampling, measure, search_space, terminator).', 'tnr("grid_search", resolution = 7L)$optimize(instance).', '$result_learner_param_vals, $result_y, $result, $archive.', 'tune() = build instance + optimize in one call.'],
-        viz: [{ title: 'The tuning archive: every evaluation and the best-so-far curve', caption: 'Each dot is one row of instance$archive; the green staircase is the running minimum, ending at $result_y. Watch the grid stop at 49.', mount: vizArchive }],
+        food: `<p>The tuning instance is the <b>test-kitchen order</b>: dish (task), recipe (learner), tastings per setting (resampling), score card (measure), dials to try (search space), closing time (terminator). The tuner is the head chef's strategy for the next setting; <code>$archive</code> = the notebook of every batch, <code>$result</code> = the winning card.</p>`,
+        football: `<p>The tuning instance is the <b>preseason plan</b>: opponent pool (task), playbook (learner), scrimmages per scheme (resampling), grading rubric (measure), settings to try (search space), end of camp (terminator). The tuner is the coordinator's method for picking the next scheme; <code>$archive</code> = the film log, <code>$result</code> = the best-graded scheme.</p>`,
+        moto: `<p><code>ti()</code> is the <b>test-day work order</b>: track (task), bike (learner), sessions per setup (resampling), lap timer (measure), adjusters (search space), stop rule (terminator). <code>tnr()</code> = the crew chief's method, <code>$optimize()</code> = go ride, <code>$archive</code> = the timing sheet, <code>$result_y</code> = the best setup's average lap.</p>`,
+        keyPoints: ['ti(task, learner, resampling, measure, search_space, terminator).', '$result_learner_param_vals = best ϑ; $result_y = its score; $archive = all evals.', 'tune() builds the instance and optimizes in one call.'],
+        viz: [{ title: 'The tuning archive: every evaluation and the best-so-far curve', caption: 'Each dot is one archive row; the green staircase is the running best, ending at $result_y.', mount: vizArchive }],
         code: [{ caption: 'Tuning instance + grid search (slides 21–24)', src: `max.evals = trm("evals", n_evals = 50)
 lrn.rpart.tuned = lrn("classif.rpart", id = "tuned classif.rpart")
 
@@ -995,10 +993,10 @@ as.data.table(instance$archive)      # all evaluated configurations` }]
 <p><b>Why biased?</b> Among many configurations, the one with the best <em>estimated</em> score wins partly because its estimate happened to be lucky on these particular folds (winner's curse / selection bias).</p>
 <ul><li>Its expected score on new data is worse.</li>
 <li>The more configurations you try and the noisier the estimate, the larger the bias.</li></ul>`,
-        food: `<p>You tasted 49 test batches and picked the best — but you judge the recipe with <b>the same tasters on the same tasting plates</b> that chose it. Some of its "win" was luck (that plate was a bit warmer). Guests at the restaurant will rate it lower.</p>`,
-        football: `<p>The <b>preseason star who regresses</b>: out of many camp players, the one with the best preseason stats is partly the luckiest. If you grade him on the very games you used to pick him, you'll overrate him. Same for a scheme chosen on scrimmage film and then graded on that same film.</p>`,
-        moto: `<p><b>Winner's curse = the setup that topped practice partly by luck</b> (cooler track, a tow, a fresh tyre): out of 49 setups the fastest is partly the luckiest. Quote that time as race pace, judged on the <em>same timing sheet that chose it</em>, and Sunday will disappoint.</p>`,
-        keyPoints: ['Assign result: learner$param_set$values = instance$result_learner_param_vals.', 'Tuning score on the same data = optimistically biased (selection bias / winner\'s curse).', 'Bias grows with #configs and noise of estimates.'],
+        food: `<p>You picked the best of 49 test batches, then judged it with <b>the same tasters on the same plates</b> that chose it. Part of its win was luck (a warmer plate), so restaurant guests will rate it lower.</p>`,
+        football: `<p>The <b>preseason star who regresses</b>: the camp player with the best stats is partly just the luckiest. Grade him (or a scheme) on the very film used to pick him and you will overrate him.</p>`,
+        moto: `<p><b>Winner's curse = the setup that topped practice partly by luck</b> (cooler track, a tow, a fresh tyre). Quote that time as race pace, judged on the same timing sheet that chose it, and Sunday will disappoint.</p>`,
+        keyPoints: ['Assign: learner$param_set$values = instance$result_learner_param_vals.', 'Benchmark 0.28 equals $result_y: the same 5 folds chose and scored ϑ.', 'Bias (winner\'s curse) grows with more configurations and noisier estimates.'],
         code: [{ caption: 'Slides 25–27', src: `lrn.rpart.tuned$param_set$values = instance$result_learner_param_vals
 
 design2 = benchmark_grid(
@@ -1009,12 +1007,12 @@ design2 = benchmark_grid(
 bmr2 = benchmark(design = design2)
 bmr2$aggregate()     # tuned rpart 0.2848381 (too optimistic!)
 autoplot(bmr2) + theme_bw()` }],
-        viz: [{ title: 'Winner\'s curse: best tuning score vs. true performance', caption: 'Dots: x = true error, y = noisy tuning estimate; the red winner is picked by y. Add configs or noise and watch the optimism grow.', mount: vizWinner }]
+        viz: [{ title: 'Winner\'s curse: best tuning score vs. true performance', caption: 'x = true error, y = noisy estimate; add configs or noise and watch the winner\'s optimism grow.', mount: vizWinner }]
       },
       {
         id: 'nested',
         title: 'Nested resampling (inner vs. outer loop)',
-        tldr: 'Nested resampling tunes in an inner loop on outer-training data only and estimates the tuned learner\'s performance on untouched outer test sets.',
+        tldr: 'Nested resampling tunes in an inner loop on outer-training data and scores the tuned learner on untouched outer test sets.',
         check: { type: 'mc', q: 'What is the outer loop of nested resampling for?', options: ['Estimating the performance of the tuned learner', 'Selecting the best configuration', 'Choosing the terminator', 'Imputing missing values'], answer: 0, explain: 'The inner loop selects ϑ*; the outer loop evaluates the whole tuning procedure on data it never saw.' },
         html: `<p>ML models are assessed with resampling. To avoid overfitting, <b>tuning itself must be part of the training procedure</b>, i.e. performed once per fold/iteration of the resampling.</p>
 <p>To evaluate each configuration considered during HPO, we need a resampling <em>within</em> the current training set. Result: two nested loops = <b>nested resampling</b> [Bischl et al. 2012].</p>
@@ -1024,27 +1022,27 @@ autoplot(bmr2) + theme_bw()` }],
 <p>The outer test set is <b>never</b> seen by the inner loop.</p>
 <div class="formula" data-label="Cost of nested resampling (+1 = refit of ϑ* per outer fold)" data-tex="\\#\\text{fits} \\approx K_{\\text{outer}} \\cdot \\big(n_{\\text{evals}} \\cdot K_{\\text{inner}} + 1\\big) \\qquad \\text{e.g. } 5 \\cdot (50 \\cdot 3 + 1) = 755">#model fits ≈ K<sub>outer</sub> × (n_evals × K<sub>inner</sub> + 1) &nbsp; e.g. 5 × (50 × 3 + 1) = 755</div>
 <div class="trap">Exam trap: the inner score (tuning result) is used for <em>choosing</em> ϑ; only the outer score may be reported as performance estimate. Different outer folds can choose different ϑ* — that's fine: we evaluate the <em>procedure</em>, not one fixed configuration.</div>`,
-        food: `<p><b>Inner loop = test-kitchen tastings</b> that pick the best oven setting on the practice batches. <b>Outer loop = a blind tasting by guests who never tasted any test batch</b>; each round a different group of guests is held back. Their average rating is the honest grade of the whole tuning-and-baking process.</p>`,
-        football: `<p><b>Inner loop = scrimmages for choosing the scheme</b>; <b>outer loop = grading it only on regular-season games never used for choosing</b>. Each season (outer fold) a set of games is locked away and the staff tunes on the rest. The average grades the <em>staff's process</em>, even if they picked a different scheme each season.</p>`,
-        moto: `<p><b>Inner loop = practice sessions to choose the setup</b> (every candidate is timed); <b>outer loop = judging the refit winner only on the race</b>, which played no part in choosing. Averaging over weekends (outer folds) grades the <em>crew's setup procedure</em>, even if the setup differed each weekend. <em>Where it breaks:</em> practice and race share one track; in CV the outer test fold is disjoint data.</p>`,
-        keyPoints: ['Outer loop: performance estimation (model evaluation).', 'Inner loop: tuning/model selection on the outer-train data only.', 'Best inner ϑ* refit on whole outer-train, then scored on outer test.', 'Cost ≈ K_outer × (n_evals × K_inner + 1) fits.'],
-        viz: [{ title: 'Step through nested resampling', caption: 'Press "Next step": orange inner folds choose ϑ, the outer TEST fold is touched only for the final evaluation. Folds and n_evals set the cost.', mount: vizNested }, { title: 'Lens view: practice inside, judge only outside', caption: 'Inner practice containers sit inside the outer-train part; the judge only sees the locked outer test container. Switch the lens to change the scene.', mount: sceneNested }]
+        food: `<p><b>Inner loop = test-kitchen tastings</b> that pick the oven setting; <b>outer loop = a blind tasting by guests who never tasted any test batch</b>. Each round holds back a different group of guests, and their average rating grades the whole tuning-and-baking process.</p>`,
+        football: `<p><b>Inner loop = scrimmages for choosing the scheme</b>; <b>outer loop = grading it only on regular-season games never used for choosing</b>. The season average grades the <em>staff's process</em>, even if they picked a different scheme each season.</p>`,
+        moto: `<p><b>Inner loop = practice sessions to choose the setup</b>; <b>outer loop = judging the refit winner only on the race</b>. Averaging over weekends grades the crew's procedure even if the setup differed, though unlike disjoint CV folds, practice and race share one track.</p>`,
+        keyPoints: ['Inner = model selection; outer = model evaluation (report only this score).', 'The best inner ϑ* is refit on the whole outer-train set.', 'Cost ≈ K_outer × (n_evals × K_inner + 1) fits, e.g. 755.'],
+        viz: [{ title: 'Step through nested resampling', caption: 'Step through: inner folds choose ϑ; the outer test fold is touched only at the end.', mount: vizNested }, { title: 'Lens view: practice inside, judge only outside', caption: 'Practice happens inside outer-train; the judge sees only the locked outer test set.', mount: sceneNested }]
       },
       {
         id: 'autotuner',
         title: 'AutoTuner: a learner that tunes itself',
-        tldr: 'An AutoTuner is a learner that tunes itself on its training data; using it in resample() or benchmark() gives nested resampling.',
+        tldr: 'An AutoTuner is a learner that tunes itself on its training data; inside resample() or benchmark() it gives nested resampling.',
         check: { type: 'tf', q: 'The resampling passed to auto_tuner() defines the outer loop.', answer: false, explain: 'auto_tuner()\'s resampling is the inner loop; resample()/benchmark() supply the outer loop.' },
         html: `<p>An <b>AutoTuner</b> is a mixture of learner and tuner: once constructed it can be used <b>like a learner</b>, and it tunes its own hyperparameters to the data at hand.</p>
 <p>Whenever <code>$train()</code> is called it automatically performs (inner) resampling, then refits the best configuration on all training data.</p>
 <p>Construct with <code>auto_tuner(learner, resampling, measure, search_space, terminator, tuner)</code> (or <code>AutoTuner$new(...)</code> as in the tutorial). The <code>resampling</code> passed here is the <b>inner</b> resampling. Putting the AutoTuner into <code>resample()</code> or <code>benchmark()</code> supplies the <b>outer</b> loop → nested resampling for free.</p>
 <table><tr><th>learner</th><th>classif.ce</th></tr><tr><td>classif.rpart</td><td>0.34</td></tr><tr><td>classif.svm</td><td>0.23</td></tr><tr><td>tuned classif.rpart (biased)</td><td>0.28</td></tr><tr><td>auto rpart.tuned (nested)</td><td>0.3</td></tr></table>
 <p>The AutoTuner's 0.3 is worse than 0.28 — but <b>more realistic</b>. The difference (≈ 0.02) is the optimism of the naive approach.</p>`,
-        food: `<p>The AutoTuner is a <b>self-adjusting smart oven</b>: put in any new dough (training data) and it test-bakes internally, picks its own temperature and time, then bakes the real batch. You can hand that oven to the guest-tasting judges like any other oven — they grade the whole smart oven, internal test-bakes included.</p>`,
-        football: `<p>The AutoTuner is a <b>coordinator who auto-adjusts his scheme for each new season</b>: give him a roster (training data) and he runs his own scrimmages, settles on a scheme, and plays it. The front office (outer resampling/benchmark) evaluates him like any other coordinator, on games he never used for tuning.</p>`,
-        moto: `<p>The AutoTuner is a <b>self-adjusting semi-active suspension</b>: on a new road (training data) it runs its own test loop (inner resampling + tuner), settles on damping, then rides. The inspector (outer <code>resample()</code>/<code>benchmark()</code>) grades the whole system on roads it never calibrated on. <em>Where it breaks:</em> real suspension keeps adapting; an AutoTuner tunes once per <code>$train()</code>, then is fixed.</p>`,
-        keyPoints: ['AutoTuner = learner + tuner; $train() runs inner tuning, then refits best ϑ.', 'resampling arg of auto_tuner() = INNER loop; resample()/benchmark() = OUTER loop.', 'vehicle: AutoTuner 0.3 vs. naive tuned 0.28 — more realistic.'],
-        viz: [{ title: 'Lens view: the AutoTuner carries its own tuning loop', caption: 'Step through one $train() call: tuner proposes ϑ, inner folds score it, the best ϑ is refit. Only the outer judge scores from outside.', mount: sceneAutoTuner }],
+        food: `<p>The AutoTuner is a <b>self-adjusting smart oven</b>: given new dough it test-bakes internally, picks its own settings, then bakes the real batch. The guest judges grade the whole smart oven, internal test-bakes included, like any other oven.</p>`,
+        football: `<p>The AutoTuner is a <b>coordinator who re-tunes his scheme every season</b>: give him a roster and he runs his own scrimmages, settles on a scheme and plays it. The front office (outer resampling) grades him like any coordinator, on games he never used for tuning.</p>`,
+        moto: `<p>The AutoTuner is a <b>semi-active suspension</b> that runs its own test loop on a new road (inner resampling + tuner) and then rides. The inspector (outer <code>resample()</code>) grades the whole system, though unlike real suspension it tunes once per <code>$train()</code> and then stays fixed.</p>`,
+        keyPoints: ['$train() runs inner tuning, then refits the best ϑ on all training data.', 'The resampling argument of auto_tuner() is the INNER loop.', 'vehicle: AutoTuner 0.3 vs. naive tuned 0.28 — worse but realistic.'],
+        viz: [{ title: 'Lens view: the AutoTuner carries its own tuning loop', caption: 'Step through one $train(): propose ϑ, score on inner folds, refit the best.', mount: sceneAutoTuner }],
         code: [{ caption: 'AutoTuner (slides 30–33)', src: `rsmp.cv3 = rsmp("cv", folds = 3L)     # inner resampling
 
 auto.rpart = auto_tuner(
@@ -1078,10 +1076,10 @@ autoplot(bmr3) + theme_bw()` }]
 <tr><td>1</td><td>0.001</td><td>4</td><td>0.31</td></tr><tr><td>2</td><td>0.001</td><td>4</td><td>0.29</td></tr><tr><td>3</td><td>0.001</td><td>10</td><td>0.32</td></tr><tr><td>4</td><td>0.001</td><td>4</td><td>0.31</td></tr><tr><td>5</td><td>0.001</td><td>6</td><td>0.29</td></tr></table>
 <p>Interpretation (slide): <b>cp = 0.001 appears to be a reliable choice</b>, while the "ideal" <b>minsplit remains unclear</b> (4, 10, 6) — performance is probably flat in minsplit.</p>
 <p>Also available: <code>extract_inner_tuning_archives(rr)</code> for all inner evaluations.</p>`,
-        food: `<p>Five independent test kitchens all picked <b>the same oven temperature</b> (cp) → that's a robust choice. But they disagreed on the rack height (minsplit) → it probably doesn't matter much. You need the kitchens to keep their notebooks (<code>store_models = TRUE</code>) to see this.</p>`,
-        football: `<p>Across five seasons the coordinator always chose the <b>same blitz rate</b> (cp) — robust. His choice of number of deep safeties (minsplit) jumped around — the defense is insensitive to it. You only know this if you keep the film (<code>store_models = TRUE</code>).</p>`,
-        moto: `<p>Over five race weekends the crew always chose <b>the same preload</b> (cp = 0.001) → robust setting. Their sprocket choice jumped around (minsplit 4, 10, 6) → lap time hardly cares. You only learn this if you keep every weekend's setup sheet (<code>store_models = TRUE</code>) and read them back (<code>extract_inner_tuning_results()</code>).</p>`,
-        keyPoints: ['store_models = TRUE needed to inspect inner results.', 'extract_inner_tuning_results(rr): ϑ* per outer fold.', 'Stable choice (cp = 0.001) vs. unstable (minsplit 4/10/6).'],
+        food: `<p>Five independent test kitchens all picked <b>the same oven temperature</b> (cp), so that choice is robust, while their rack heights (minsplit) differed, so rack height hardly matters. You only see this if each kitchen keeps its notebook (<code>store_models = TRUE</code>).</p>`,
+        football: `<p>Across five seasons the coordinator always chose the <b>same blitz rate</b> (cp), so it is robust, while his number of deep safeties (minsplit) jumped around. You only know this if you keep the film (<code>store_models = TRUE</code>).</p>`,
+        moto: `<p>Over five weekends the crew always chose <b>the same preload</b> (cp = 0.001), a robust setting, while the sprocket jumped around (minsplit 4, 10, 6). You only learn this if you keep every setup sheet (<code>store_models = TRUE</code>) and read them back (<code>extract_inner_tuning_results()</code>).</p>`,
+        keyPoints: ['Needs resample(..., store_models = TRUE).', 'extract_inner_tuning_results(rr) lists ϑ* and inner score per outer fold.', 'extract_inner_tuning_archives(rr) shows all inner evaluations.'],
         code: [{ caption: 'Slides 34–35', src: `rsmp.cv3 = rsmp("cv", folds = 3L)
 rsmp.cv  = rsmp("cv", folds = 5L)
 auto.rpart = auto_tuner(
@@ -1108,11 +1106,11 @@ extract_inner_tuning_results(rr)` }]
 <li>Best: cp = 0.001, minsplit = 2, CE = 0.3.</li></ul>
 <div class="formula" data-label="Grid size (r = resolution, m_j = #distinct values of parameter j)" data-tex="\\#\\text{configs} = \\prod_{j=1}^{d} \\min(r, m_j) \\;\\le\\; r^{d}">#configs = Π<sub>j</sub> min(resolution, #distinct values of parameter j) ≤ r<sup>d</sup></div>
 <div class="formula" data-label="Slide example and the curse of dimensionality" data-tex="\\underbrace{15}_{\\text{cp}} \\times \\underbrace{\\min(15, 10)}_{\\text{minsplit} \\in \\{1,\\dots,10\\}} = 150, \\qquad 5^{10} \\approx 9.8 \\text{ million}">15 × min(15, 10) = 150; 10 params at resolution 5 → 5<sup>10</sup> ≈ 9.8 million</div>`,
-        food: `<p><b>Grid search = trying every oven temperature in 10° steps</b> combined with every bake time in 5-minute steps. With two dials that's manageable; with ten dials (fan, steam, rack, …) you'd bake for years. And you bake a lot of obviously burnt combinations at 250 °C × 60 min.</p>`,
-        football: `<p><b>Grid search = trying every blitz rate in fixed steps</b> (10%, 20%, …) times every tempo. Thorough with two settings, but add formation mix, coverage shell, stunt rate … and preseason would last decades. Each scrimmage is independent, so you can run them on multiple fields at once (parallelization).</p>`,
-        moto: `<p><b>Grid search = every preload in fixed clicks</b> × every rear sprocket. Ten adjusters at 5 settings: 5<sup>10</sup> ≈ 9.8 million sessions. Sprockets come only in whole teeth: asking for 15 settings when 10 sprockets exist still gives 10 (→ 15 × 10 = 150). Several identical bikes on track at once = parallelization.</p>`,
-        keyPoints: ['Exhaustive; resolution per numeric param.', 'r^d configs → curse of dimensionality.', 'Most accurate for few params; wasteful otherwise; trivially parallel.', 'Resolution 15 × 10 integer minsplit values = 150 evals.'],
-        viz: [{ title: 'Lens view: grid vs. random on the settings board', caption: 'Board: x = setting that matters, y = setting that barely matters; the gauge shows the best score. Grid repeats few columns, random tries new ones.', mount: sceneGridRandom }],
+        food: `<p><b>Grid search = every oven temperature in 10° steps</b> times every bake time in 5-minute steps. Fine with two dials, but with ten you would bake for years, many of them obviously burnt combinations.</p>`,
+        football: `<p><b>Grid search = every blitz rate in fixed steps</b> times every tempo. Thorough with two settings, but add more and preseason lasts decades, though independent scrimmages can run on several fields at once (parallel).</p>`,
+        moto: `<p><b>Grid search = every preload click × every rear sprocket</b>, and ten adjusters at 5 settings means 5<sup>10</sup> ≈ 9.8 million sessions. Sprockets come in whole teeth, so asking for 15 settings when 10 exist still gives 10 (15 × 10 = 150).</p>`,
+        keyPoints: ['Most accurate for few parameters; wastes budget on bad regions otherwise.', 'Easy to parallelize: grid points are independent.', 'Resolution 15, minsplit has only 10 integers → 15 × 10 = 150 evals.'],
+        viz: [{ title: 'Lens view: grid vs. random on the settings board', caption: 'Grid repeats few values of the setting that matters; random tries many new ones.', mount: sceneGridRandom }],
         code: [{ caption: 'Slides 37–40', src: `tuner_grid = tnr("grid_search", resolution = 15L)
 instance_grid = ti(
   task = task,
@@ -1140,10 +1138,10 @@ instance_grid$result_y                    # 0.2955378` }]
 <p>Slightly better than grid search's 0.3, but note: random used 250 evals, the grid only 150.</p>
 <p><b>Why random often beats grid</b> (Bergstra &amp; Bengio): if only a few hyperparameters really matter ("low effective dimensionality"), a k×k grid tries only k distinct values of the important one, while k² random points try k² distinct values. Same budget, much better coverage of the dimension that matters.</p>
 <div class="formula" data-label="Distinct values of the important HP, same budget k²" data-tex="\\text{grid } k \\times k:\\; k \\text{ values} \\qquad \\text{random: } k^{2} \\text{ values (almost surely)}">grid k×k: k distinct values · random: k² distinct values</div>`,
-        food: `<p><b>Random search = random combos</b> of oven temp and bake time. If only temperature really matters, the 16-batch grid tested just 4 temperatures (each 4 times with different, irrelevant rack heights), while 16 random batches tested 16 different temperatures.</p>`,
-        football: `<p><b>Random search = random game plans</b>. If blitz rate is what really matters and jersey color doesn't, a 4×4 grid only tests 4 blitz rates; 16 random plans test 16 different blitz rates — same number of practice snaps, four times the coverage of the setting that wins games.</p>`,
-        moto: `<p><b>Random search = random setup sheets.</b> If preload is what really matters and mirror angle doesn't, a 4×4 grid times only 4 preloads (each with 4 irrelevant mirror angles), while 16 random setups time 16 different preloads — same track time, far better coverage of the adjuster that matters.</p>`,
-        keyPoints: ['tnr("random_search"): baseline, uniform over Λ.', 'Wastes budget on bad regions, but trivially parallel.', 'Better than grid when few HPs matter (k² vs k distinct values).'],
+        food: `<p><b>Random search = random combos</b> of oven temp and bake time. If only temperature matters, a 16-batch grid tests just 4 temperatures, while 16 random batches test 16.</p>`,
+        football: `<p><b>Random search = random game plans</b>. If blitz rate matters and jersey color does not, a 4×4 grid tests 4 blitz rates while 16 random plans test 16, with the same number of snaps.</p>`,
+        moto: `<p><b>Random search = random setup sheets.</b> If preload matters and mirror angle does not, a 4×4 grid times only 4 preloads while 16 random setups time 16, for the same track time.</p>`,
+        keyPoints: ['Needs little knowledge of Λ; trivially parallel; wastes budget on bad regions.', 'Same budget k²: grid tries k values per HP, random k².', 'Slide: CE 0.29 with 250 evals vs. grid 0.3 with 150.'],
         code: [{ caption: 'Slides 41–43', src: `tuner_random = tnr("random_search")
 instance_random = ti(
   task = task, learner = lrn.rpart.tuned, resampling = rsmp.cv,
@@ -1153,7 +1151,7 @@ instance_random = ti(
 tuner_random$optimize(instance_random)
 instance_random$result_learner_param_vals   # cp 0.004690362, minsplit 4
 instance_random$result_y                    # 0.2932196` }],
-        viz: [{ title: 'Grid vs. random search when only one hyperparameter matters', caption: 'Same budget, darker band = good values of the important HP. Compare the distinct values each method tries (tick strips) and the best loss.', mount: vizGridRandom }]
+        viz: [{ title: 'Grid vs. random search when only one hyperparameter matters', caption: 'Same budget: compare how many distinct values of the important HP each method tries.', mount: vizGridRandom }]
       },
       {
         id: 'gensa',
@@ -1170,10 +1168,10 @@ instance_random$result_y                    # 0.2932196` }],
 <p>Accepting some worse moves lets SA escape local optima; as T → 0 it becomes greedy.</p>
 <p><b>mlr3 detail:</b> although SA is popular in combinatorial optimization, <code>tnr("gensa")</code> in mlr3tuning <b>requires numeric parameters</b> — use a trafo, e.g. <code>minsplit = p_dbl(1, 10, trafo = function(x) as.integer(round(x)))</code>.</p>
 <p>Slide result (250 evals): cp = 0.0069, minsplit = 6.49 → 6, CE = 0.31.</p>`,
-        food: `<p>Annealing = a cook who early in the day (hot) happily tries wild oven settings even if the last batch was better; as the day "cools", he only accepts changes that improve the cake. p = exp(−Δ/T): a slightly worse batch is often accepted in the morning, almost never in the evening.</p>`,
-        football: `<p>Early in camp (hot) the coordinator accepts experimental schemes even if they looked a bit worse; as the season nears (cooling), he only keeps changes that clearly help. p = exp(−Δ/T): giving up 0.2 yards/play is often tolerated in week one, almost never in the final preseason game.</p>`,
-        moto: `<p>Friday morning (hot) the crew chief keeps a setup that was 0.3 s slower, since it may open a better direction; by Saturday afternoon (cold) he only keeps faster ones. p = exp(−Δ/T), Δ = lap-time loss. mlr3's GenSA only has continuous dials, so sprocket teeth need a trafo <code>as.integer(round(x))</code>.</p>`,
-        keyPoints: ['tnr("gensa"): stochastic, temperature-controlled.', 'Hot = exploration, cold = exploitation; accept worse with exp(−Δ/T).', 'Rough global approximation, weaker local exploitation.', 'mlr3 GenSA needs numeric params → trafo for integers.'],
+        food: `<p>Annealing is a cook who in the morning (hot) happily keeps a slightly worse oven setting, but by evening (cold) only accepts improvements. p = exp(−Δ/T) makes a slightly worse batch likely accepted early and almost never late.</p>`,
+        football: `<p>Early in camp (hot) the coordinator keeps experimental schemes even if they look a bit worse, but near the season (cold) only clear gains survive. p = exp(−Δ/T): giving up 0.2 yards/play is tolerated in week one, almost never in the last preseason game.</p>`,
+        moto: `<p>Friday morning (hot) the crew chief keeps a setup 0.3 s slower because it may open a better direction, but by Saturday afternoon (cold) only faster ones stay. p = exp(−Δ/T) with Δ = lap-time loss, and since mlr3's GenSA only has continuous dials, sprocket teeth need a trafo <code>as.integer(round(x))</code>.</p>`,
+        keyPoints: ['Good rough global approximation, weaker at exploiting local structure.', 'mlr3 GenSA needs numeric params: minsplit via trafo as.integer(round(x)).', 'Δ = 0.5: p ≈ 0.61 (T = 1) vs. 0.0067 (T = 0.1).'],
         code: [{ caption: 'Slides 44–47', src: `tuner_gensa = tnr("gensa")
 search_space_extra = ps(
   cp = p_dbl(lower = 0.001, upper = 0.5),
@@ -1188,7 +1186,7 @@ instance_gensa = TuningInstanceSingleCrit$new(
 tuner_gensa$optimize(instance_gensa)
 instance_gensa$result_learner_param_vals   # cp 0.006859834, minsplit 6
 instance_gensa$result_y                    # 0.3061469` }],
-        viz: [{ title: 'Simulated annealing with temperature schedule', caption: 'Step or run SA and read Δ, T and exp(−Δ/T) per proposal. Compare a low T₀ (stuck in a local valley) with a high T₀ and slow cooling.', mount: vizSA }]
+        viz: [{ title: 'Simulated annealing with temperature schedule', caption: 'Step SA and read Δ, T and exp(−Δ/T); compare a low vs. high starting temperature.', mount: vizSA }]
       },
       {
         id: 'cmaes',
@@ -1202,10 +1200,10 @@ instance_gensa$result_y                    # 0.3061469` }],
 <p>Like GenSA it needs numeric parameters (use <code>search_space_extra</code>). Slide result (250 evals): cp = 0.0015, minsplit = 1.67 → 2, <b>CE = 0.27</b> — the best of all four tuners on the slides.</p>
 <p>Tutorial 07 uses CMA-ES to tune SVM <code>cost</code> and <code>gamma</code> on log scale (continuous → ideal for CMA-ES).</p>
 <div class="note">Here μ is the parent population size / mean of the Gaussian, λ the number of offspring — not to be confused with the configuration ϑ.</div>`,
-        food: `<p>CMA-ES = a test kitchen that bakes a batch of variations around its current best recipe, keeps the best ones, and <b>learns the shape of improvement</b>: "hotter AND shorter together helps" (correlation in Σ), and shrinks or grows its experiments accordingly.</p>`,
-        football: `<p>CMA-ES = a staff that runs several scheme variations each week, keeps the best, and learns <b>which adjustments go together</b> ("more blitz works only with more press coverage" → correlated directions in Σ), widening or narrowing its experiments as it closes in.</p>`,
-        moto: `<p>CMA-ES = a test rider who runs a batch of variations around the current best setup, keeps the fastest, and <b>learns which adjustments go together</b> ("stiffer rear only helps with one tooth shorter gearing" → correlation in Σ), widening the changes while far off and narrowing them as the lap times converge.</p>`,
-        keyPoints: ['tnr("cmaes"): (μ+λ)-ES with adaptive multivariate Gaussian N(μ, Σ).', 'Σ adapts to the landscape each iteration.', 'Strong for continuous params; slide best CE 0.27.'],
+        food: `<p>CMA-ES is a test kitchen that bakes variations around its best recipe, keeps the best ones, and <b>learns the shape of improvement</b>. It discovers that "hotter AND shorter together helps" (correlation in Σ) and grows or shrinks its experiments accordingly.</p>`,
+        football: `<p>CMA-ES is a staff that runs several scheme variations each week, keeps the best, and learns <b>which adjustments go together</b>. "More blitz only works with more press coverage" is a correlated direction in Σ, and the experiments narrow as it closes in.</p>`,
+        moto: `<p>CMA-ES is a test rider who runs variations around the best setup, keeps the fastest, and <b>learns which adjustments go together</b>. "Stiffer rear only helps with shorter gearing" is a correlation in Σ, and changes narrow as lap times converge.</p>`,
+        keyPoints: ['tnr("cmaes"): a (μ+λ)-ES; needs numeric params like GenSA.', 'Slide best of all four tuners: cp 0.0015, minsplit 2, CE 0.27.', 'Tutorial 07: tunes SVM cost and gamma on log scale.'],
         code: [{ caption: 'Slides 48–50', src: `tuner_cmaes = tnr("cmaes")
 instance_cmaes = ti(
   task = task, learner = lrn.rpart.tuned, resampling = rsmp.cv,
@@ -1232,11 +1230,11 @@ instance_cmaes$result_y                    # 0.274229` }]
 <tr><td>GenSA</td><td>250</td><td>0.0069</td><td>6</td><td>0.31</td></tr>
 <tr><td>CMA-ES</td><td>250</td><td>0.0015</td><td>2</td><td>0.27</td></tr></table>
 <div class="note">These are still inner/tuning scores on the same 5 folds → optimistic, and differences of ~0.01–0.02 are within noise. The pattern (small cp is good) is the robust message.</div>`,
-        food: `<p>Four test kitchens with the same flour budget: one bakes a neat checkerboard of settings, one throws darts, one wanders but drifts toward low temperatures, and one quickly crowds its batches around the sweet spot. But every score is still from the <b>same test tastings</b> — optimistic, and a 0.01 difference is just one taster's mood.</p>`,
-        football: `<p>Four coordinators, same number of scrimmage series: one tests a fixed chart of settings, one draws plans from a hat, one drifts toward low blitz rates, one quickly zeroes in on the winning region. All are still graded on <b>preseason film</b>: optimistic, and gaps of a few hundredths are noise.</p>`,
-        moto: `<p>Four crews, same number of track sessions: one ticks off fixed clicks (grid), one draws random setup sheets (random), one drifts towards softer damping (GenSA), one quickly homes in on the fast setup window (CMA-ES). All times are still <b>practice</b> times on the same sessions: optimistic, and a tenth is within noise.</p>`,
-        keyPoints: ['Grid = lattice; random = uniform scatter; GenSA = random with drift; CMA-ES = concentrates on promising region.', 'All found small cp best; CMA-ES had the best tuning score (0.27).'],
-        viz: [{ title: 'Four tuners on an rpart-like landscape', caption: 'Surrogate cp × minsplit landscape (small cp good): grid, random, simulated annealing and a simple adaptive (μ+λ)-ES. Compare where each spends its budget.', mount: vizCompare }]
+        food: `<p>Four test kitchens with the same flour budget: a neat checkerboard, random darts, a wanderer drifting to low temperatures, and one crowding around the sweet spot. Every score still comes from the same test tastings, so it is optimistic and a 0.01 gap is one taster's mood.</p>`,
+        football: `<p>Four coordinators with the same number of series: a fixed chart, plans from a hat, a drift toward low blitz rates, and one zeroing in on the winning region. All are graded on preseason film, so the scores are optimistic and gaps of a few hundredths are noise.</p>`,
+        moto: `<p>Four crews with the same track time: fixed clicks (grid), random sheets (random), a drift toward softer damping (GenSA), and quick homing on the fast window (CMA-ES). All are practice times on the same sessions, so they are optimistic and a tenth is noise.</p>`,
+        keyPoints: ['Best CE: CMA-ES 0.27, random 0.29, grid 0.3, GenSA 0.31.', 'Robust message: small cp is good; 0.01–0.02 gaps are noise.', 'Still inner scores on the same 5 folds → optimistic.'],
+        viz: [{ title: 'Four tuners on an rpart-like landscape', caption: 'Compare where grid, random, annealing and a simple (μ+λ)-ES spend their budget.', mount: vizCompare }]
       },
       {
         id: 'wrapup',
@@ -1248,27 +1246,32 @@ instance_cmaes$result_y                    # 0.274229` }]
 <li>Use <b>nested resampling</b> to avoid overfitting (AutoTuner inside resample/benchmark).</li>
 <li>Search spaces of hyperparameter "landscapes" can be challenging: <b>mixed parameter types</b>, <b>hierarchical dependencies</b>, etc.</li></ul>
 <p>Recipe: <code>lrn()</code> → <code>ps()</code>/<code>to_tune()</code> → <code>tnr()</code> + <code>trm()</code> → <code>ti()</code>/<code>tune()</code> for a one-off configuration, or <code>auto_tuner()</code> + <code>benchmark()</code> for an honest comparison.</p>`,
-        food: `<p>Set the dials before baking, test-bake to choose them, judge the result only with guests who never tasted the test batches — or just buy the smart oven that does the test-baking itself. Menu card to remember: dials = <code>ps()</code>, test batches = <code>ti()</code> + <code>tnr()</code>, closing time = <code>trm()</code>, smart oven = <code>auto_tuner()</code>.</p>`,
-        football: `<p>Fix the scheme before kickoff, use preseason to choose it, judge it only on regular-season games, and hire a coordinator who re-tunes automatically every season. Playbook summary: settings sheet = <code>ps()</code>, camp plan = <code>ti()</code>, coordinator's method = <code>tnr()</code>, roster-cut deadline = <code>trm()</code>, self-tuning coordinator = <code>auto_tuner()</code>.</p>`,
-        moto: `<p>Set the bike up in the pit before riding (hyperparameters), use practice sessions to choose the setup (inner loop), judge it only on the race (outer loop) — or fit semi-active suspension that runs its own practice loop (AutoTuner) and let the inspector judge the whole system.</p>`,
-        keyPoints: ['HPO = black-box optimization.', 'Many configurators in mlr3tuning.', 'Nested resampling against overfitting.', 'Mixed types & dependencies make Λ hard.']
+        food: `<p>Set the dials before baking, test-bake to choose them, and let only guests who never tasted the test batches judge, or buy the smart oven that test-bakes itself. Menu card: dials = <code>ps()</code>, test batches = <code>ti()</code> + <code>tnr()</code>, closing time = <code>trm()</code>, smart oven = <code>auto_tuner()</code>.</p>`,
+        football: `<p>Fix the scheme before kickoff, choose it in preseason, and judge it only on regular-season games, or hire a coordinator who re-tunes every season. Playbook: settings sheet = <code>ps()</code>, camp plan = <code>ti()</code>, method = <code>tnr()</code>, deadline = <code>trm()</code>, self-tuning coordinator = <code>auto_tuner()</code>.</p>`,
+        moto: `<p>Set the bike up in the pit (hyperparameters), choose the setup in practice (inner loop), and judge it only on the race (outer loop). Or fit semi-active suspension that runs its own practice loop (AutoTuner) and let the inspector judge the whole system.</p>`,
+        keyPoints: ['Hard landscapes: mixed parameter types and hierarchical dependencies.', 'One-off: ti()/tune(); honest comparison: auto_tuner() + benchmark().']
       },
       {
         id: 'tut-ex1',
         title: 'Tutorial 07 · Exercise 1: pipelines on penguins',
         tldr: 'Learners that cannot handle NAs or factors need preprocessing (imputation, encoding) in a pipeline, turned into a GraphLearner with as_learner().',
         check: { type: 'mc', q: 'Which PipeOp makes factor features usable for an SVM?', options: ['po("imputemedian")', 'po("encode")', 'po("subsample")', 'po("imputemode")'], answer: 1, explain: 'svm cannot handle factors, so po("encode") one-hot encodes them; the impute PipeOps handle NAs.' },
-        html: `<p><b>(a)</b> <code>tsk("penguins")</code>: 344 × 8, target <code>species</code> (multiclass: Adelie 44%, Gentoo 36%, Chinstrap 20% → somewhat imbalanced), 7 features — int: body_mass, flipper_length, year; dbl: bill_depth, bill_length; fct: island, sex. Contains <b>missing values</b> (2 NAs in the numeric measurements, 11 in sex).</p>
+        html: `<p><b>(a)</b> <code>tsk("penguins")</code>: 344 × 8, target <code>species</code>.</p>
+<ul><li>Multiclass: Adelie 44%, Gentoo 36%, Chinstrap 20% → somewhat imbalanced.</li>
+<li>7 features — int: body_mass, flipper_length, year; dbl: bill_depth, bill_length; fct: island, sex.</li>
+<li>Contains <b>missing values</b> (2 NAs in the numeric measurements, 11 in sex).</li></ul>
 <p><b>(b)</b> rpart with 10-fold CV (seed <code>0xC0FFEE</code>, instantiated) → CE <b>0.055</b>.</p>
 <p><b>(c)</b> ranger works, but <code>classif.kknn</code> fails: <em>"Task 'penguins' has missing values … but learner 'classif.kknn' does not support this"</em>.</p>
 <p><b>(d)</b> Impute with <b>mlr3pipelines</b>: <code>po("imputemedian")</code> (or imputemean) for numerics, <code>po("imputemode")</code> (most frequent value) for factors, chained with <code>%>>%</code>, wrapped with <code>as_learner()</code> into a <b>GraphLearner</b> → CE <b>0.012</b>.</p>
 <p><b>(e)</b> <code>classif.svm</code> fails on <b>factor</b> features → add <code>po("encode")</code> (one-hot encoding: one 0/1 column per factor level) → CE <b>0.0087</b>.</p>
-<p><b>(f)</b> Benchmark with <code>rsmp("repeated_cv")</code> (10 folds × 10 repetitions = 100 iterations), seed 100: rpart 0.054, ranger 0.015, kknn-graph 0.012, svm-graph <b>0.0096</b>, featureless 0.56. kNN and SVM best; all clearly beat the featureless baseline.</p>
+<p><b>(f)</b> Benchmark with <code>rsmp("repeated_cv")</code> (10 folds × 10 repetitions = 100 iterations), seed 100:</p>
+<ul><li>rpart 0.054, ranger 0.015, kknn-graph 0.012, svm-graph <b>0.0096</b>, featureless 0.56.</li>
+<li>kNN and SVM best; all clearly beat the featureless baseline.</li></ul>
 <div class="note">Preprocessing inside a GraphLearner is re-fit within each resampling iteration (medians from training folds only) — no leakage.</div>`,
-        food: `<p>Some recipes (kknn, SVM) refuse ingredients with missing labels or whole spices (factors). The pipeline is the <b>prep station</b>: fill missing amounts with the usual amount (median/mode imputation), grind whole spices into measurable powder (one-hot encoding), then hand to the cook. GraphLearner = prep station + cook sold as one kitchen.</p>`,
-        football: `<p>Some playbooks (kknn, SVM) cannot handle incomplete scouting reports or non-numeric tags. The pipeline is the <b>film-room staff</b>: fill gaps with typical values (median/mode), turn "island = Biscoe" into yes/no checkboxes (one-hot), then hand over to the coordinator. GraphLearner = staff + coordinator graded as one unit; featureless = "always predict the most common play".</p>`,
-        moto: `<p>Some bikes (kknn, SVM) will not start with a missing part or a part labelled only by name. The pipeline is the <b>prep stand</b>: fill missing readings with the typical value (imputemedian/imputemode), turn "tyre brand = Pirelli" into yes/no boxes (one-hot encoding). GraphLearner = prep stand + bike inspected as one machine; featureless = every bike laps the average time.</p>`,
-        keyPoints: ['kknn/svm cannot handle NAs → imputemedian + imputemode.', 'svm cannot handle factors → po("encode") (one-hot).', 'as_learner(graph) → GraphLearner usable in resample/benchmark.', 'repeated_cv default 10×10; SVM graph best (0.0096), featureless 0.56.'],
+        food: `<p>The pipeline is a <b>prep station</b> for picky recipes (kknn, SVM): it fills missing amounts with the usual amount (median/mode) and grinds whole spices (factors) into powder (one-hot). GraphLearner = prep station + cook, sold as one kitchen.</p>`,
+        football: `<p>The pipeline is the <b>film-room staff</b> for coordinators (kknn, SVM) who cannot read incomplete or non-numeric reports: it fills gaps with typical values and turns "island = Biscoe" into yes/no boxes (one-hot). GraphLearner = staff + coordinator graded as one unit; featureless = always call the most common play.</p>`,
+        moto: `<p>The pipeline is a <b>prep stand</b> for bikes (kknn, SVM) that will not start with a missing or name-only part: it fills missing readings (imputemedian/imputemode) and turns "tyre brand = Pirelli" into yes/no boxes (one-hot). GraphLearner = prep stand + bike inspected as one machine; featureless = every bike laps the average time.</p>`,
+        keyPoints: ['kknn: po("imputemedian") %>>% po("imputemode"); svm also needs po("encode").', 'repeated_cv (10×10): SVM graph 0.0096 best, featureless 0.56.', 'Preprocessing is refit inside each resampling fold, so no leakage.'],
         code: [{ caption: 'Exercise 1 solution', src: `task <- tsk("penguins")
 task
 task$data() %>% head
@@ -1326,7 +1329,8 @@ bmr %>% autoplot` }]
         tldr: 'Wrapping a robustified SVM graph in AutoTuners with different tuners and benchmarking them compares the tuners with nested resampling.',
         check: { type: 'mc', q: 'Which definition searches cost between 1e-5 and 1e5 on a log scale?', options: ['p_int(1e-5, 1e5)', 'p_dbl(-5, 5)', 'p_dbl(1e-5, 1e5, logscale = TRUE)', 'p_fct(c(1e-5, 1e5))'], answer: 2, explain: 'logscale = TRUE searches log(cost) uniformly and back-transforms; p_dbl(-5, 5) without a trafo would pass −5..5 directly.' },
         html: `<p><b>(a)</b> <code>tsk("moneyball")</code>: regression, 1232 × 15, target <code>rs</code> (runs scored), 14 features (6 fct, 5 dbl, 3 int). Missing values: <code>oobp</code>, <code>oslg</code> 812 each; <code>rankplayoffs</code>, <code>rankseason</code> 988 each.</p>
-<p><b>(b)</b> <code>lrn("regr.svm", type = "nu-regression", kernel = "radial")</code> + <code>ppl("robustify", task = task, learner = l_svm)</code> (removeconstants → imputehist + missind → imputeoor → fixfactors → imputesample → encode → removeconstants) → GraphLearner with id <code>"g.svm"</code>.</p>
+<p><b>(b)</b> <code>lrn("regr.svm", type = "nu-regression", kernel = "radial")</code> + <code>ppl("robustify", task = task, learner = l_svm)</code> → GraphLearner with id <code>"g.svm"</code>.</p>
+<p>robustify chain: removeconstants → imputehist + missind → imputeoor → fixfactors → imputesample → encode → removeconstants.</p>
 <p><b>(c)</b> 10-fold CV (seed 123), default measure <code>regr.mse</code>: g.svm <b>896.1</b>, regr.rpart 1342.3, regr.featureless 8382.3.</p>
 <p><b>(d)</b> AutoTuner: tune <code>cost</code> and <code>gamma</code> in [10<sup>−5</sup>, 10<sup>5</sup>] on log scale.</p>
 <ul><li>Inside the GraphLearner the parameter names carry the PipeOp prefix: <code>regr.svm.cost</code>, <code>regr.svm.gamma</code>.</li>
@@ -1335,13 +1339,13 @@ bmr %>% autoplot` }]
 <p><b>(e)</b> Same AutoTuner with <code>tnr("random_search")</code>.</p>
 <p><b>(f)</b> Add both AutoTuners to the benchmark → nested resampling (outer 10-fold CV, inner holdout). Expensive: 10 outer folds × 100 evals × 1 holdout per AutoTuner (≈ 1000 SVM fits + 10 refits each).</p>
 <div class="formula" data-label="Tutorial 07 Ex. 2f cost per AutoTuner" data-tex="10 \\cdot (100 \\cdot 1 + 1) = 1010 \\text{ fits}">10 × (100 × 1 + 1) = 1010 fits</div>
-<p> Recommend the learner with the best <em>outer</em> score; run it yourself and consider parallelization (e.g. <code>future::plan("multisession")</code>).</p>
+<p>Recommend the learner with the best <em>outer</em> score; run it yourself and consider parallelization (e.g. <code>future::plan("multisession")</code>).</p>
 <div class="trap">The search space uses <code>regr.svm.cost</code>, not <code>cost</code> — a GraphLearner prefixes parameter ids with the PipeOp id.</div>`,
-        food: `<p>The smart-oven duel: two self-adjusting ovens (CMA-ES vs. random dial-spinner) each get 100 internal test bakes per round, judged by a single taste test (holdout) inside, scored on mean squared "off-ness" — and the restaurant judges both on 10 rounds of fresh guests (outer CV).</p>`,
-        football: `<p>Two auto-adjusting coordinators, one evolving schemes (CMA-ES), one drawing random plans, each get 100 scrimmage series per season, graded on one held-out scrimmage (holdout). The front office compares them with the plain playbooks over 10 seasons of real games (outer CV).</p>`,
-        moto: `<p>Two self-adjusting suspensions: one evolves its settings (CMA-ES), one tries random ones; each gets 100 internal test runs per weekend, judged on one held-out practice run (holdout) by RMSE. Cost and gamma span ten decades, so they are searched on log scale. The inspector compares both with the plain bikes over 10 weekends (outer CV).</p>`,
-        keyPoints: ['moneyball: regression, target rs, many NAs → ppl("robustify").', 'Tune regr.svm.cost / regr.svm.gamma with p_dbl(1e-5, 1e5, logscale = TRUE).', 'Inner holdout, regr.rmse, cmaes vs random_search, 100 evals.', 'AutoTuners in benchmark() = nested resampling.'],
-        viz: [{ title: 'Nested-resampling cost calculator', caption: 'Fits needed for one fixed configuration, naive tuning and full nested resampling. Try the slide preset (755) and the tutorial preset (1010).', mount: vizCost }],
+        food: `<p>A smart-oven duel: a CMA-ES oven and a random dial-spinner each get 100 internal test bakes judged by one taste test (holdout). The restaurant then judges both on 10 rounds of fresh guests (outer CV).</p>`,
+        football: `<p>Two self-tuning coordinators, one evolving schemes (CMA-ES) and one drawing random plans, each get 100 series graded on one held-out scrimmage (holdout). The front office compares them with the plain playbooks over 10 seasons (outer CV).</p>`,
+        moto: `<p>Two self-adjusting suspensions, one evolving (CMA-ES) and one random, each get 100 internal runs judged on one held-out run by RMSE, with cost and gamma searched on log scale. The inspector compares both with the plain bikes over 10 weekends (outer CV).</p>`,
+        keyPoints: ['moneyball: regression, target rs, many NAs → ppl("robustify").', 'Search regr.svm.cost/gamma with p_dbl(1e-5, 1e5, logscale = TRUE).', 'Inner holdout, regr.rmse, 100 evals: tnr("cmaes") vs. tnr("random_search").'],
+        viz: [{ title: 'Nested-resampling cost calculator', caption: 'Count fits for one configuration, naive tuning and nested resampling; try presets 755 and 1010.', mount: vizCost }],
         code: [{ caption: 'Exercise 2 solution', src: `task <- tsk("moneyball")
 task
 task$missings()

@@ -775,21 +775,19 @@
     title: 'Supervised ML: The Big Picture',
     short: 'ML Basics',
     lecture: 'MDA_02 General Concepts Part 1 · Tutorial 01',
-    summary: 'What (supervised) machine learning is, how classification differs from regression, the notation (Z, X, Y, f, f̂, ŷ, L, R(θ)), the schematic ML pipeline (task → learner → train → model → predict → evaluate), how the loss shapes the model, best practices — and a hand-made kNN classifier from Tutorial 01.',
+    summary: "Supervised ML basics: notation, classification vs regression, the ML pipeline, loss and risk, best practices, and hand-made kNN.",
     goals: [
-      'Define machine learning as in the lecture and place it relative to AI, deep learning, unsupervised and reinforcement learning.',
-      'Decide from the target space 𝒴 whether a problem is classification or regression, and give examples of each.',
-      'Read and write the lecture notation: Z, X ∈ 𝒳<sup>n×p</sup>, Y ∈ 𝒴, f: 𝒳<sup>p</sup> → 𝒴, ŷ := f̂(x), L(y, ŷ), R(θ).',
-      'Name and explain every block of the schematic ML pipeline and distinguish learner vs. model, hyperparameter vs. parameter.',
-      'Explain loss, empirical risk and risk minimisation, and why the choice of loss changes the fitted model (L2 vs L1).',
-      'Recall the six best practices (data quality, measure, learner, hyperparameters, features, plausibility).',
-      'Implement kNN classification by hand in R (split, distance, neighbours, majority vote, contingency table) as in Tutorial 01.'
+      "Define ML within AI; tell classification from regression via 𝒴.",
+      "Read the lecture notation: Z, X, Y, f, f̂, ŷ, L, R(θ).",
+      "Explain the pipeline: learner vs model, hyperparameter vs parameter.",
+      "Explain empirical risk, L2 vs L1, and the six best practices.",
+      "Implement kNN by hand in R; read its contingency table."
     ],
     bigIdea: {
-      plain: 'Supervised ML learns a mapping f̂ from features X to a target Y by choosing the parameters that minimise the average loss, then judges the model on unseen data.',
-      food: 'An apprentice chef studies the order book (ingredients → guest rating), writes the recipe card that best matches past ratings under the critic\'s scoring rule, and is tested on tonight\'s orders.',
-      football: 'A rookie scout studies film and combine data alongside actual outcomes, builds the grading sheet that best matches history under the GM\'s rule, and is judged on the next draft class.',
-      moto: 'A data engineer studies the telemetry log (setup → lap time), fits the setup sheet that best predicts logged laps under the lap timer\'s rule, and is judged on next weekend\'s track day.'
+      plain: "Supervised ML learns f̂ from features X to target Y by minimising the average loss, then judges the model on unseen data.",
+      food: "An apprentice chef learns the recipe card that best matches past ratings in the order book, then is tested on tonight's orders.",
+      football: "A rookie scout builds the grading sheet that best matches past outcomes on film, then is judged on the next draft class.",
+      moto: "A data engineer fits the setup sheet that best predicts logged lap times, then is judged on next weekend's track day."
     },
     sections: [
       {
@@ -804,16 +802,16 @@
 <li><b>Game playing</b>: Google DeepMind's AlphaGo vs. Lee Sedol (Go).</li>
 <li><b>Large language models</b>: ChatGPT, Gemini, Claude.</li>
 <li><b>Visionary example of AI</b>: the fully self-driving car where the “driver” reads a magazine.</li></ul>
-<div class="note">Take-away: ML is everywhere, and it learns whatever is in its data — including biases. “Predict without prejudices” only holds <em>if trained with proper data</em>.</div>`,
-        food: `<p>Past orders = training data. A recommender is the waiter's “guests who ordered the lasagna also loved the tiramisu” (learned pattern). The biased translator is an apprentice who only ever saw men at the grill and now <em>assumes</em> every grill cook is a man: he learned the old kitchen's habits, not the truth.</p>`,
-        football: `<p>A recommender is the play sheet's “teams that ran this formation also liked the screen pass”; AlphaGo is a play-calling engine trained on millions of simulated snaps. The biased translator is a scout whose film only ever showed one body type at QB, so he down-grades every prospect who looks different: the model copies its history.</p>`,
-        moto: `<p>A recommender is the dealer's “riders who bought this exhaust also bought a fuel-mapping module”. The biased translator is a mechanic whose logbook only showed sport bikes failing for loud exhausts, so he flags <em>every</em> loud bike, even a legal tourer. Where it breaks: a mechanic can read the regulation; a model only has its data.</p>`,
-        keyPoints: ['Examples: autocomplete, Siri, Netflix recommendations, translation, AlphaGo, LLMs, self-driving (visionary).', 'Translation example = learned bias (stereotypes from data).', 'Models reproduce patterns — good and bad — of their training data.']
+<div class="note">“Predict without prejudices” only holds <em>if trained with proper data</em>.</div>`,
+        food: `<p>A recommender is the waiter's “guests who ordered the lasagna also loved the tiramisu”. The biased translator is an apprentice who only ever saw men at the grill and now <em>assumes</em> every grill cook is a man.</p>`,
+        football: `<p>A recommender is the play sheet's “teams that ran this formation also liked the screen pass”. The biased translator is a scout whose film only showed one body type at QB, so he downgrades every prospect who looks different.</p>`,
+        moto: `<p>A recommender is the dealer's “riders who bought this exhaust also bought a fuel-mapping module”. The biased translator is a mechanic whose logbook only showed loud sport bikes failing, so he flags <em>every</em> loud bike, even a legal tourer.</p>`,
+        keyPoints: ["Lecture examples: autocomplete, Siri, Netflix, translation, AlphaGo, LLMs, self-driving cars.","Hungarian gender-neutral “Ő” became “she washes… he builds”: stereotypes from data."]
       },
       {
         id: 'what-is-ml',
         title: 'What is machine learning (not)?',
-        tldr: "ML automatically learns models relating features X₁…Xₚ to a (potentially) associated target Y; supervised learning has a target.",
+        tldr: "ML automatically learns models linking features X₁…Xₚ to a (potentially) associated target Y; supervised learning has Y.",
         check: { type: 'mc', q: "Which nesting of the buzzwords matches the lecture?", options: ["ML ⊃ AI ⊃ deep learning","Deep learning ⊃ ML ⊃ AI","AI ⊃ ML ⊃ supervised learning (incl. deep learning)","AI and ML are disjoint fields"], answer: 2, explain: "AI is the broadest field; ML is part of AI, and deep learning is listed under supervised learning." },
         html: `<div class="note"><b>Machine Learning</b>: method for computer-aided, automated learning of models that represent relationships between features X<sub>1</sub>, …, X<sub>p</sub> and a <em>potentially</em> associated target variable Y.</div>
 <div class="formula" data-tex="\\underbrace{X_1, \\dots, X_p}_{\\text{features}} \\;\\xrightarrow{\\ \\text{learn } \\hat f\\ }\\; \\underbrace{Y}_{\\text{target (if present)}}" data-label="What ML learns">features X₁ … Xₚ → (learn f̂) → target Y (if present)</div>
@@ -823,16 +821,16 @@
 <li>In many cases people should simply say <b>machine / statistical learning</b> instead of the buzzwords.</li></ul>
 <p>“Potentially associated” target: in supervised learning there is a Y; in unsupervised learning there is none. This course is about <b>supervised</b> learning.</p>
 <div class="trap">Deep learning is listed under <em>supervised</em> learning on the slide (it is a family of supervised models such as neural nets), and ML ⊂ AI — not the other way round.</div>`,
-        food: `<p>AI is the whole restaurant; ML is the kitchen learning from experience. <b>Supervised</b>: the apprentice gets the guest rating (target) for every past dish; <b>unsupervised</b>: he only sorts dishes into groups, with no rating; <b>reinforcement</b>: he experiments live with tips as the only feedback.</p>`,
-        football: `<p>AI is the whole franchise tech stack; ML is the part that learns from data. <b>Supervised</b>: film of each play <em>with</em> its result (first down or not); <b>unsupervised</b>: clustering receivers' routes into families without labels; <b>reinforcement</b>: a play-calling agent learning by trial and error from the scoreboard.</p>`,
-        moto: `<p>AI is the whole race operation; ML is the team learning from telemetry. <b>Supervised</b>: every logged lap comes <em>with</em> its lap time (target Y); <b>unsupervised</b>: grouping bikes into riding styles from sensor traces alone; <b>reinforcement</b>: a rider learning a circuit from lap-by-lap timer feedback. Where it breaks: a rider uses all three at once; the slide separates them by whether a target is given.</p>`,
-        keyPoints: ['ML = automated learning of models relating features X₁…Xₚ to a (potentially) associated target Y.', 'AI ⊃ ML ⊃ {unsupervised, supervised (incl. DL), reinforcement}.', 'Prefer “machine/statistical learning” over buzzwords.'],
-        viz: [{ title: 'Same idea in three worlds: learning from labelled examples', caption: 'Switch the lens: supervised items carry a verdict the learner then predicts for a new one; unsupervised items have none, only grouping.', mount: vizSceneSupervised }]
+        food: `<p>AI is the whole restaurant; ML is the kitchen learning from experience. <b>Supervised</b> = every past dish comes with its guest rating; <b>unsupervised</b> = only grouping dishes; <b>reinforcement</b> = live experiments with tips as feedback.</p>`,
+        football: `<p>AI is the franchise's whole tech stack; ML is the part that learns from data. <b>Supervised</b> = film of each play <em>with</em> its result; <b>unsupervised</b> = clustering routes without labels; <b>reinforcement</b> = a play-caller learning by trial and error.</p>`,
+        moto: `<p>AI is the whole race operation; ML is the team learning from telemetry. <b>Supervised</b> = each logged lap comes <em>with</em> its lap time Y; <b>unsupervised</b> = grouping riding styles from sensor traces; <b>reinforcement</b> = learning a circuit from lap-timer feedback.</p>`,
+        keyPoints: ["AI ⊃ ML ⊃ {unsupervised, supervised (incl. deep learning), reinforcement}.","Unsupervised: no target (clustering, dimensionality reduction); this course is supervised.","Prefer “machine/statistical learning” over the buzzwords."],
+        viz: [{ title: 'Same idea in three worlds: learning from labelled examples', caption: "Supervised items carry a verdict to predict; unsupervised items have none, only groups.", mount: vizSceneSupervised }]
       },
       {
         id: 'advantages',
         title: 'Advantages of supervised learning',
-        tldr: "Supervised learning is fast, tireless and handles unseen data, but precision and fairness hold only if trained with proper data.",
+        tldr: "Supervised learning is fast, tireless and handles unseen data; precision and fairness hold only with proper training data.",
         check: { type: 'tf', q: "According to the lecture, a supervised model predicts without prejudice regardless of the data it was trained on.", answer: false, explain: "\"Predict without prejudices\" and \"higher precision\" carry the condition \"if trained with proper data\"." },
         html: `<ul><li><b>faster</b> than humans — e.g. sorting letters by handwritten zip codes;</li>
 <li><b>higher precision</b> than humans (<em>if trained with proper data</em>);</li>
@@ -841,15 +839,15 @@
 <li>algorithms <b>don't get tired</b> or need to work in shifts;</li>
 <li>can <b>relieve and/or support domain experts</b>.</li></ul>
 <div class="trap">Two of the advantages carry the condition “if trained with proper data”. The translation example shows what happens otherwise.</div>`,
-        food: `<p>A learned recipe card sorts 200 tickets a minute (<b>faster</b>) at 3 a.m. on a Saturday (<b>never tired</b>), shows regulars no favouritism (<b>no prejudice</b>), copes with a new ingredient combination (<b>unseen data</b>) and frees the head chef (<b>supports experts</b>). All of it holds only if the order book it learned from was honest.</p>`,
-        football: `<p>A model grades all ~300 combine invitees overnight (<b>faster</b>, <b>never tired</b>), has no soft spot for the coach's alma mater (<b>no prejudice</b>), projects a barely filmed small-college prospect (<b>unseen data</b>) and supports the scouts instead of replacing them. All of it holds only if the historical data is not itself biased.</p>`,
-        moto: `<p>An inspection model checks 500 brake-disc photos an hour (<b>faster</b>, <b>never tired</b>), spots hairline cracks (<b>higher precision</b>) and treats a scruffy bike like a shiny one (<b>no prejudice</b>), both only if the training photos were properly labelled and unbiased. It also handles a model year it never saw (<b>unseen data</b>) and leaves borderline cases to the master mechanic (<b>supports experts</b>).</p>`,
-        keyPoints: ['Faster, more precise, unprejudiced, handles unseen data, never tired, supports experts.', '“Precision” and “no prejudice” only if trained with proper data.']
+        food: `<p>A learned recipe card sorts 200 tickets a minute at 3 a.m. without favouritism, copes with new combinations and frees the head chef. All of it holds only if the order book it learned from was honest.</p>`,
+        football: `<p>A model grades all ~300 combine invitees overnight, has no soft spot for the coach's alma mater and projects barely filmed prospects. All of it holds only if the historical data is not itself biased.</p>`,
+        moto: `<p>An inspection model checks 500 brake-disc photos an hour, spots hairline cracks and treats a scruffy bike like a shiny one. Precision and fairness hold only if the training photos were properly labelled and unbiased.</p>`,
+        keyPoints: ["It also relieves and/or supports domain experts.","Examples: zip-code sorting (speed); credit scoring, minor trials in Estonia (no prejudice)."]
       },
       {
         id: 'notation',
         title: 'Notation: data, features, target, model',
-        tldr: "Data Z = (Y X₁…Xₚ) has n rows and p features; we learn f̂ approximating f: 𝒳ᵖ → 𝒴 and predict ŷ = f̂(x).",
+        tldr: "Data Z holds n rows: target Y plus p features; we learn f̂ approximating f and predict ŷ = f̂(x).",
         check: { type: 'mc', q: "In the notation, what does X_ij denote?", options: ["Feature i of observation j","Feature j of observation i","The prediction for observation i","The j-th class of target i"], answer: 1, explain: "i indexes rows (observations), j indexes columns (features). A feature vector X_j has length n." },
         html: `<p>Given rectangular (training) data</p>
 <div class="formula" data-tex="Z = (Y \\;\\; X_1 \\;\\; \\cdots \\;\\; X_p) = \\begin{pmatrix} Y_1 &amp; X_{11} &amp; \\cdots &amp; X_{1p} \\\\ \\vdots &amp; \\vdots &amp; \\ddots &amp; \\vdots \\\\ Y_n &amp; X_{n1} &amp; \\cdots &amp; X_{np} \\end{pmatrix}" data-label="Training data Z: n rows, target + p features">Z = (Y X<sub>1</sub> … X<sub>p</sub>) = ( Y<sub>1</sub> X<sub>11</sub> … X<sub>1p</sub> ; ⋮ ; Y<sub>n</sub> X<sub>n1</sub> … X<sub>np</sub> )</div>
@@ -865,11 +863,11 @@
 <p>A parametrised model is written f<sub>θ</sub> with parameters θ ∈ Θ.</p>
 <p>The set of all models a learner can produce, {f<sub>θ</sub> : θ ∈ Θ}, is often called the <b>hypothesis space</b> (general ML term — the slides express it via θ ∈ Θ).</p>
 <div class="trap">Index order: X<sub>ij</sub> → i = row/observation, j = column/feature. A feature vector X<sub>j</sub> has length <b>n</b> (it lives in 𝒳<sup>n</sup>), not p.</div>`,
-        food: `<p>Z is the <b>order book</b>: row = one past order (observation), column = one ingredient or prep variable (feature), plus the verdict column Y (guest rating). f = guests' true taste (unknown), f̂ = the apprentice's <b>recipe card</b>, ŷ = the rating it predicts for a new order. Θ = all cards he could write, θ = the numbers on his.</p>`,
-        football: `<p>Z is the <b>draft database</b>: row = one prospect, column = one combine stat (40-yd dash, vertical), plus the outcome Y (rookie-season yards). f = the true law of football success (unknown), f̂ = the scout's <b>grading sheet</b>, ŷ = the projected yards for a new prospect. θ = the weights on the sheet.</p>`,
-        moto: `<p>Z is the <b>telemetry log</b>: row = one logged lap (observation i), column = one measurement (feature X<sub>j</sub>, such as tyre pressure), plus the outcome Y (lap time). f = the true physics (unknown), f̂ = the engineer's <b>setup sheet</b> with numbers θ, ŷ = its predicted lap time. Where it breaks: a mechanic can open the engine; the learner only sees Z.</p>`,
-        keyPoints: ['Z = (Y X₁ … Xₚ); n rows (observations), p features.', 'X ∈ 𝒳ⁿˣᵖ, Xⱼ ∈ 𝒳ⁿ, default 𝒳 ⊆ ℝ; Y ∈ 𝒴 (target/response/outcome).', 'Goal: f: 𝒳ᵖ → 𝒴 with f(x₁,…,xₚ) = y.', 'f̂ = learned estimate; ŷ := f̂(x₁,…,xₚ) = prediction; f_θ with θ ∈ Θ.'],
-        viz: [{ title: 'Click your way through the data matrix Z', caption: 'Click a column header, a row label or a single cell to see its name in lecture notation.', mount: vizNotation }]
+        food: `<p>Z is the <b>order book</b>: row = one past order, column = one ingredient (feature), plus the guest-rating column Y. f = guests' true taste (unknown), f̂ = the apprentice's <b>recipe card</b> with numbers θ, ŷ = its predicted rating.</p>`,
+        football: `<p>Z is the <b>draft database</b>: row = one prospect, column = one combine stat, plus the outcome Y (rookie-season yards). f = the true law of success (unknown), f̂ = the scout's <b>grading sheet</b> with weights θ, ŷ = projected yards.</p>`,
+        moto: `<p>Z is the <b>telemetry log</b>: row = one logged lap i, column = one measurement X<sub>j</sub> such as tyre pressure, plus the lap time Y. f = the true physics (unknown), f̂ = the engineer's <b>setup sheet</b> with numbers θ, ŷ = its predicted lap time.</p>`,
+        keyPoints: ["Xᵢⱼ = feature j of observation i; Xⱼ ∈ 𝒳ⁿ has length n.","Default 𝒳 ⊆ ℝ; the target Y is also called response or outcome.","Parametrised model f̂ = f_θ with parameters θ ∈ Θ."],
+        viz: [{ title: 'Click your way through the data matrix Z', caption: "Click a column header, row label or cell to see its name in lecture notation.", mount: vizNotation }]
       },
       {
         id: 'classif-regr',
@@ -884,16 +882,16 @@
 <tr><td>more examples</td><td>covid-19 test (positive/negative), spam filter, credit-worthiness, result of a sports match (win/tie/loss), failure of a component (predictive maintenance)</td><td>mileage of electric cars, traffic volume at a street segment, expected waiting time (e.g. until an e-scooter is charged), climate change / emissions, energy produced by wind parks</td></tr>
 <tr><td>model looks like</td><td>decision boundary between classes</td><td>a fitted line / surface</td></tr></table>
 <div class="trap">It is the <b>target</b> that decides, not the features. Numbers used as codes (e.g. zip code, digit label 0–9 in MNIST) are still <em>categories</em> → classification. Also: “win / tie / loss” is classification with G = 3.</div>`,
-        food: `<p><b>Classification</b>: “will this dish succeed — yes/no?” or “which of 3 star levels?” (categories). <b>Regression</b>: “what rating from 0.0–10.0 will the guest give?” (a number). Same ingredients (features), different question (target) → different task.</p>`,
-        football: `<p><b>Classification</b>: “will this play gain a first down — yes/no?”, “win/tie/loss this Sunday?”. <b>Regression</b>: “how many yards will this play gain?”, “how many receiving yards will this rookie have?”. Same down & distance, formation and combine stats as features — the type of the outcome decides the task.</p>`,
-        moto: `<p>Same bike, same measurements (tyre tread, pad thickness, mileage), two questions. <b>Classification</b>: “does it pass the TÜV inspection, passed/failed?” (G = 2). <b>Regression</b>: “what lap time will it set, in seconds?” (𝒴 ⊆ ℝ). A race number (“#46”) is a code: predicting it would be classification, even though it looks like a number.</p>`,
-        keyPoints: ['𝒴 decides the task type.', 'Classification: 𝒴 = {C₁,…,C_G}; Regression: 𝒴 ⊆ ℝ.', 'MNIST (28×28 digits) = classification; income ~ education + seniority = regression.'],
-        viz: [{ title: 'Same concept in three worlds: a category or a number?', caption: 'Left, the judge names a category (classification); right, an instrument reads a number (regression); press Next for another example.', mount: vizSceneClassReg },{ title: 'Same points, two tasks', caption: 'Toggle the view: colour as target gives a boundary (classification), vertical axis as target gives a line (regression).', mount: vizClassReg }]
+        food: `<p><b>Classification</b> asks “will this dish succeed, yes/no?”, <b>regression</b> asks “what rating from 0.0–10.0?”. Same ingredients, different question, different task.</p>`,
+        football: `<p><b>Classification</b> asks “first down, yes/no?” or “win/tie/loss?”, <b>regression</b> asks “how many yards?”. Same features either way: the type of outcome decides the task.</p>`,
+        moto: `<p><b>Classification</b> asks “does the bike pass TÜV, passed/failed?” (G = 2), <b>regression</b> asks “what lap time, in seconds?” (𝒴 ⊆ ℝ). A race number like “#46” is a code, so predicting it would be classification.</p>`,
+        keyPoints: ["MNIST digits (G = 10) = classification; income ~ education + seniority = regression.","Numeric codes (zip code, digit labels) are still categories → classification.","“Win / tie / loss” is classification with G = 3."],
+        viz: [{ title: 'Same concept in three worlds: a category or a number?', caption: "A judge names a category (classification); an instrument reads a number (regression).", mount: vizSceneClassReg },{ title: 'Same points, two tasks', caption: "Colour as target gives a boundary; the vertical axis as target gives a line.", mount: vizClassReg }]
       },
       {
         id: 'intention',
         title: 'Learning intention: prediction vs. explanation',
-        tldr: "Prediction aims at accurate results on unseen data; explanation aims at understanding the X–Y structure; usually you want a mix.",
+        tldr: "Prediction aims at accuracy on unseen data; explanation at understanding the X–Y structure; usually you want both.",
         check: { type: 'mc', q: "A black-box ensemble predicts very well but is hard to interpret. Which intention does it serve best?", options: ["Explanation","Neither","Prediction","Both equally"], answer: 2, explain: "For prediction, complexity is fine as long as predictions on new data are accurate. Explanation favours small trees or linear models." },
         html: `<ol><li><b>Prediction</b> — primary goal: find a model that makes <b>accurate predictions on new / unseen observations</b>.
 <ul><li>Models can be very complex as long as their predictions are good.</li>
@@ -903,15 +901,15 @@
 <li>Examples: toxicity of a mushroom, churn prediction, credit-worthiness of a customer, traffic volume at a street segment.</li></ul></li></ol>
 <div class="note">Oftentimes one is interested in a <b>mixture of both</b> types.</div>
 <div class="trap">The intention influences the choice of learner (Best Practice 3: “focus on explanation or prediction?”): a black-box ensemble may predict best but explain little; a small tree or linear model explains well.</div>`,
-        food: `<p><b>Prediction</b>: the restaurant only cares that the card correctly forecasts tonight's ratings — even if it's a 40-page secret formula. <b>Explanation</b>: the owner wants to know <em>why</em> guests love the dish (“it's the browned butter”) to train new chefs — a short, readable card matters more than the last bit of accuracy.</p>`,
-        football: `<p><b>Prediction</b>: the analytics staff wants the best projection of rookie yards, black box or not. <b>Explanation</b>: the head coach wants to know <em>which</em> combine drills actually matter (“3-cone time predicts slot WR success”) to change how the team scouts.</p>`,
-        moto: `<p><b>Prediction</b>: the race engineer wants the best forecast of Sunday's lap times to plan pit stops; a black box over 200 telemetry channels is fine. <b>Explanation</b>: the chief mechanic wants to know <em>which</em> setting makes the bike faster (“rear ride height, not gearing”), so a short readable rule beats a slightly more accurate black box. Most teams want a mix.</p>`,
-        keyPoints: ['Prediction: accuracy on unseen data, complexity allowed.', 'Explanation: understand structure between X and Y in given data.', 'Usually a mixture of both.']
+        food: `<p>For <b>prediction</b> the restaurant only cares that the card forecasts tonight's ratings, even if it is a 40-page secret formula. For <b>explanation</b> the owner wants to know <em>why</em> guests love the dish (“it's the browned butter”) to train new chefs.</p>`,
+        football: `<p>For <b>prediction</b> the analytics staff wants the best projection of rookie yards, black box or not. For <b>explanation</b> the head coach wants to know <em>which</em> combine drills matter (“3-cone time predicts slot WR success”).</p>`,
+        moto: `<p>For <b>prediction</b> the race engineer wants the best lap-time forecast, even from a black box over 200 telemetry channels. For <b>explanation</b> the chief mechanic wants a short rule naming <em>which</em> setting matters (“rear ride height, not gearing”).</p>`,
+        keyPoints: ["Prediction may use very complex models: weather, stock prices, wind energy.","Explanation: mushroom toxicity, churn, credit-worthiness; future predictions matter less.","The intention steers the learner choice (best practice 3)."]
       },
       {
         id: 'pipeline',
         title: 'The schematic ML pipeline',
-        tldr: "Task + learner + measure train a model on preprocessed training data; test data is preprocessed the same way, predicted, and evaluated.",
+        tldr: "Task + learner + measure train a model on preprocessed training data; test data is preprocessed alike, predicted, evaluated.",
         check: { type: 'tf', q: "In the schematic pipeline, test data is preprocessed the same way as training data but is never used to train the model.", answer: true, explain: "Preprocessing appears twice for this reason; test data only goes into the already-trained model." },
         html: `<p>The lecture's schematic overview (and the Wrap-Up: “many ML workflows can be described by means of a (simple) schematic pipeline”):</p>
 <ul><li><b>Training Data</b> → <em>preprocess data</em> → <b>Task</b> (classif. / regr.)</li>
@@ -921,13 +919,13 @@
 <ul><li><b>Task</b>: defines <em>what</em> should be modelled within the pipeline; comprises feature data <u>and</u> target variable.</li>
 <li><b>Learner</b>: encapsulates the actual supervised learning algorithm that trains the model on training data; also allows specifying its (default) hyperparameters.</li></ul>
 <div class="trap">Test data must be preprocessed the <b>same way</b> as training data, but it is never used to train. Preprocessing appears twice in the diagram for exactly this reason.</div>`,
-        food: `<p>Order book (training data) → cleaned (preprocess) → the head chef's question (task). Apprentice with his settings (learner) + the critic's rule (measure) → practice (train) → recipe card (model) → tonight's orders, cleaned the same way (test data) → predicted ratings, compared with real ones (evaluate), then repeated tastings and setting changes (evaluation cycle).</p>`,
-        football: `<p>Film & stat archive → cleaned (fix mis-tagged plays) → the GM's question (task). Scout + method settings + GM's grading rule → film study (train) → grading sheet (model) → applied to the new draft class (test data) → projections → graded against actual rookie seasons, then tweak and re-study (evaluation cycle = tune + resample).</p>`,
-        moto: `<p><b>Telemetry log</b> (training data) → bad sensor readings removed (preprocess) → the boss's spec “predict lap time” (task). <b>Mechanic</b> with pre-set knobs (learner + hyperparameters) + the <b>lap timer's</b> rule (measure) → dyno sessions (train) → <b>setup sheet</b> (model) → track-day laps, same filter (test data) → predictions, then more sessions and knob-turning (resample + tune). Where it breaks: a real bike changes the outcome; ML test data must stay untouched by training.</p>`,
-        keyPoints: ['Blocks: Training Data, Task, Learner, Performance Measure, Train Model, Predictions, Test Data, Evaluation Cycle (Tune + Resample).', 'Task = features + target; defines what to model.', 'Preprocess both training and test data.'],
+        food: `<p>The cleaned order book plus the head chef's question form the task; the apprentice, his settings and the critic's rule practise into a recipe card. Tonight's orders, cleaned the same way, are predicted and graded, then settings change and tastings repeat (evaluation cycle).</p>`,
+        football: `<p>The cleaned film archive plus the GM's question form the task; scout, method settings and grading rule turn film study into a grading sheet. The sheet projects the new draft class and is graded against rookie seasons, then tweaked and re-studied (evaluation cycle).</p>`,
+        moto: `<p>The filtered telemetry log plus the boss's spec form the task; the mechanic, his preset knobs and the lap timer's rule produce a setup sheet on the dyno. Track-day laps, filtered the same way, are predicted, then sessions and knob-turning repeat (resample + tune).</p>`,
+        keyPoints: ["Task = feature data + target variable: defines what is modelled.","Learner = the algorithm plus its (default) hyperparameters.","Evaluation cycle: resample ↔ tune model, looping around “Train Model”."],
         code: [{ caption: 'The pipeline in mlr3 syntax (preview — mlr3 details follow in later chapters)', src: 'library(mlr3)\nlibrary(mlr3learners)\ntask    = tsk("iris")                       # Task (classification)\nlearner = lrn("classif.kknn", k = 5)        # Learner + hyperparameter\nsplit   = partition(task, ratio = 0.8)      # training / test data\nlearner$train(task, row_ids = split$train)  # Train Model\npred    = learner$predict(task, row_ids = split$test)  # Predictions\npred$score(msr("classif.acc"))              # Performance Measure' }],
-        viz: [{ title: 'Click each stage of the ML pipeline', caption: 'Click a box (or Next) for the stage, its lens analogy and its mlr3 line; the dashed loop is the evaluation cycle.', mount: vizPipeline },
-          { title: 'Same pipeline in three worlds: kitchen → service, practice → game day, workshop → track day', caption: 'Step through the seven stages; the lens redraws the pipeline as restaurant, NFL team or race workshop.', mount: vizScenePipeline }]
+        viz: [{ title: 'Click each stage of the ML pipeline', caption: "Click a box for its stage, analogy and mlr3 line; the dashed loop is the evaluation cycle.", mount: vizPipeline },
+          { title: 'Same pipeline in three worlds: kitchen → service, practice → game day, workshop → track day', caption: "Step through the seven stages, redrawn in your lens's world.", mount: vizScenePipeline }]
       },
       {
         id: 'learner-model',
@@ -939,10 +937,10 @@
 <ul><li><b>Hyperparameters</b> are set <em>before</em> training (e.g. k in kNN, max. depth of a tree, polynomial degree) — the learner comes with defaults.</li>
 <li><b>Model parameters</b> θ are <em>found by</em> training (e.g. intercept & slope of a regression line, split points of a tree).</li></ul>
 <div class="trap">kNN is a special case: its “model” is essentially the stored training data; k is a hyperparameter, not something learned from data by risk minimisation.</div>`,
-        food: `<p>Learner = the <b>apprentice and his learning method</b>, same in every restaurant. Hyperparameter = a setting his boss fixes beforehand (“always compare with 5 similar orders”). Model = his <b>recipe card for this restaurant</b> — the actual grams and minutes (parameters) learned from this order book. Another restaurant → same apprentice, different card.</p>`,
-        football: `<p>Learner = the <b>scouting method</b> (e.g. “find the 5 most similar past prospects”), usable by any team. Hyperparameter = the 5. Model = the <b>calibrated grading sheet</b> after studying <em>your</em> team's history — its weights are the parameters.</p>`,
-        moto: `<p>Learner = the <b>mechanic and his tuning method</b>, the same for any team (data-independent). Hyperparameters = what the boss fixes <em>before</em> he starts (“compare with the 5 most similar bikes”). Model = the <b>setup sheet for this bike</b>: the fuel-map values and gear ratios (parameters θ) from <em>its</em> dyno runs. kNN special case: the “setup sheet” is just the whole logbook.</p>`,
-        keyPoints: ['Learner: data-independent (algorithm + hyperparameters).', 'Model: learner fitted to data (optimal parameters for that data).', 'Hyperparameters set before training; parameters θ learned in training.']
+        food: `<p>The learner is the apprentice and his learning method, the same in every restaurant; settings his boss fixes beforehand (“compare 5 similar orders”) are hyperparameters. The model is his <b>recipe card for this restaurant</b>, with grams and minutes (parameters) learned from its order book.</p>`,
+        football: `<p>The learner is the scouting method (“find the 5 most similar past prospects”), usable by any team, and the 5 is a hyperparameter. The model is the <b>grading sheet</b> calibrated on <em>your</em> team's history; its weights are the parameters.</p>`,
+        moto: `<p>The learner is the mechanic and his tuning method, the same for any team; “compare the 5 most similar bikes” is a hyperparameter fixed beforehand. The model is <b>this bike's setup sheet</b>, with fuel-map values and gear ratios (parameters θ) from <em>its</em> dyno runs.</p>`,
+        keyPoints: ["Hyperparameter examples: k in kNN, max. depth of a tree, polynomial degree.","Parameter examples: intercept & slope of a regression line, tree split points.","kNN special case: its “model” is essentially the stored training data."]
       },
       {
         id: 'choosing-learner',
@@ -954,20 +952,19 @@
 <li>Details: courses <em>Data Driven Statistics</em> / <em>Applied Multivariate Statistics</em> (Prof. Okhrin), books by James et al. (ISLR) and Hastie et al. (ESL).</li></ul>
 <p><b>Common learners</b>:</p>
 <ul><li>very simple decision rules (e.g. majority vote — the “featureless” baseline)</li><li>logistic / linear regression</li><li>nearest neighbor classification</li><li>naïve Bayes</li><li>discriminant analysis (LDA, QDA, RDA, …)</li><li>support vector machines</li><li>perceptrons, neural networks and deep learning</li><li>tree-based approaches (trees, random forests, …)</li><li>bagging and boosting</li><li>etc.</li></ul>`,
-        food: `<p>No single cooking method wins for every dish: sous-vide is perfect for steak and useless for salad. The choice depends on how complex the menu is, how much time/money you have, and how good the food must be. The “majority vote” learner = always serving the most-ordered dish, a baseline any real method must beat.</p>`,
-        football: `<p>No single scheme wins every game: a run-heavy offense fits one roster, the Air Raid another. Mapping: playbook family = learner, roster/opponent = data, staff hours = resources. The majority-vote baseline is “always predict the most frequent outcome” (say, “no first down”), and every scout must beat it.</p>`,
-        moto: `<p>No tool fits every job: a torque wrench suits cylinder-head bolts, not brake bleeding. The method depends on <b>problem complexity</b> (scooter vs MotoGP prototype), <b>resources</b> (an afternoon vs a dyno week) and <b>desired quality</b> (pass inspection vs win). Zoo: majority vote = “every bike passes, because most do”; regression = a straight rule of thumb; kNN = “copy the most similar logged bikes”; tree = a diagnostic flowchart.</p>`,
-        keyPoints: ['No universally best learner (no free lunch).', 'Choice: problem complexity, resources, desired model quality.', 'List: majority vote, log./lin. regression, kNN, naïve Bayes, LDA/QDA/RDA, SVM, NN/DL, trees/RF, bagging/boosting.'],
-        viz: [{ title: 'Learner zoo: same data, five learners, five boundaries', caption: 'Pick a learner and a data set: logistic regression wins on the diagonal data, loses on the round region; no learner is best everywhere.', mount: vizLearnerZoo }]
+        food: `<p>No single cooking method wins for every dish: sous-vide is perfect for steak and useless for salad. The majority-vote learner always serves the most-ordered dish, a baseline any real method must beat.</p>`,
+        football: `<p>No single scheme wins every game: a run-heavy offense fits one roster, the Air Raid another. The majority-vote baseline always predicts the most frequent outcome (say, “no first down”), and every scout must beat it.</p>`,
+        moto: `<p>No tool fits every job: a torque wrench suits cylinder-head bolts, not brake bleeding. The choice depends on complexity (scooter vs MotoGP prototype), resources (an afternoon vs a dyno week) and desired quality (pass inspection vs win).</p>`,
+        keyPoints: ["Common: majority vote, log./lin. regression, kNN, naïve Bayes, LDA/QDA/RDA, SVM…","…plus perceptrons/NN/deep learning, trees/random forests, bagging/boosting.","Majority vote (“featureless”) is the baseline every learner must beat."],
+        viz: [{ title: 'Learner zoo: same data, five learners, five boundaries', caption: "Logistic regression wins on the diagonal data but loses on the round region: no learner is best everywhere.", mount: vizLearnerZoo }]
       },
       {
         id: 'measure',
         title: 'Performance measure & loss function',
         tldr: "Performance depends on y, ŷ and the chosen loss; classification and regression use different losses (0-1/ce vs. MSE/MAE).",
         check: { type: 'mc', q: "Which loss/measure pair belongs to a classification task?", options: ["Squared loss → MSE","Absolute loss → MAE","Squared loss → R²","0-1 loss → misclassification error"], answer: 3, explain: "Classification uses the 0-1 loss 𝟙(y ≠ ŷ), giving ce (accuracy = 1 − ce). MSE and MAE are regression measures." },
-        html: `<p>A model's performance depends on</p>
-<ol><li>the observed values of the target variable <b>y</b>,</li><li>the corresponding predictions <b>ŷ := f̂(x<sub>1</sub>, …, x<sub>p</sub>)</b> of the model,</li><li>the chosen <b>loss function</b>.</li></ol>
-<p>Instead of the “goodness” of a model (positive view), people usually look at the <b>loss function L(y<sub>i</sub>, ŷ<sub>i</sub>)</b> between true and predicted values. Loss functions for <b>classification and regression differ</b>:</p>
+        html: `<p>Performance depends on the observed <b>y</b>, the predictions <b>ŷ := f̂(x<sub>1</sub>, …, x<sub>p</sub>)</b> and the chosen <b>loss function</b>.</p>
+<p>Instead of the “goodness” of a model (positive view), people usually look at the <b>loss function L(y<sub>i</sub>, ŷ<sub>i</sub>)</b> between true and predicted values.</p>
 <table><tr><th>Task</th><th>typical loss / measure</th><th>mlr3</th></tr>
 <tr><td>regression</td><td>squared loss (y−ŷ)² → MSE; absolute loss |y−ŷ| → MAE</td><td><code>msr("regr.mse")</code>, <code>msr("regr.mae")</code></td></tr>
 <tr><td>classification</td><td>0-1 loss 𝟙(y ≠ ŷ) → misclassification error (ce); accuracy = 1 − ce</td><td><code>msr("classif.ce")</code>, <code>msr("classif.acc")</code></td></tr></table>
@@ -975,12 +972,12 @@
 <div class="formula" data-tex="L_1(y, \\hat{y}) = |y - \\hat{y}| \\quad\\Rightarrow\\quad \\mathrm{MAE} = \\frac{1}{n}\\sum_{i=1}^{n} |y_i - \\hat{y}_i|" data-label="Absolute (L1) loss → MAE (regression)">L<sub>1</sub>(y, ŷ) = |y − ŷ| → MAE = (1/n) Σ |y<sub>i</sub> − ŷ<sub>i</sub>|</div>
 <div class="formula" data-tex="L_{0\\text{-}1}(y, \\hat{y}) = \\mathbf{1}(y \\neq \\hat{y}) \\quad\\Rightarrow\\quad \\mathrm{ce} = \\frac{1}{n}\\sum_{i=1}^{n} \\mathbf{1}(y_i \\neq \\hat{y}_i), \\qquad \\mathrm{acc} = 1 - \\mathrm{ce}" data-label="0-1 loss → classification error and accuracy">L<sub>0-1</sub>(y, ŷ) = 𝟙(y ≠ ŷ) → ce = (1/n) Σ 𝟙(y<sub>i</sub> ≠ ŷ<sub>i</sub>), acc = 1 − ce</div>
 <p>A complete list of all measures in mlr3: <code>https://mlr3measures.mlr-org.com/reference/index.html</code> (in R: <code>mlr_measures</code>).</p>`,
-        food: `<p>The <b>critic's scoring rule</b>. One critic deducts points proportional to how far your predicted rating was off (absolute loss); a harsher one squares the miss, so one wildly wrong guess ruins your night (squared loss). For a yes/no dish, the critic just counts wrong calls (0-1 loss).</p>`,
-        football: `<p>How the <b>GM grades the scout</b>: for yards projections, the miss in yards (absolute) or the squared miss (big busts punished hard); for “starter yes/no” calls, the share of wrong calls. Different GMs = different measures = the scout learns to please a different boss.</p>`,
-        moto: `<p>The <b>lap timer's scoring rule</b>: predicted 92.0 s, actual 93.5 s → residual 1.5 s. Absolute loss charges 1.5, squared loss 2.25, and a 5-second crash lap costs 25, so one disaster dominates. For passed/failed inspection only right-or-wrong counts (0-1 loss; share of wrong verdicts = classification error). Where it breaks: letting a dangerous bike pass is worse, yet plain 0-1 loss treats both errors alike.</p>`,
-        keyPoints: ['Performance depends on y, ŷ and the loss.', 'Loss L(yᵢ, ŷᵢ): negative view of goodness.', 'Different losses for classification (0-1/ce/acc) and regression (MSE/MAE).'],
+        food: `<p>The <b>critic's scoring rule</b>: one critic deducts points in proportion to the miss (absolute loss), a harsher one squares it so one wild guess ruins the night (squared loss). For a yes/no dish the critic just counts wrong calls (0-1 loss).</p>`,
+        football: `<p>The <b>GM grades the scout</b> by the miss in yards (absolute) or the squared miss, which punishes big busts hard. For “starter yes/no” calls he counts the share of wrong calls (0-1 loss).</p>`,
+        moto: `<p>The <b>lap timer</b> scores a 1.5 s miss as 1.5 under absolute loss but 2.25 under squared loss, where a 5 s crash lap costs 25. For passed/failed inspection only right-or-wrong counts (0-1 loss).</p>`,
+        keyPoints: ["mlr3: msr(\"regr.mse\"), msr(\"regr.mae\"), msr(\"classif.ce\"), msr(\"classif.acc\").","Accuracy = 1 − ce; mlr_measures lists all measures."],
         code: [{ caption: 'Measures in mlr3', src: 'library(mlr3)\nmlr_measures                 # list all measures\nmsr("classif.acc")          # accuracy\nmsr("classif.ce")           # classification error\nmsr("regr.mse")             # mean squared error\nmsr("regr.mae")             # mean absolute error' }],
-        viz: [{ title: 'Loss-function shapes: drag the residual', caption: 'Drag the residual: beyond |r| = 1 squared loss punishes far harder than absolute loss; 0-1 loss only knows right or wrong.', mount: vizLossShapes }]
+        viz: [{ title: 'Loss-function shapes: drag the residual', caption: "Beyond |r| = 1 squared loss punishes far harder than absolute loss; 0-1 loss only knows right or wrong.", mount: vizLossShapes }]
       },
       {
         id: 'risk',
@@ -991,17 +988,15 @@
 <li>The <b>empirical risk</b> is the aggregation of all losses across the (training) data:</li></ul>
 <div class="formula" data-tex="R(\\theta) = \\frac{1}{n} \\sum_{i=1}^{n} L(y_i, \\hat{y}_i) \\qquad \\text{with} \\qquad \\hat{y}_i := f_{\\theta}(x_{i1}, \\dots, x_{ip})" data-label="Empirical risk (average loss on the training data)">R(θ) = (1/n) · Σ<sub>i=1</sub><sup>n</sup> L(y<sub>i</sub>, ŷ<sub>i</sub>)   with   ŷ<sub>i</sub> := f<sub>θ</sub>(x<sub>i1</sub>, …, x<sub>ip</sub>)</div>
 <div class="formula" data-tex="\\hat{\\theta} = \\arg\\min_{\\theta \\in \\Theta} R(\\theta)" data-label="Risk minimisation = training">θ̂ = argmin<sub>θ ∈ Θ</sub> R(θ)</div>
-<ul><li>When training a model we look for the best parametrization of the learner → <b>risk minimization</b>.</li>
-<li>Achieved by finding the configuration of model parameters <b>θ ∈ Θ</b> that results in the <b>lowest risk (on the training data)</b>.</li>
-<li><b>The choice of the loss function affects the model's parametrization.</b></li></ul>
+<p>Training looks for the best parametrization of the learner (<b>risk minimization</b>): the model parameters <b>θ ∈ Θ</b> with the <b>lowest risk (on the training data)</b>. <b>The choice of the loss function affects the model's parametrization.</b></p>
 <div class="note">Slide figure (iris, feature = Sepal Length, target = Petal Length): three candidate lines θ with empirical risks R(θ) = 7.50 (red, far too high), 3.02 (blue, too flat) and <b>0.74</b> (green, through the cloud) — the green θ is preferred because its risk is lowest.</div>`,
-        food: `<p>θ = the numbers on the recipe card, L = the critic's penalty for one order, R(θ) = the average penalty over the whole order book. Training = adjusting the card until that average is lowest. Change the critic's rule (squared vs absolute) and a different card wins.</p>`,
-        football: `<p>Each version θ of the grading sheet is scored by the GM over all past prospects; the average miss is R(θ). Training = adjusting the weights until that average is minimal. If the GM switches to punishing big busts quadratically, the optimal sheet changes.</p>`,
-        moto: `<p>Each candidate setup sheet θ (“base lap time + seconds per 10k km”) is run against every logged lap; the lap timer's average penalty is R(θ). Training = turning the knobs θ₀, θ₁ until that average is lowest; under squared penalties one crash lap drags the best sheet towards itself. Where it breaks: the lowest penalty on logged laps says nothing yet about next weekend's circuit.</p>`,
-        keyPoints: ['R(θ) = (1/n) Σ L(yᵢ, ŷᵢ), ŷᵢ = f_θ(xᵢ).', 'Training = risk minimisation over θ ∈ Θ on training data.', 'Loss choice changes the fitted parameters.'],
+        food: `<p>θ is the numbers on the recipe card and R(θ) the critic's average penalty over the whole order book; training adjusts the card until that average is lowest. Change the critic's rule (squared vs absolute) and a different card wins.</p>`,
+        football: `<p>Each version θ of the grading sheet gets an average miss R(θ) over all past prospects; training adjusts the weights until it is minimal. If the GM punishes big busts quadratically, the optimal sheet changes.</p>`,
+        moto: `<p>Each candidate setup sheet θ gets the lap timer's average penalty R(θ) over all logged laps; training turns the knobs θ₀, θ₁ until it is lowest. Under squared penalties one crash lap drags the best sheet towards itself.</p>`,
+        keyPoints: ["θ̂ = argmin over θ ∈ Θ of R(θ), with ŷᵢ = f_θ(xᵢ).","The choice of loss changes the fitted parameters (L2 vs L1)."],
         viz: [
-          { title: 'Turn the knobs θ₀, θ₁ and watch R(θ)', caption: 'Slide 26 recreated with simulated iris-like data: try the red-like and blue-like lines, then find the risk minimiser.', mount: vizRisk },
-          { title: 'How the loss changes the model: L2 (MSE) vs L1 (MAE)', caption: 'Drag the red outlier and notice how much further the L2 (MSE) line moves than the L1 (MAE) line.', mount: vizL1L2 }
+          { title: 'Turn the knobs θ₀, θ₁ and watch R(θ)', caption: "Try the red-like and blue-like lines, then find the risk minimiser (simulated iris-like data).", mount: vizRisk },
+          { title: 'How the loss changes the model: L2 (MSE) vs L1 (MAE)', caption: "Drag the red outlier: the L2 (MSE) line moves much further than the L1 (MAE) line.", mount: vizL1L2 }
         ]
       },
       {
@@ -1021,11 +1016,11 @@
 <p><b>4. Configure the learner's hyperparameters</b>: some models work well in their default setup; others are highly sensitive to finding the right setup → <b>hyperparameter optimization / tuning</b> (the “Tune Model” box of the evaluation cycle).</p>
 <p><b>5. Focus on meaningful (informative and non-redundant) features</b> → <b>feature selection</b> (included in the tuning part of the loop).</p>
 <div class="trap">Only <em>meaningful data + perfect model</em> gives a meaningful result — a perfect model cannot rescue garbage data.</div>`,
-        food: `<p>1: rotten tomatoes ruin any recipe; 2: fix the critic's scoring rule first; 3: no blast chiller to cool one espresso (sledgehammer/nut). 4: oven temperature and timer are hyperparameters: some recipes forgive defaults, soufflés don't. 5: drop pointless ingredients (plate colour) and duplicates (salt in grams <em>and</em> teaspoons).</p>`,
-        football: `<p>1: mis-tagged film = worthless scouting; 2: the GM must say how scouts are graded; 3: no 500-feature neural net for kicker extra-point success (sledgehammer/nut). 4: hyperparameters such as the number of comps must be tuned. 5: keep informative stats (3-cone), drop redundant ones (40 time in seconds <em>and</em> tenths).</p>`,
-        moto: `<p>1: a transponder that drops every third lap makes every setup sheet garbage; 2: decide between lap-time miss and “passed inspection yes/no” before tuning; 3: no wind tunnel for a commuter scooter's tyre pressure (sledgehammer/nut). 4: some bikes run fine on the factory fuel map (default), a race bike needs tuning. 5: keep tyre temperature, drop paint colour and duplicates (km/h <em>and</em> mph).</p>`,
-        keyPoints: ['1 garbage in → garbage out; 2 right measure; 3 suitable learner (no sledgehammer for a nut).', '4 tune hyperparameters (some defaults ok, others sensitive).', '5 informative, non-redundant features → feature selection inside tuning.'],
-        viz: [{ title: 'Model complexity: from underfit to overfit', caption: 'Raise the degree (a hyperparameter): training error only falls, test error falls and then explodes, so tuning needs resampling.', mount: vizComplexity }]
+        food: `<p>1: rotten tomatoes ruin any recipe; 2: fix the critic's scoring rule first; 3: no blast chiller to cool one espresso (sledgehammer/nut). 4: oven settings are hyperparameters (soufflés need tuning); 5: drop pointless or duplicate ingredients (salt in grams <em>and</em> teaspoons).</p>`,
+        football: `<p>1: mis-tagged film makes scouting worthless; 2: the GM must say how scouts are graded; 3: no 500-feature neural net for extra-point success (sledgehammer/nut). 4: tune settings such as the number of comps; 5: keep the 3-cone, drop duplicates (40 time in seconds <em>and</em> tenths).</p>`,
+        moto: `<p>1: a transponder dropping laps makes any setup sheet garbage; 2: pick the measure first; 3: no wind tunnel for a scooter (sledgehammer/nut). 4: a race bike needs fuel-map tuning, others run on defaults; 5: keep tyre temperature, drop paint colour and duplicates (km/h <em>and</em> mph).</p>`,
+        keyPoints: ["Learner questions: simple/complex, linearly separable, (in-)dependent features, explanation or prediction?","Tuning and feature selection both sit in the evaluation cycle."],
+        viz: [{ title: 'Model complexity: from underfit to overfit', caption: "Training error only falls with degree; test error falls then explodes, so tuning needs resampling.", mount: vizComplexity }]
       },
       {
         id: 'plausibility',
@@ -1036,10 +1031,10 @@
 <ul><li>which features are used by the model?</li><li>are the model's decisions (if accessible) reasonable?</li><li>are the predicted values feasible?</li><li>what is the impact of certain features?</li><li>how do the features interact?</li><li>communicate the model to a domain expert</li><li><b>visualize (!)</b> results</li></ul>
 <p><b>Wrap-up</b>: (supervised) machine learning can be a powerful tool, but one must know how to use it and what its limitations are; many ML workflows can be described by means of a (simple) schematic pipeline.</p>
 <div class="trap">“Feasible predictions”: e.g. a regression model predicting a negative waiting time or a petal length of −1 cm is implausible even if its MSE looks fine.</div>`,
-        food: `<p>Before the card goes on the wall: does it rely on sensible ingredients (salt, cooking time) rather than the waiter's name, and does it predict a 12/10 rating (infeasible)? How do ingredients interact (garlic only helps with butter)? Let the head chef (domain expert) read it, and plot predictions against real ratings.</p>`,
-        football: `<p>Before the board goes to the draft room: does the model rank a kicker first overall because of his 40 time, or project 3,000 rookie rushing yards (infeasible)? “Which features are used” = which combine drills drive the grade; “interactions” = does speed only matter for certain positions. Then walk the coordinators (domain experts) through it and visualise it.</p>`,
-        moto: `<p>Before the setup sheet goes on the race bike, the chief mechanic checks: sensible <b>features</b> (tyre temperature, not helmet colour), reasonable <b>decisions</b>, <b>feasible predictions</b> (a lap time of −3 s is impossible, however low the MSE), the <b>impact</b> of each setting and how they <b>interact</b> (gearing only matters on the long straight). Then show it to the rider (domain expert) and <b>plot</b> predicted vs actual lap times.</p>`,
-        keyPoints: ['Check features used, reasonableness, feasibility, feature impact & interactions.', 'Talk to domain experts; visualise results.', 'ML is powerful but has limits; the pipeline describes most workflows.']
+        food: `<p>Before the card goes on the wall, check it relies on salt and cooking time rather than the waiter's name, and never predicts a 12/10 rating. Then let the head chef (domain expert) read it and plot predictions against real ratings.</p>`,
+        football: `<p>Before the board reaches the draft room, check the model doesn't rank a kicker first for his 40 time or project 3,000 rookie rushing yards. Then walk the coordinators (domain experts) through it and visualise it.</p>`,
+        moto: `<p>Before the setup sheet goes on the race bike, check it uses tyre temperature, not helmet colour, and never predicts a −3 s lap however low the MSE. Then show it to the rider (domain expert) and plot predicted vs actual lap times.</p>`,
+        keyPoints: ["Ask: features used, reasonable decisions, feasible predictions, feature impact, interactions?","Infeasible example: a negative waiting time, even with a low MSE.","Wrap-up: ML is powerful but has limits; pipelines describe most workflows."]
       },
       {
         id: 'tutorial-knn',
@@ -1066,17 +1061,17 @@
 <li>virginica: 13 of the 14 true ones found (13/14); all 13 “virginica” predictions are right.</li></ul>
 <p>The official solution text words this loosely as “perfect classification for the setosa and virginica classes … confusing one versicolor sample with virginica” — in an exam, state the direction from the table: truth virginica, predicted versicolor.</p>
 <div class="trap">Read a contingency table carefully: in <code>table(sol, y_test)</code> the <b>rows are predictions</b> and the <b>columns the truth</b>. Off-diagonal cells are errors; the diagonal sum / n is the accuracy.</div>`,
-        food: `<p>kNN is the apprentice who, facing a new order, finds the <b>k most similar past orders</b> (closest in ingredient amounts = Euclidean distance) and predicts the verdict most of them got. The 4:1 split = 120 practice orders he may study, 30 sealed orders the critic tests him on. Where it breaks: he never writes a recipe card, he just keeps the whole book (“lazy” learner).</p>`,
-        football: `<p>kNN is the scout who compares a new prospect with the <b>k most similar past prospects</b> (closest combine numbers) and projects what most of them became: “his 5 closest comps were all starters → starter”. Train/test split = study 120 past players, then be graded blind on 30 others; the contingency table is the GM's report card.</p>`,
-        moto: `<p>kNN is the mechanic who looks up the <b>k most similar bikes in the logbook</b> (Euclidean distance) and says “4 of my 5 closest matches failed inspection → this one fails” (majority vote). The 4:1 split = 120 bikes he may look up, 30 with sealed verdicts. Where it breaks: unscaled features, since mileage in km dwarfs pad thickness in mm (iris avoids this: all four features are in cm).</p>`,
-        keyPoints: ['Split 150 → 120 train / 30 test (4:1), seed for reproducibility.', 'Euclidean distance √Σ(pⱼ−qⱼ)²; k nearest via topn().', 'Prediction = majority class among k neighbours.', 'Accuracy from table = trace / n = 29/30 ≈ 0.97.'],
+        food: `<p>kNN is the apprentice who finds the <b>k most similar past orders</b> (Euclidean distance on ingredient amounts) and predicts the verdict most of them got. He never writes a recipe card, he just keeps the whole book (“lazy” learner).</p>`,
+        football: `<p>kNN is the scout who projects a prospect from his <b>k closest comps</b> by combine numbers: “his 5 closest comps were all starters → starter”. Study 120 past players, get graded blind on 30 others; the contingency table is the GM's report card.</p>`,
+        moto: `<p>kNN is the mechanic who looks up the <b>k most similar logbook bikes</b> and says “4 of my 5 closest matches failed → this one fails”. It breaks with unscaled features (km dwarfs mm); iris avoids this because all four features are in cm.</p>`,
+        keyPoints: ["Split 150 → 120 train / 30 test (4:1) with set.seed(10L).","k nearest via kit::topn(); the full test run uses k = 5.","Accuracy = diagonal / n = 29/30 ≈ 0.97; table rows = predictions."],
         code: [
           { caption: '(a)+(b) data, plot, 4:1 split', src: 'library(tidyverse)\ndf <- iris\nggplot(data = df) +\n  geom_point(aes(x = Sepal.Length/Sepal.Width,\n                 y = Petal.Length/Petal.Width,\n                 color = Species)) +\n  labs(title = "Iris Data", x = "Sepal Proportion", y = "Petal Proportion") +\n  theme(plot.title = element_text(hjust = 0.5))\n\nset.seed(10L)\ntest_idx  = sample(1:150, 30)\ntrain_idx = setdiff(1:150, test_idx)\nX_test  = df[test_idx, -5]\ny_test  = df[test_idx, 5]\nX_train = df[train_idx, -5]\ny_train = df[train_idx, 5]' },
           { caption: '(c)–(f) distance, neighbours, prediction for the first test flower', src: 'dist = function(p, q) {\n  (p - q)**2 %>% sum %>% sqrt\n}\n\nv_dist = apply(X_train, 1, dist, q = X_test[1,])   # or a for loop over 1:120\n\nlibrary(kit)\nnn = topn(v_dist, n = 3, decreasing = FALSE)\nnn_spec = y_train[nn]          # virginica virginica virginica\n\nsort_tab = table(nn_spec) %>% sort(decreasing = TRUE)\nprediction = names(sort_tab[1])\nprediction == y_test[1]        # TRUE' },
           { caption: '(g)–(i) full knn() function, all test data, contingency table', src: 'knn = function(X, X_train, y_train, k) {\n  v_dist   = apply(X_train, 1, dist, q = X)\n  nn       = topn(v_dist, n = k, decreasing = FALSE)\n  nn_spec  = y_train[nn]\n  sort_tab = table(nn_spec) %>% sort(decreasing = TRUE)\n  names(sort_tab[1])\n}\n\nsol = apply(X = X_test, MARGIN = 1, FUN = knn,\n            X_train = X_train, y_train = y_train, k = 5)\n\ntable(sol, y_test)\n#             y_test\n# sol          setosa versicolor virginica\n#   setosa          9          0         0\n#   versicolor      0          7         1\n#   virginica       0          0        13' }
         ],
-        viz: [{ title: 'Animated 4:1 split: 150 flowers → 120 train / 30 test', caption: 'Press “New seed & split”: 30 flowers move to the test box, and the class mix varies because a random split is not stratified.', mount: vizSplit },
-          { title: 'Your own kNN classifier on iris-like petal data', caption: 'Click to place a flower and let its k nearest neighbours vote; toggle regions to compare jagged k = 1 with large k (simulated iris-like data).', mount: vizKnn }]
+        viz: [{ title: 'Animated 4:1 split: 150 flowers → 120 train / 30 test', caption: "Press “New seed & split”: a random split is not stratified, so the test class mix varies.", mount: vizSplit },
+          { title: 'Your own kNN classifier on iris-like petal data', caption: "Click to place a flower and let its k nearest neighbours vote; compare jagged k = 1 with large k.", mount: vizKnn }]
       },
       {
         id: 'tutorial-ggplot',
@@ -1087,10 +1082,10 @@
 <li><b>(b)</b> boxplot of <code>arr_delay</code> per carrier: <code>ggplot(flights, aes(x = carrier, y = arr_delay)) + geom_boxplot()</code>. Delays are heavily right-skewed: boxes sit near 0, with extreme outliers up to ~1000+ minutes.</li>
 <li><b>(c)</b> mean arrival delay per carrier with dplyr, then <code>geom_col()</code>: <code>drop_na(carrier, arr_delay) %&gt;% group_by(carrier) %&gt;% summarise(mean_delay = mean(arr_delay)) %&gt;% ungroup()</code>. Means range from about −10 to 20+ minutes; some carriers (e.g. AS, HA) are early on average.</li></ol>
 <div class="trap"><code>geom_bar()</code> counts rows; for pre-computed heights use <code>geom_col()</code>. Missing <code>arr_delay</code> (cancelled flights) must be dropped, otherwise <code>mean()</code> returns <code>NA</code>.</div>`,
-        food: `<p>Like auditing the kitchen's ticket times per line cook: the boxplot shows each cook's spread of delays (most plates on time, a few catastrophes); the bar chart shows each cook's average delay. Burnt orders that never left the kitchen (NA) must be removed before averaging.</p>`,
-        football: `<p>Like charting penalty yards per game: carrier = team, arr_delay = penalty yards in one game. The boxplot per team shows spread and blowout outliers; the bar chart (<code>geom_col</code>) compares pre-computed season averages. Games without data (NA) are dropped before averaging, or the mean is NA.</p>`,
-        moto: `<p>Like auditing pit-stop times per mechanic: carrier = mechanic, arr_delay = seconds over the target stop time. The boxplot shows each mechanic's typical stop and rare disaster stops (outliers). The bar chart of <em>pre-computed</em> averages needs <code>geom_col()</code>; retired bikes that never pitted (NA) are dropped first, otherwise <code>mean()</code> returns NA.</p>`,
-        keyPoints: ['Boxplot: geom_boxplot(); bars of computed means: geom_col().', 'drop_na → group_by → summarise(mean) → ungroup.', 'Arrival delays are right-skewed with large outliers.'],
+        food: `<p>Like auditing ticket times per line cook: the boxplot shows each cook's spread of delays, the bar chart each cook's average. Burnt orders that never left the kitchen (NA) are removed before averaging.</p>`,
+        football: `<p>Like charting penalty yards per game by team: the boxplot shows each team's spread and blowout outliers. The bar chart (<code>geom_col</code>) compares pre-computed season averages after dropping games without data (NA).</p>`,
+        moto: `<p>Like auditing pit-stop times per mechanic: the boxplot shows each mechanic's typical stop and rare disaster stops. The bar chart of pre-computed averages needs <code>geom_col()</code>, with retired bikes that never pitted (NA) dropped first.</p>`,
+        keyPoints: ["Pipe: drop_na → group_by(carrier) → summarise(mean) → ungroup.","Delays are right-skewed: boxes near 0, outliers up to ~1000+ minutes.","Carrier means range about −10 to 20+ minutes; AS, HA early on average."],
         code: [{ caption: 'Exercise 2 solution', src: 'library(tidyverse)\n# install.packages("nycflights13")\nlibrary(nycflights13)\nhelp(flights)\nflights %>% head()\nflights %>% summary()\n\nggplot(flights, aes(x = carrier, y = arr_delay)) +\n  geom_boxplot()\n\ndelay <- flights %>%\n  drop_na(carrier, arr_delay) %>%\n  group_by(carrier) %>%\n  summarise(mean_delay = mean(arr_delay)) %>%\n  ungroup()\n\nggplot(delay, aes(x = carrier, y = mean_delay)) +\n  geom_col()' }]
       }
     ],
