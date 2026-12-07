@@ -1,0 +1,6 @@
+# Course slides / tutorial sheets are NOT part of this repo
+*.pdf
+*.zip
+# IDE / tooling
+.idea/
+node_modules/

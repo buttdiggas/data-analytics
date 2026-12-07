@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-skin="gdr">
+<head>
+<meta charset="utf-8">
+<title>SG.sfx demo</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 2rem; background: #f4efe4; color: #222; }
+  html[data-skin="ddr"] body { background: #10081f; color: #eee; }
+  button { font: inherit; padding: .5rem .9rem; margin: .25rem; border-radius: 6px; border: 1px solid #888; cursor: pointer; }
+  .row { margin: 1rem 0; }
+  #status { opacity: .7; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>SG.sfx demo</h1>
+<div class="row">
+  Skin:
+  <label><input type="radio" name="skin" value="gdr" checked> GDR</label>
+  <label><input type="radio" name="skin" value="ddr"> DDR</label>
+  &nbsp; <label><input type="checkbox" id="mute"> muted</label>
+  &nbsp; <label>volume <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+</div>
+<div class="row" id="btns"></div>
+<div class="row"><button id="demo">Play all (demo)</button></div>
+<div id="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<script src="../js/sg-base.js"></script>
+<script src="../js/sfx.js"></script>
+<script>
+  const sfx = SG.sfx;
+  document.getElementById('status').textContent = window.Tone ? 'Tone.js ' + Tone.version + ' loaded' : 'Tone.js missing — WebAudio fallback';
+  sfx.names.forEach(n => {
+    const b = document.createElement('button'); b.textContent = n; b.onclick = () => sfx.play(n);
+    document.getElementById('btns').appendChild(b);
+  });
+  document.querySelectorAll('input[name=skin]').forEach(r => r.onchange = () => { document.documentElement.dataset.skin = r.value; });
+  const mute = document.getElementById('mute'); mute.checked = sfx.muted(); mute.onchange = () => sfx.setMuted(mute.checked);
+  const vol = document.getElementById('vol'); vol.value = sfx.volume(); vol.oninput = () => sfx.volume(+vol.value);
+  document.getElementById('demo').onclick = () => sfx.demo();
+</script>
+</body>
+</html>

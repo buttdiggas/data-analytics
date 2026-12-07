@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pip mascot demo</title>
+<style>
+  :root{--accent:#e0115f;--ink:#111;--surface:#fff}
+  body{font:15px/1.5 system-ui,sans-serif;margin:24px;max-width:720px}
+  button{min-height:44px;margin:4px;padding:0 14px}
+  .dark{--ink:#eee;--surface:#1b1b1f;--accent:#ff4f8b;background:#111;color:#eee}
+</style>
+</head>
+<body>
+<h1>Pip: mascot demo</h1>
+<p>Moods: <span id="moods"></span></p>
+<p>React: <span id="reacts"></span></p>
+<p>Lens: <span id="lenses"></span></p>
+<p>Other: <span id="other"></span></p>
+<p>Page content should remain clickable around Pip. <button onclick="alert('page click works')">Page button</button></p>
+<script src="../js/sg-base.js"></script>
+<script src="../js/mascot.js"></script>
+<script>
+  const M = SG.mascot, add = (id, label, fn) => document.getElementById(id).appendChild(SG.button(label, fn));
+  ['idle','happy','thinking','cheer','oops','wave','point'].forEach(m => add('moods', m, () => M.mood(m)));
+  ['correct','wrong','perfect','start','finish'].forEach(e => add('reacts', e, () => M.react(e)));
+  add('other', 'say long', () => M.say('A <b>scatter plot</b> shows each observation as a point. Like me! Look for trend, spread and outliers.', {mood:'point'}));
+  add('other', 'queue 3', () => { M.say('One…'); M.say('Two…', {mood:'thinking'}); M.say('Three!', {mood:'cheer'}); });
+  ['plain','food','football'].forEach(l => add('lenses', l, () => SG.setLens(l)));
+  add('other', 'say + buttons', () => M.say('Seems you are learning ROC curves. Want a hint?', {mood:'thinking', buttons:[{label:'Yes please', onClick:() => M.say('Lower the threshold: recall goes up, precision usually down.')}, {label:'No thanks'}]}));
+  add('other', 'hide', () => M.hide());
+  add('other', 'show', () => M.show());
+  add('other', 'muted?', () => alert('muted: ' + M.muted()));
+  add('other', 'dark theme', () => document.body.classList.toggle('dark'));
+  M.mount(document.body);
+  M.react('start');
+</script>
+</body>
+</html>

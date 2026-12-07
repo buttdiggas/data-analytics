@@ -1,0 +1,183 @@
+/* skin-gdr.css — "GDR retro": 1970s East German product design with a modern spin.
+   Robotron beige/cream, orange, brown; mustard + teal secondary; Plattenbau facade in the header band;
+   circle-segment motifs; Righteous headings, Barlow text, Courier Prime typewriter labels; houseplants.
+   Every rule is scoped under :root[data-skin=gdr]. Day/night via light-dark() (follows data-theme / prefers-color-scheme). */
+
+:root[data-skin=gdr] {
+  --bg: light-dark(#ece7dd, #1c1916);
+  --panel: light-dark(#f7f4ee, #27221d);
+  --panel-2: light-dark(#e3ddd1, #302a24);
+  --surface: var(--panel);
+  --ink: light-dark(#2b2620, #ebe3d6);
+  --muted: light-dark(#5c5348, #bcb09e);
+  --line: light-dark(#d9d1c3, #3d362f);
+  --grid: light-dark(#c3b8a6, #51483e);
+  --accent: light-dark(#9a5229, #d9935e);
+  --accent-ink: light-dark(#ffffff, #1c1916);
+  --focus: light-dark(#3d6a66, #7fb5ae);
+  --good: light-dark(#4a6a1f, #a8c97a);
+  --bad: light-dark(#a23d27, #e98d78);
+  --good-bg: light-dark(#e3e8d3, #262d1e);
+  --bad-bg: light-dark(#f1ddd4, #3a231c);
+  --c1: light-dark(#3d6a66, #7fb5ae);
+  --c2: light-dark(#9a5229, #d9935e);
+  --c3: light-dark(#5b7130, #a8c97a);
+  --c4: light-dark(#8c3f33, #e39a8a);
+  --c5: light-dark(#7d682a, #d6bf74);
+  --c6: light-dark(#4b5f7e, #a3b5d3);
+  --code-bg: light-dark(#efeadf, #211d19);
+  --note-bg: light-dark(#dfe7e4, #1f2a28);
+  --trap-bg: light-dark(#f1e1d6, #35261d);
+  --food-bg: light-dark(#f2e4d4, #33271e);
+  --food-edge: light-dark(#d2ae88, #6f5236);
+  --food-ink: light-dark(#7a3f1c, #e7b98f);
+  --turf-bg: light-dark(#e2e7d4, #222a1c);
+  --turf-edge: light-dark(#aab98a, #4f6140);
+  --turf-ink: light-dark(#45582a, #b9d39a);
+
+  --font-head: "Righteous", "Barlow", "Segoe UI", system-ui, sans-serif;
+  --font-text: "Barlow", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-label: "Courier Prime", "Courier New", ui-monospace, monospace;
+  --radius: 10px;
+
+  --bar-bg: light-dark(#55463b, #14110e);
+  --bar-ink: #f2ece0;
+  --bar-muted: light-dark(#d6cbb8, #bcb09e);
+  --bar-ctl-bg: rgba(246, 236, 216, .13);
+  --bar-thumb: light-dark(#ece7dd, #d9935e);
+  --bar-thumb-ink: light-dark(#55463b, #1c1916);
+  --bar-border: 0;
+
+  --win-bg: var(--panel);
+  --win-bar: light-dark(#ebe5d9, #332c25);
+  --win-stripe: light-dark(rgba(90, 72, 58, .30), rgba(230, 190, 140, .18));
+  --win-border: light-dark(#6e5d4f, #0b0907);
+  --win-title: var(--ink);
+  --win-hi: light-dark(#ffffff, rgba(255, 220, 170, .10));
+  --win-lo: light-dark(#d3c8b6, rgba(0, 0, 0, .55));
+  --win-close: light-dark(#f7f4ee, #27221d);
+  --win-radius: 6px;
+  --win-shadow: 3px 3px 0 light-dark(rgba(90, 72, 58, .16), rgba(0, 0, 0, .5));
+
+  --btn-bg: light-dark(#efeadf, #332c25);
+  --btn-ink: var(--ink);
+  --btn-hi: light-dark(#ffffff, rgba(255, 220, 170, .12));
+  --btn-lo: light-dark(#bfb29c, rgba(0, 0, 0, .55));
+
+  --leaf: light-dark(#4d7f55, #5b9065);
+  --leaf-2: light-dark(#78a061, #86b06e);
+  --leaf-dark: light-dark(#2f5236, #3a6a45);
+  --pot: light-dark(#b0694a, #9f5d40);
+  --pot-rim: light-dark(#8d5238, #7d4630);
+  --cactus: light-dark(#5a8a62, #66a070);
+  --flower: light-dark(#c9774a, #e3a070);
+}
+
+/* ---------- type ---------- */
+:root[data-skin=gdr] h1, :root[data-skin=gdr] h2 { font-weight: 400; letter-spacing: 0; }
+:root[data-skin=gdr] h3 { font-family: var(--font-text); font-weight: 700; }
+:root[data-skin=gdr] body { font-size: 17.5px; }
+:root[data-skin=gdr] .lecture, :root[data-skin=gdr] .step-num, :root[data-skin=gdr] .q-type,
+:root[data-skin=gdr] .meter-lab, :root[data-skin=gdr] .kp-label, :root[data-skin=gdr] .goals-h,
+:root[data-skin=gdr] .mod-meta, :root[data-skin=gdr] .sr-kind, :root[data-skin=gdr] .bi-label { font-family: var(--font-label); }
+:root[data-skin=gdr] .tldr { font-weight: 500; }
+:root[data-skin=gdr] .brand { font-family: var(--font-head); font-weight: 400; font-size: 1.15rem; }
+:root[data-skin=gdr] .brand-mark { border-radius: 50%; border-color: #c98a57; box-shadow: inset 0 0 0 3px var(--bar-bg), inset 0 0 0 6px #c2a35a, inset 0 0 0 11px #f2ece0; }
+
+/* ---------- header band: brown Plattenbau facade + 70s triple stripe ---------- */
+:root[data-skin=gdr] .bar, :root[data-skin=gdr] .nav-narrow {
+  background-image:
+    linear-gradient(to top, #7a5a44 0 3px, #c2a35a 3px 6px, #b9773f 6px 9px, transparent 9px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='20'%3E%3Crect x='.5' y='.5' width='27' height='19' fill='none' stroke='%23f6ecd8' stroke-opacity='.07'/%3E%3Crect x='7' y='5' width='14' height='9' fill='%23f6ecd8' fill-opacity='.06'/%3E%3C/svg%3E");
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 28px 20px;
+}
+:root[data-skin=gdr] .bar { padding-bottom: 15px; }
+:root[data-skin=gdr] .bar .read-prog { bottom: 0; height: 3px; }
+:root[data-skin=gdr] .bar .read-prog span { background: #f2ece0; }
+@media (max-width: 1279px) {
+  :root[data-skin=gdr] .bar { padding-bottom: 6px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='20'%3E%3Crect x='.5' y='.5' width='27' height='19' fill='none' stroke='%23f6ecd8' stroke-opacity='.07'/%3E%3Crect x='7' y='5' width='14' height='9' fill='%23f6ecd8' fill-opacity='.06'/%3E%3C/svg%3E"); background-size: 28px 20px; background-repeat: repeat; }
+  :root[data-skin=gdr] .nav-narrow { padding-bottom: 15px; }
+  :root[data-skin=gdr] .bar .read-prog { bottom: -1px; }
+}
+:root[data-skin=gdr] .nav-wide a[aria-current=page], :root[data-skin=gdr] .nav-narrow a[aria-current=page] { box-shadow: inset 0 -3px 0 #c98a57; }
+:root[data-skin=gdr] .dots { top: calc(var(--bar-h) + 12px); }
+@media (max-width: 1279px) { :root[data-skin=gdr] .dots { top: var(--bar-h); } }
+
+/* ---------- surfaces ---------- */
+:root[data-skin=gdr] .sg-btn { border-color: var(--win-border); border-radius: 6px; }
+:root[data-skin=gdr] .sg-btn.primary { background: var(--accent); border-color: light-dark(#6e3a1c, #a86a3c); color: var(--accent-ink); }
+:root[data-skin=gdr] .sg-btn.primary:hover { background: light-dark(#8a4823, #e3a272); }
+:root[data-skin=gdr] .chip { border-color: var(--grid); background: var(--panel); border-radius: 22px; }
+:root[data-skin=gdr] .station-card { box-shadow: none; border: 1px solid var(--win-border); border-radius: 6px; box-shadow: 3px 3px 0 light-dark(rgba(90, 72, 58, .14), rgba(0, 0, 0, .45)); }
+:root[data-skin=gdr] .station-card:hover { box-shadow: 3px 3px 0 var(--accent); }
+:root[data-skin=gdr] .station-card.here { border-color: var(--accent); }
+:root[data-skin=gdr] .meter-track { height: 10px; border-radius: 5px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+:root[data-skin=gdr] .meter-fill { border-radius: 5px; background: repeating-linear-gradient(90deg, var(--accent) 0 8px, light-dark(#c2a35a, #d6bf74) 8px 10px); }
+:root[data-skin=gdr] .kp li::before { border-radius: 50% 50% 0 50%; background: var(--c1); width: 8px; height: 8px; }
+:root[data-skin=gdr] .formula { background-color: var(--code-bg); border: 1px dashed var(--grid); }
+:root[data-skin=gdr] .trap::before { background: var(--accent); font-family: var(--font-label); border-radius: 4px; }
+:root[data-skin=gdr] .note::before { font-family: var(--font-label); color: var(--c1); }
+:root[data-skin=gdr] .viz.win .win-body { background: light-dark(#f3efe6, #241f1a); }
+:root[data-skin=gdr] .viz svg text { stroke: light-dark(#f3efe6, #241f1a); }
+:root[data-skin=gdr] .dot.cur::before { background: var(--accent); border-radius: 50% 50% 0 50%; }
+:root[data-skin=gdr] .dot.read::before { background: var(--c1); }
+:root[data-skin=gdr] .switch input:checked + .switch-ui { background: var(--c1); }
+:root[data-skin=gdr] .tab[aria-selected=true] { box-shadow: inset 0 -3px 0 var(--accent); }
+:root[data-skin=gdr] .ring .ring-fg { stroke: var(--accent); }
+:root[data-skin=gdr] .score-big, :root[data-skin=gdr] .stat-big, :root[data-skin=gdr] .review .big-count .num { font-family: var(--font-head); font-weight: 400; }
+
+/* ---------- journey route ---------- */
+:root[data-skin=gdr] .journey .road { stroke: light-dark(#ddd4c4, #3a332b); stroke-width: 14; }
+:root[data-skin=gdr] .journey .route { stroke: var(--c1); stroke-width: 5; }
+:root[data-skin=gdr] .station .st-dot { stroke: light-dark(#55463b, #ebe3d6); stroke-width: 3; }
+:root[data-skin=gdr] .station .st-label { font-family: var(--font-head); font-weight: 400; }
+
+/* ---------- 70s circle-segment motif in the hero window ---------- */
+:root[data-skin=gdr] .map-panel > .win-body { position: relative; overflow: hidden; }
+:root[data-skin=gdr] .map-panel > .win-body::before {
+  content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, transparent 0 38px, light-dark(rgba(154, 82, 41, .12), rgba(217, 147, 94, .10)) 38px 58px, transparent 58px 66px,
+    light-dark(rgba(194, 163, 90, .16), rgba(214, 191, 116, .08)) 66px 86px, transparent 86px 94px, light-dark(rgba(110, 93, 79, .10), rgba(188, 176, 158, .07)) 94px 110px, transparent 110px);
+}
+:root[data-skin=gdr] .map-panel .home-intro, :root[data-skin=gdr] .map-panel .map-box { position: relative; }
+
+/* ---------- houseplants ---------- */
+:root[data-skin=gdr] .skin-deco { display: block; }
+:root[data-skin=gdr] .sill-ledge {
+  background: linear-gradient(light-dark(#a58466, #574231), light-dark(#86684f, #3d2f24));
+  box-shadow: 0 2px 0 light-dark(rgba(90, 72, 58, .22), rgba(0, 0, 0, .5));
+}
+:root[data-skin=gdr] .map-panel .sill { margin: 6px -4px 4px; }
+:root[data-skin=gdr] .map-panel .sill-plants .plant { max-height: 76px; }
+:root[data-skin=gdr] .step-plant { display: flex; justify-content: flex-end; margin: -4px 0 0; opacity: .95; }
+:root[data-skin=gdr] .empty-plant { display: flex; justify-content: center; margin-bottom: 6px; }
+:root[data-skin=gdr] .foot { text-align: center; border-top: 0; }
+:root[data-skin=gdr] .foot .sill-plants .plant { max-height: 64px; }
+:root[data-skin=gdr].js-motion .plant .leaf { animation: gdr-sway 5.5s ease-in-out infinite alternate; }
+:root[data-skin=gdr].js-motion .plant .leaf.l2 { animation-delay: -1.4s; animation-duration: 6.2s; }
+:root[data-skin=gdr].js-motion .plant .leaf.l3 { animation-delay: -2.8s; animation-duration: 4.8s; }
+:root[data-skin=gdr].js-motion .plant .leaf.l4 { animation-delay: -4.1s; animation-duration: 6.8s; }
+:root[data-skin=gdr].js-motion.is-hidden .plant .leaf { animation-play-state: paused; }
+@keyframes gdr-sway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+@media (max-width: 480px) {
+  :root[data-skin=gdr] .map-panel .sill-plants .plant { max-height: 58px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin=gdr] .plant .leaf { animation: none !important; }
+}
+@media print { :root[data-skin=gdr] .skin-deco { display: none !important; } }
+
+/* v4: moto asphalt in muted Ostalgie greys, formula cards as typed index cards */
+:root[data-skin=gdr] {
+  --moto-bg: light-dark(#e2e0db, #2a2824);
+  --moto-edge: light-dark(#a39d93, #57524a);
+  --moto-ink: light-dark(#3a3631, #d8d2c6);
+  --moto-line: light-dark(rgba(194, 163, 90, .75), rgba(214, 191, 116, .35));
+  --formula-bg: light-dark(#fbf9f4, #2b251f);
+  --formula-edge: var(--c1);
+}
+:root[data-skin=gdr] .formula-card { border-color: var(--win-border); border-left-width: 6px; box-shadow: 3px 3px 0 light-dark(rgba(90, 72, 58, .14), rgba(0, 0, 0, .45));
+  background-image: linear-gradient(transparent 27px, light-dark(rgba(61, 106, 102, .10), rgba(127, 181, 174, .08)) 27px 28px); background-size: 100% 28px; }
+:root[data-skin=gdr] .formula-card .formula { background: none; border: 0; }
+:root[data-skin=gdr] .formula-label { font-family: var(--font-label); color: var(--c1); }
