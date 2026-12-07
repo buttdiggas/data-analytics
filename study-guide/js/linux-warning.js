@@ -8,7 +8,7 @@
   var isLinux = /linux/i.test(plat + ' ' + ua) && !/android|cros/i.test(ua);
   if (!isLinux) return;
 
-  // After the warning: Pip thanks Ben, with a big gong "DONG".
+  // After the warning: Clippy thanks Ben, with a big gong "DONG".
   function dong() {
     try {
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -30,7 +30,7 @@
       if (++tries < 20) setTimeout(trySay, 250);
     })();
   }
-  // Ben's birthday request: a tiny cartoon doodle on Pip, Linux only. Re-added if Pip's SVG is rebuilt.
+  // Ben's birthday request: a tiny cartoon doodle on Clippy, Linux only. Re-added if Clippy's SVG is rebuilt.
   function doodle() {
     var svg = document.querySelector('.sg-mascot svg.sgm-svg');
     if (!svg || svg.querySelector('.sgm-ben')) return;

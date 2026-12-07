@@ -1,4 +1,4 @@
-/* mascot.js — "Pip", the study-guide helper: an original character, a colour-coated wire clip wearing a round face badge,
+/* mascot.js — "Clippy", the study-guide helper: an original character, a colour-coated wire clip wearing a round face badge,
    standing on stubby feet on a sheet of paper,
    with lens costumes (plain: lab goggles · food: chef's toque + neckerchief · football: helmet + face mask + eye black ·
    moto: open-face helmet with goggles, leather collar and a tiny wrench). Plays SG.sfx cues on react/click when available.
@@ -9,7 +9,7 @@
   const SG = window.SG = window.SG || {};
   const NS = 'http://www.w3.org/2000/svg';
   const KEY = 'sg.mascot';
-  const NAME = 'Pip';
+  const NAME = 'Clippy';
   const MOODS = ['idle', 'happy', 'thinking', 'cheer', 'oops', 'wave', 'point'];
   const LENSES = ['plain', 'food', 'football', 'moto'];
 
@@ -19,7 +19,7 @@
       praise: ['Nailed it!', 'Spot on!', 'Correct. Nice reasoning!', 'Yes, that\'s the one.', 'Exactly right!'],
       wrong: ['Close. Check the explanation.', 'Not quite. Read the why below.', 'Good try. Mistakes help you learn.', 'Almost! Have another look at the figure.'],
       perfect: ['Perfect score!', 'Flawless run, every answer right!'],
-      greet: ['Hi, I\'m Pip! Tap me for study tips.', 'Hey there! Ready to learn something?'],
+      greet: ['Hi, I\'m Clippy! Tap me for study tips.', 'Hey there! Ready to learn something?'],
       finish: ['Module done! Nice work.'],
       tips: [
         'Seems you\'re rereading. Want to try <b>recalling it from memory</b> first? That\'s what makes it stick.',
@@ -38,7 +38,7 @@
       praise: ['Chef\'s kiss! Correct!', 'Taste-test passed!', 'Seasoned to perfection!', 'Cooked just right!'],
       wrong: ['Burnt it. Check the recipe below.', 'A pinch off. Taste the explanation.', 'Back to the prep station. Read the why below.'],
       perfect: ['Michelin-star score!', 'Every dish perfect!'],
-      greet: ['Bonjour! Chef Pip here. Tap me for kitchen tips.', 'Aprons on! Let\'s cook up some stats.'],
+      greet: ['Bonjour! Chef Clippy here. Tap me for kitchen tips.', 'Aprons on! Let\'s cook up some stats.'],
       finish: ['Module plated! Service done.'],
       tips: [
         'Seems you\'re cooking up a decision tree… split on the ingredient that sorts the dishes best.',
@@ -55,7 +55,7 @@
       praise: ['Touchdown!', 'First down. Keep driving!', 'Great read of the defense!', 'Right on the numbers!'],
       wrong: ['Flag on the play. Review the explanation.', 'Incomplete pass. Run that play again!', 'Fumble, but you can recover. Read the why below.'],
       perfect: ['Perfect drive. Touchdown!', 'Undefeated season!'],
-      greet: ['Coach Pip on the sideline. Tap me for plays!', 'Huddle up! Let\'s run some drills.'],
+      greet: ['Coach Clippy on the sideline. Tap me for plays!', 'Huddle up! Let\'s run some drills.'],
       finish: ['Final whistle. Module done!'],
       tips: [
         'Seems you\'re studying the playbook… quiz yourself before checking the answer.',
@@ -74,7 +74,7 @@
     praise: ['Clean lap!', 'Perfect racing line!', 'Smooth shift. Correct!', 'Personal best!'],
     wrong: ['Lowside. Check the explanation.', 'Missed the apex. Read the why below.', 'Back to the pits. Tune it and try again.'],
     perfect: ['Pole position! Flawless lap.', 'Chequered flag. Perfect score!'],
-    greet: ['Helmet on! Mechanic Pip here. Tap me for tips.', 'Engine warm. Let\'s ride through some stats.'],
+    greet: ['Helmet on! Mechanic Clippy here. Tap me for tips.', 'Engine warm. Let\'s ride through some stats.'],
     finish: ['Chequered flag. Module done!'],
     tips: [
       'Seems you\'re tuning the engine… change one setting at a time and watch the lap time.',
@@ -310,7 +310,7 @@
     wirePaths = []; costumes = {};
     mouth = s('path', { class: 'sgm-ln', d: MOUTH.idle, 'stroke-width': '1.8' });
     brows = s('path', { class: 'sgm-ln sgm-brows', d: BROWS.def, 'stroke-width': '2.2' });
-    // round face badge clipped into the top loop (Pip's signature look)
+    // round face badge clipped into the top loop (Clippy's signature look)
     const badge = s('g', { class: 'sgm-badge' }, [
       s('circle', { cx: 52, cy: 22, r: 13.5, class: 'sgm-white', 'stroke-width': '2.2' }),
       s('path', { d: 'M41 26 A12 12 0 0 0 63 26', fill: 'none', stroke: '#000', 'stroke-width': '2.2', opacity: '.07' })
