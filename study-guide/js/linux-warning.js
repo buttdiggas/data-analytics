@@ -7,7 +7,30 @@
   var plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   var isLinux = /linux/i.test(plat + ' ' + ua) && !/android|cros/i.test(ua);
   if (!isLinux) return;
-  try { if (sessionStorage.getItem('sg.linuxWarned')) return; } catch (e) {}
+
+  // After the warning: Pip thanks Ben, with a big gong "DONG".
+  function dong() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var ac = new AC(), t = ac.currentTime, out = ac.createGain();
+      out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + 4); out.connect(ac.destination);
+      [[98, 1], [196.5, 0.5], [262, 0.35], [415, 0.2]].forEach(function (p) {
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.setValueAtTime(p[0] * 1.03, t); o.frequency.exponentialRampToValueAtTime(p[0], t + 0.4);
+        g.gain.value = p[1]; o.connect(g); g.connect(out); o.start(t); o.stop(t + 4.1);
+      });
+    } catch (e) {}
+  }
+  function thanksBen(withSound) {
+    if (withSound && !(window.SG && SG.sfx && SG.sfx.muted && SG.sfx.muted())) dong();
+    var tries = 0;
+    (function trySay() {
+      if (window.SG && SG.mascot && SG.mascot.say) { SG.mascot.say('<b>DONG!</b> 🔔 thanks ben', { mood: 'cheer', duration: 6000 }); return; }
+      if (++tries < 20) setTimeout(trySay, 250);
+    })();
+  }
+  try { if (sessionStorage.getItem('sg.linuxWarned')) { setTimeout(function () { thanksBen(false); }, 1500); return; } } catch (e) {}
 
   function show() {
     var o = document.createElement('div');
@@ -30,6 +53,7 @@
       o.remove();
       try { sessionStorage.setItem('sg.linuxWarned', '1'); } catch (e) {}
       document.removeEventListener('keydown', onKey);
+      thanksBen(true);
     }
     function onKey(e) { if (e.key === 'Escape') close(); else unmute(); }
     // Browsers only allow muted autoplay; unmute on the first gesture on the overlay.

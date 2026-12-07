@@ -565,6 +565,20 @@
   function show() { hiddenFlag = false; if (root) root.hidden = false; return api; }
   function muted() { if (!root) loadState(); return minimised; }
 
+  // ---- Dresden flavour: mixed into every lens ----
+  const DRESDEN = {
+    praise: ['Exzellent! Certified Exzellenzuniversität answer.', 'Correct, and faster than the Waldschlößchenbrücke debate.', 'Right! That one\'s Exzellenzstrategie material.'],
+    wrong: ['Even the Elbe floods sometimes. Read the why below.', 'Wrong, but at least it didn\'t cost a UNESCO title.', 'The Frauenkirche was rebuilt from rubble. Your answer can be too.'],
+    perfect: ['Exzellenzuniversität-grade! Somewhere the rector sheds a tear.', 'Flawless. You\'ve earned a slice of Stollen.'],
+    tips: [
+      'Studying in the SLUB? Get there before 9 or forget about a seat.',
+      'Fun fact: the Blaues Wunder bridge is green. Labels can lie, so always check your data.',
+      'Stuck? Walk along the Elbwiesen and explain it out loud. The ducks are excellent listeners.',
+      'Finish this module, then reward yourself with a Glühwein at the Striezelmarkt. Running since 1434, so it\'s well tested.'
+    ]
+  };
+  Object.keys(LINES).forEach(k => Object.keys(DRESDEN).forEach(t => { if (Array.isArray(LINES[k][t])) LINES[k][t] = LINES[k][t].concat(DRESDEN[t]); }));
+
   const api = { mount, say, mood, react, hide, show, muted, name: NAME, lines: LINES };
   // `tips` stays a live getter for the current lens (kept for API compatibility)
   Object.defineProperty(api, 'tips', { enumerable: true, get() { return lines().tips; } });
