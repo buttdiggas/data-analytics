@@ -1255,3 +1255,27 @@ body { background-image: var(--page-pattern); }
 /* d3 axis ticks default to 10px */
 .viz svg .tick text { font-size: 12px; }
 .lb-lab, .gl-mod, .rate kbd, .keys-help kbd { font-size: .875rem; }
+
+/* ---- quiz strikes (undo a wrong answer) ---- */
+.quiz-statusrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.quiz-statusrow .quiz-status { margin: 0; }
+.strikes-wrap { display: inline-flex; align-items: center; gap: 8px; }
+.strikes-lab { font-size: .85rem; }
+.strikes { display: inline-flex; gap: 4px; align-items: center; vertical-align: middle; }
+.strike { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font: 700 12px/1 var(--font-mono, monospace);
+  background: var(--accent); color: var(--accent-ink, #fff); border: 1.5px solid var(--accent); transition: background .2s, color .2s, opacity .2s; }
+.strike.used { background: transparent; color: var(--muted); border-color: var(--grid); border-style: dashed; opacity: .6; }
+.strikes-sm .strike { width: 18px; height: 18px; font-size: 10px; }
+.q-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.q-undo .undo-note { font-size: .9rem; flex: 1 1 14em; }
+.undo-btn { gap: 6px; }
+.undo-ico { font-size: 1.1em; line-height: 1; }
+.q-undo-none { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: .9rem; }
+.review-note { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; margin: 4px 0 12px; padding: 10px 12px; border: 1px dashed var(--accent); border-radius: 8px; }
+.review-note p { margin: 0; }
+.review-note .lock-btn { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 480px) { .review-note { grid-template-columns: 1fr; } .q-undo .undo-btn { flex: 1 1 100%; justify-content: center; } }
+.js-motion .q.rewind { animation: rewind .45s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes rewind { 0% { transform: translateX(0); } 35% { transform: translateX(-10px) rotate(-.4deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .js-motion .q.rewind { animation: none; } .strike { transition: none; } }
+@media print { .q-undo, .strikes-wrap, .review-note .lock-btn { display: none !important; } }

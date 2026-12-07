@@ -417,7 +417,40 @@
       default: return '';
     }
   }
-  /** makeQuestion(q, qid, {mode:'practice'|'exam', num, modTitle, onChecked(ok)}) */
+  /** strikePool(n, {holdAll}) — the "undo a wrong answer" budget of one quiz run.
+     Questions register themselves; a wrong answer stays pending (not recorded) while strikes are left.
+     settle(except) commits every pending answer (the user moved on). holdAll: checking a question does
+     not settle the others (mock-exam review). */
+  const STRIKES = 3;
+  function strikePool(n, opt) {
+    n = n == null ? STRIKES : n;
+    let left = n;
+    const meters = [], qs = new Set();
+    const label = () => left + (left === 1 ? ' strike' : ' strikes') + ' left';
+    const drawMeter = m => {
+      m.textContent = '';
+      for (let i = 0; i < n; i++) m.appendChild(h('span', { class: 'strike' + (i < left ? '' : ' used'), 'aria-hidden': 'true' }, '✕'));
+      m.setAttribute('aria-label', label() + ' (undo a wrong answer)'); m.title = label();
+      m.classList.toggle('empty', left === 0);
+    };
+    const pool = {
+      total: n, holdAll: !!(opt && opt.holdAll), left: () => left, label,
+      add(q) { qs.add(q); },
+      settle(except) { qs.forEach(q => { if (q !== except) q.commit(); }); },
+      use() {
+        if (left <= 0) return false;
+        left--; meters.forEach(drawMeter);
+        if (left === 0) pool.settle();
+        return true;
+      },
+      meter(cls) { const m = h('span', { class: 'strikes' + (cls ? ' ' + cls : ''), role: 'img' }); drawMeter(m); meters.push(m); return m; }
+    };
+    return pool;
+  }
+  const UNDO_LINES = ['Rewind! Take another look.', 'Strike used. Read it once more, then go again.', 'Second chance. Slow down on this one.'];
+
+  /** makeQuestion(q, qid, {mode:'practice'|'exam', num, modTitle, strikes, onChecked(ok), onCommit(ok), onChange()})
+     onChecked fires when the user checks (feedback shown); onCommit when the answer becomes final (recorded). */
   function makeQuestion(q, qid, o) {
     o = o || {};
     const id = 'q' + (++qCounter);
@@ -428,7 +461,7 @@
     const text = html('div', 'q-text', q.q);
     const body = h('div', { class: 'q-body' });
     const fb = h('div', { class: 'q-fb', 'aria-live': 'polite' });
-    let getVal, grade, lock, answered;
+    let getVal, grade, lock, answered, unlock = () => {}, focusFirst = () => {};
     const qtag = h('fieldset', { class: 'q-set' }, h('legend', { class: 'vh' }, stripTags(q.q).slice(0, 120)));
     if (type === 'mc' || type === 'tf' || type === 'multi') {
       const opts = type === 'tf' ? ['True', 'False'] : arr(q.options);
@@ -454,6 +487,8 @@
           if (correct) lab.classList.add('is-right'); else if (x.checked) lab.classList.add('is-wrong');
         });
       };
+      unlock = () => inputs.forEach(x => { x.disabled = false; x.checked = false; x.parentElement.classList.remove('is-right', 'is-wrong'); });
+      focusFirst = () => { if (inputs[0]) inputs[0].focus(); };
     } else if (type === 'num') {
       const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'num-in', id: id + '-n', autocomplete: 'off' });
       qtag.appendChild(h('label', { class: 'num-lab', for: id + '-n' }, h('span', null, 'Your answer'), inp));
@@ -462,7 +497,9 @@
       getVal = parse; answered = () => Number.isFinite(parse());
       grade = () => { const v = parse(); const ans = Number(q.answer); const tol = q.tolerance != null ? Number(q.tolerance) : Math.max(1e-9, Math.abs(ans) * 0.005); return Number.isFinite(v) && Math.abs(v - ans) <= tol + 1e-12; };
       lock = () => { inp.disabled = true; inp.classList.add(grade() ? 'is-right' : 'is-wrong'); };
-      inp.addEventListener('keydown', e => { if (e.key === 'Enter' && o.mode !== 'exam' && checkBtn) { e.preventDefault(); checkBtn.click(); } });
+      unlock = () => { inp.disabled = false; inp.classList.remove('is-right', 'is-wrong'); };
+      focusFirst = () => { inp.focus(); try { inp.select(); } catch (e) {} };
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter' && checkBtn) { e.preventDefault(); checkBtn.click(); } });
     } else if (type === 'order') {
       const items = arr(q.items);
       let order = shuffle(items.map((_, i) => i));
@@ -487,6 +524,8 @@
       getVal = () => order.slice(); answered = () => true;
       grade = () => order.every((v, i) => v === i);
       lock = () => { locked = true; draw(); };
+      unlock = () => { locked = false; draw(); };
+      focusFirst = () => { const b = list.querySelector('.ord-btn:not([disabled])'); if (b) b.focus(); };
       el._orderMove = move; el._orderTouched = () => touched;
     } else {
       body.appendChild(h('p', { class: 'muted' }, 'Unknown question type: ' + String(type)));
@@ -505,72 +544,132 @@
       if (lens.moto) fb.append(h('div', { class: 'fb-lens lz lz-moto' }, h('b', null, 'Workshop hint: '), h('span', { html: lens.moto })));
       enhanceFormulas(fb);
     }
-    function finalize(silent) {
-      if (result !== null) return result;
+    /* strikes: a wrong answer stays pending (unrecorded) while the run has strikes left; commit() makes it final */
+    const pool = o.strikes || null;
+    let committed = false, undoRow = null;
+    const changed = () => { if (o.onChange) o.onChange(api); };
+    function commit() {
+      if (result === null || committed) return;
+      committed = true;
+      if (undoRow) { undoRow.remove(); undoRow = null; }
+      recordQuestion(qid, result);
+      if (o.onCommit) o.onCommit(result);
+      changed();
+    }
+    function showUndo() {
+      const btn = h('button', { type: 'button', class: 'sg-btn undo-btn' }, h('span', { class: 'undo-ico', 'aria-hidden': 'true' }, '↶'), 'Undo (uses 1 strike)');
+      btn.addEventListener('click', undo);
+      undoRow = h('div', { class: 'q-undo' }, btn, pool.meter('strikes-sm'), h('span', { class: 'undo-note muted' }, 'Take it back and answer again. It will not count.'));
+      fb.appendChild(undoRow);
+    }
+    function undo() {
+      if (result !== false || committed || !pool || pool.left() <= 0) return;
+      result = null;
+      if (!pool.use()) return;
+      if (undoRow) { undoRow.remove(); undoRow = null; }
+      unlock(); fb.textContent = ''; fb.className = 'q-fb';
+      el.classList.remove('done', 'ok', 'ko', 'shake', 'pop');
+      addCheck();
+      sfx('flip'); restartAnim(el, 'rewind');
+      mascot(M => M.say(UNDO_LINES[Math.floor(Math.random() * UNDO_LINES.length)], { mood: 'thinking', duration: 2600 }));
+      changed();
+      setTimeout(focusFirst, 0);
+    }
+    /** finalize(silent, noUndo): grade + lock + feedback. noUndo = the user moved on, so the answer is final now. */
+    function finalize(silent, noUndo) {
+      if (result !== null) { if (noUndo) commit(); return result; }
+      if (!silent && pool && !pool.holdAll) pool.settle(api);
       result = !!grade(); lock(); showFeedback(result); el.classList.add('done', result ? 'ok' : 'ko');
-      if (checkBtn) checkBtn.remove();
+      if (checkBtn) { checkBtn.remove(); checkBtn = null; }
+      actions.textContent = '';
       if (!silent) {
         restartAnim(el, result ? 'pop' : 'shake'); sfx(result ? 'correct' : 'wrong');
         if (result) { const v = fb.querySelector('.fb-verdict'); if (v) burst(v); }
       }
-      recordQuestion(qid, result);
+      if (result || noUndo || !pool) commit();
+      else if (pool.left() > 0) showUndo();
+      else { fb.appendChild(h('p', { class: 'q-undo-none muted' }, pool.meter('strikes-sm'), ' No strikes left, so this answer counts.')); commit(); }
       if (!silent && o.onChecked) o.onChecked(result);
+      changed();
       return result;
     }
     let checkBtn = null;
     const actions = h('div', { class: 'q-actions' });
-    if (o.mode !== 'exam') {
+    function addCheck() {
       checkBtn = h('button', { type: 'button', class: 'sg-btn primary' }, 'Check');
       const hint = h('span', { class: 'q-hint muted', 'aria-live': 'polite' });
       checkBtn.addEventListener('click', () => { if (!answered()) { hint.textContent = type === 'num' ? 'Type a number first (comma or dot both work).' : 'Choose an answer first.'; return; } hint.textContent = ''; finalize(false); });
+      actions.textContent = '';
       actions.append(checkBtn, hint);
     }
+    if (o.mode !== 'exam') addCheck();
     el.append(head, h('div', { class: 'win-body' }, text, body, actions, fb));
-    return { el, q, qid, finalize, answered: () => answered(), get result() { return result; } };
+    const api = { el, q, qid, finalize, commit, undo, answered: () => answered(), get result() { return result; }, get committed() { return committed; }, get pending() { return result === false && !committed; } };
+    if (pool) pool.add(api);
+    return api;
   }
 
-  /** quizList(container, items[{q,qid,mod}], {mode, title, onFinish(results)}) */
+  /** quizList(container, items[{q,qid,mod}], {mode, showMod, onSubmit(), onFinish(results, pct)})
+     Each call is one quiz run with its own 3 strikes. Practice: a pending wrong answer becomes final when the
+     user checks another question, finishes, or leaves. Exam: Submit opens a review where strikes can undo wrong
+     answers; the score is recorded (onFinish) once every answer is final or the user locks it in.
+     Returns {finish, settle, questions}. */
   function quizList(container, items, o) {
     const exam = o.mode === 'exam';
+    const pool = strikePool(STRIKES, { holdAll: exam });
     const status = h('p', { class: 'quiz-status muted', 'aria-live': 'polite' });
+    const statusRow = h('div', { class: 'quiz-statusrow' }, status, h('span', { class: 'strikes-wrap' }, h('span', { class: 'strikes-lab muted', 'aria-hidden': 'true' }, 'Strikes'), pool.meter()));
     const summary = h('div', { class: 'quiz-summary' });
     const list = h('div', { class: 'q-list' });
-    let checked = 0, right = 0, finished = false;
+    let submitted = false, finished = false, firstDraw = true, busy = false;
     const qs = items.map((it, i) => {
       try {
-        return makeQuestion(it.q, it.qid, { mode: o.mode, num: i + 1, modTitle: o.showMod ? (it.mod.short || it.mod.title) : '', onChecked: ok => { checked++; if (ok) right++; upd(); } });
+        return makeQuestion(it.q, it.qid, { mode: o.mode, num: i + 1, strikes: pool, modTitle: o.showMod ? (it.mod.short || it.mod.title) : '', onChange: () => changed() });
       } catch (e) { console.error('[app] question render failed', it.qid, e); return null; }
     });
     const live = qs.map((qq, i) => ({ qq, it: items[i] })).filter(x => x.qq);
     live.forEach(x => list.appendChild(x.qq.el));
     enhanceFormulas(list);
-    const upd = () => { status.textContent = exam ? live.filter(x => x.qq.answered()).length + ' of ' + live.length + ' answered' : checked + ' of ' + live.length + ' checked · ' + right + ' correct'; };
+    const upd = () => {
+      if (exam && !submitted) { status.textContent = live.filter(x => x.qq.answered()).length + ' of ' + live.length + ' answered'; return; }
+      const done = live.filter(x => x.qq.result !== null), right = done.filter(x => x.qq.result === true).length;
+      const open = live.length - done.length, pend = live.filter(x => x.qq.pending).length;
+      status.textContent = exam
+        ? (finished ? 'Submitted · ' + right + ' of ' + live.length + ' correct' : 'Review · ' + right + ' of ' + live.length + ' correct' + (open ? ' · ' + open + ' to re-answer' : '') + (pend ? ' · ' + pend + ' can be undone' : ''))
+        : done.length + ' of ' + live.length + ' checked · ' + right + ' correct';
+    };
     upd();
     if (exam) list.addEventListener('change', upd);
     const finishBtn = h('button', { type: 'button', class: 'sg-btn primary' }, exam ? 'Submit exam' : 'Finish & score');
-    function finish() {
-      if (finished) return; finished = true;
-      const results = live.map(x => ({ item: x.it, ok: x.qq.finalize(true), el: x.qq.el }));
-      finishBtn.remove();
+    const lockBtn = h('button', { type: 'button', class: 'sg-btn primary lock-btn' }, 'Lock in final score');
+    const resultsNow = () => live.map(x => ({ item: x.it, ok: x.qq.result === true, el: x.qq.el }));
+    function drawSummary() {
+      const results = resultsNow();
       const ok = results.filter(r => r.ok).length;
       const pct = results.length ? (ok / results.length) * 100 : 0;
       summary.textContent = '';
       const final = Math.round(pct);
       const big = h('span', { class: 'score-big' }, final + '%');
-      summary.append(h('div', { class: 'score-line' }, ring(pct / 100, 76, null, 'score-ring' + (final === 100 ? ' perfect' : '')), h('div', { class: 'score-txt' }, big, h('span', null, ok + ' of ' + results.length + ' correct'))));
-      if (motion() && final > 0) {
+      summary.append(h('div', { class: 'score-line' }, ring(pct / 100, 76, null, 'score-ring' + (final === 100 && finished ? ' perfect' : '')), h('div', { class: 'score-txt' }, big, h('span', null, ok + ' of ' + results.length + ' correct' + (finished ? '' : ' so far')))));
+      if (!finished) {
+        const pend = live.filter(x => x.qq.pending).length, open = live.filter(x => x.qq.result === null).length;
+        summary.append(h('div', { class: 'review-note' }, pool.meter(),
+          h('p', null, h('b', null, 'Not final yet. '), 'You have ' + pool.label() + '. ' + (pend ? 'Use "Undo" on a wrong answer below to answer it again; it will not count. ' : '') + (open ? open + (open === 1 ? ' question is' : ' questions are') + ' waiting for a new answer. ' : '') + 'Lock in when you are done.'),
+          lockBtn));
+      }
+      if (firstDraw && motion() && final > 0) {
         const t0 = Date.now(); big.textContent = '0%';
         const tick = () => { const k = Math.min(1, (Date.now() - t0) / 900); big.textContent = Math.round(final * (1 - Math.pow(1 - k, 3))) + '%'; if (k < 1) raf(tick); };
         raf(tick);
       }
-      if (final === 100 && results.length >= 3) { setTimeout(confetti, 250); sfx('perfect'); }
+      firstDraw = false;
       enhanceFormulas(summary);
       const byMod = new Map();
       results.forEach(r => { const k = r.item.mod.id; const e = byMod.get(k) || { mod: r.item.mod, ok: 0, n: 0 }; e.n++; if (r.ok) e.ok++; byMod.set(k, e); });
       if (byMod.size > 1) summary.append(h('h3', null, 'By module'), h('div', { class: 'meters' }, [...byMod.values()].map(e => bar3(e.mod.short || e.mod.title, e.ok / e.n, e.ok + '/' + e.n))));
       const missed = results.filter(r => !r.ok);
       if (missed.length) {
-        summary.append(h('h3', null, 'Review what you missed'));
+        summary.append(h('h3', null, finished ? 'Review what you missed' : 'Not right (yet)'));
         summary.append(h('ol', { class: 'missed' }, missed.map(r => h('li', null,
           h('div', { class: 'missed-q', html: r.item.q.q }),
           h('div', { class: 'missed-a' }, h('b', null, 'Answer: '), h('span', { html: answerText(r.item.q) })),
@@ -578,13 +677,44 @@
           h('a', { href: '#' + r.el.id, class: 'jump', onclick: e => { e.preventDefault(); r.el.scrollIntoView({ block: 'start' }); } }, 'Jump to question')))));
       } else summary.append(h('p', null, 'Clean sheet. Every question right.'));
       summary.hidden = false;
-      try { summary.scrollIntoView({ block: 'start' }); } catch (e) {}
+      return { results, pct };
+    }
+    /** every answer is final: record the score once */
+    function complete() {
+      if (finished) return; finished = true;
+      live.forEach(x => x.qq.finalize(true, true));
+      const { results, pct } = drawSummary();
+      upd();
+      if (Math.round(pct) === 100 && results.length >= 3) { setTimeout(confetti, 250); sfx('perfect'); }
       if (o.onFinish) o.onFinish(results, pct);
     }
+    function changed() {
+      if (busy) return;
+      upd();
+      if (!submitted || finished) return;
+      // exam review: auto-lock when nothing is left to undo or re-answer
+      if (live.every(x => x.qq.committed)) complete();
+      else drawSummary();
+    }
+    function finish() {
+      if (submitted) return; submitted = true;
+      finishBtn.remove();
+      if (o.onSubmit) o.onSubmit();
+      if (exam) {
+        busy = true; live.forEach(x => x.qq.finalize(true, false)); busy = false;
+        if (live.every(x => x.qq.committed)) complete();
+        else { drawSummary(); upd(); }
+      } else complete();
+      try { summary.scrollIntoView({ block: 'start' }); } catch (e) {}
+    }
+    /** the user moved on (left the page or started another run): make every answer final */
+    function settle() { if (submitted) complete(); else pool.settle(); }
     finishBtn.addEventListener('click', finish);
+    lockBtn.addEventListener('click', () => { complete(); try { summary.scrollIntoView({ block: 'start' }); } catch (e) {} });
     summary.hidden = true;
-    container.append(status, summary, list, h('div', { class: 'quiz-foot' }, finishBtn));
-    return { finish, questions: live.map(x => x.qq) };
+    container.append(statusRow, summary, list, h('div', { class: 'quiz-foot' }, finishBtn));
+    onCleanup(settle);
+    return { finish, settle, questions: live.map(x => x.qq), strikes: pool };
   }
   function moduleItems(m) { return arr(m.quiz).map((q, i) => (q && q.type ? { q, qid: m.id + ':q' + i, mod: m } : null)).filter(Boolean); }
 
@@ -803,6 +933,9 @@
     const focusOn = focusDefault();
     const page = h('article', { class: 'module lesson' + (focusOn ? ' focus' : '') });
     const sid = s => 'sec-' + m.id + '-' + s;
+    // quick checks on this page share one run of strikes; a pending wrong answer is final once the user moves on
+    const checkPool = strikePool(STRIKES);
+    onCleanup(() => checkPool.settle());
 
     /* ---- intro ---- */
     const st0 = secStats(m);
@@ -858,7 +991,7 @@
         // retrieval check
         const c = s.check;
         if (c && (c.type === 'mc' || c.type === 'tf') && c.q != null) {
-          const qq = makeQuestion(c, m.id + ':c:' + s.id, { mode: 'practice', label: 'Quick check', onChecked: ok => { setDone(true, ok); mascot(M => M.react(ok ? 'correct' : 'wrong')); } });
+          const qq = makeQuestion(c, m.id + ':c:' + s.id, { mode: 'practice', label: 'Quick check', strikes: checkPool, onChecked: ok => { setDone(true, ok); mascot(M => M.react(ok ? 'correct' : 'wrong')); } });
           qq.el.classList.add('check');
           sec.appendChild(qq.el);
         }
@@ -937,6 +1070,7 @@
       page.classList.toggle('past-intro', i > 0);
       markCur(i);
       if (user) {
+        checkPool.settle();
         sfx('next');
         restartAnim(steps[i], 'step-in');
         // bring the step title (not the module header) into view; scroll-margin keeps it below the sticky bars
@@ -1027,6 +1161,7 @@
     const missedOnly = h('input', { type: 'checkbox', id: 'qb-missed' });
     const msg = h('p', { class: 'muted', 'aria-live': 'polite' });
     const runBox = h('div', { class: 'run' });
+    let run = null;   // current quiz run; settled (answers made final) before a new one replaces it
     const builder = h('section', { class: 'panel builder' },
       h('h2', null, 'Mixed practice'),
       h('fieldset', { class: 'mod-picks' }, h('legend', null, 'Modules'), h('div', { class: 'pick-row' },
@@ -1051,22 +1186,24 @@
       if (!pool.length) { msg.textContent = missedOnly.checked ? 'No missed questions in those modules yet. Nice.' : 'Pick at least one module.'; return; }
       msg.textContent = '';
       pool = shuffle(pool); const n = countSel.value === 'all' ? pool.length : Math.min(pool.length, +countSel.value); pool = pool.slice(0, n);
+      if (run) run.settle();
       runBox.textContent = '';
       runBox.appendChild(h('h2', { tabindex: '-1', class: 'run-h' }, 'Mixed quiz · ' + pool.length + ' questions'));
-      quizList(runBox, pool, { mode: 'practice', showMod: true, onFinish: results => {
+      run = quizList(runBox, pool, { mode: 'practice', showMod: true, onFinish: results => {
         const by = {}; results.forEach(r => { const k = r.item.mod.id; (by[k] = by[k] || { ok: 0, n: 0 }); by[k].n++; if (r.ok) by[k].ok++; });
         Object.keys(by).forEach(k => { if (by[k].n >= 5) recordScore(k, by[k].ok / by[k].n * 100); });
       } });
       const hd = runBox.querySelector('.run-h'); try { hd.focus(); hd.scrollIntoView({ block: 'start' }); } catch (e) {}
     }
     function startExam(m) {
+      if (run) run.settle();
       runBox.textContent = '';
       builder.hidden = true; page.querySelectorAll('.exam-panel').forEach(p => { p.hidden = true; });
       const items = moduleItems(m);
       let left = 90 * 60; const clock = h('span', { class: 'clock', role: 'timer', 'aria-live': 'off' }, '90:00');
       const tbar = h('div', { class: 'exam-bar' }, h('span', null, 'Mock exam · ' + (m.short || m.title)), clock);
       runBox.append(tbar);
-      const ql = quizList(runBox, items, { mode: 'exam', showMod: false, onFinish: (r, pct) => { clearInterval(t); clock.textContent = 'Submitted'; recordScore(m.id, pct); runBox.appendChild(h('p', null, h('button', { type: 'button', class: 'sg-btn', onclick: () => { renderRoute(true); } }, 'Back to the quiz builder'))); } });
+      const ql = run = quizList(runBox, items, { mode: 'exam', showMod: false, onSubmit: () => { clearInterval(t); clock.textContent = 'Submitted'; }, onFinish: (r, pct) => { clearInterval(t); clock.textContent = 'Submitted'; recordScore(m.id, pct); runBox.appendChild(h('p', null, h('button', { type: 'button', class: 'sg-btn', onclick: () => { renderRoute(true); } }, 'Back to the quiz builder'))); } });
       const tick = () => { left--; const mm = Math.max(0, Math.floor(left / 60)), ss = Math.max(0, left % 60); clock.textContent = String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0'); if (left <= 300) clock.classList.add('low'); if (left <= 0) { clearInterval(t); ql.finish(); } };
       const t = setInterval(tick, 1000);
       onCleanup(() => clearInterval(t));

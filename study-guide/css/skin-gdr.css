@@ -184,3 +184,8 @@
 
 /* v5: Barlow is narrow, so a shorter measure keeps lines near 70 characters */
 :root[data-skin=gdr] { --measure: 58ch; }
+
+/* quiz strikes: stamped tokens */
+:root[data-skin=gdr] .strike { border-radius: 4px; font-family: var(--font-label, inherit); box-shadow: 1px 1px 0 var(--win-border, var(--line)); }
+:root[data-skin=gdr] .strike.used { box-shadow: none; }
+:root[data-skin=gdr] .review-note { border-style: solid; border-color: var(--win-border, var(--accent)); }

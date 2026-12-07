@@ -360,3 +360,10 @@
 
 /* v5: measure tuned for Inter (about 70 characters per line) */
 :root[data-skin="ddr"] { --measure: 60ch; }
+
+/* quiz strikes: arrow-coloured tokens */
+:root[data-skin="ddr"] .strike { border-radius: 6px; background: var(--arrow-l); border-color: var(--arrow-l); color: #fff; box-shadow: 0 0 10px -3px var(--arrow-l); }
+:root[data-skin="ddr"] .strike:nth-child(2) { background: var(--arrow-d); border-color: var(--arrow-d); box-shadow: 0 0 10px -3px var(--arrow-d); color: #0a0620; }
+:root[data-skin="ddr"] .strike:nth-child(3) { background: var(--arrow-u); border-color: var(--arrow-u); box-shadow: 0 0 10px -3px var(--arrow-u); color: #0a0620; }
+:root[data-skin="ddr"] .strike.used { background: transparent; border-color: var(--line); color: var(--muted); box-shadow: none; }
+:root[data-skin="ddr"] .review-note { border-color: var(--arrow-d); }

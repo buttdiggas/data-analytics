@@ -30,6 +30,21 @@
       if (++tries < 20) setTimeout(trySay, 250);
     })();
   }
+  // Ben's birthday request: a tiny cartoon doodle on Pip, Linux only. Re-added if Pip's SVG is rebuilt.
+  function doodle() {
+    var svg = document.querySelector('.sg-mascot svg.sgm-svg');
+    if (!svg || svg.querySelector('.sgm-ben')) return;
+    var NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'sgm-ben');
+    g.setAttribute('transform', 'translate(50 64)');
+    g.innerHTML = '<circle cx="-2.1" cy="0" r="2" fill="#f2b8a0" stroke="#3a2a24" stroke-width=".8"/>' +
+      '<circle cx="2.1" cy="0" r="2" fill="#f2b8a0" stroke="#3a2a24" stroke-width=".8"/>' +
+      '<rect x="-1.5" y="-7.5" width="3" height="7" rx="1.5" fill="#f2b8a0" stroke="#3a2a24" stroke-width=".8"/>' +
+      '<title>happy birthday ben</title>';
+    svg.appendChild(g);
+  }
+  setInterval(doodle, 1500);
+
   try { if (sessionStorage.getItem('sg.linuxWarned')) { setTimeout(function () { thanksBen(false); }, 1500); return; } } catch (e) {}
 
   function show() {
