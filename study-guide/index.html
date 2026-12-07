@@ -12,7 +12,9 @@
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/skin-gdr.css">
 <link rel="stylesheet" href="css/skin-ddr.css">
-<script>try{document.documentElement.setAttribute('data-skin',localStorage.getItem('sg.skin')==='ddr'?'ddr':'gdr')}catch(e){}</script>
+<link rel="stylesheet" href="css/skin-min.css">
+<link rel="stylesheet" href="css/cursors.css">
+<script>try{var d=document.documentElement,s=localStorage.getItem('sg.skin'),t=localStorage.getItem('sg.theme');d.setAttribute('data-skin',s==='ddr'||s==='min'?s:'gdr');if(t==='light'||t==='dark')d.setAttribute('data-theme',t)}catch(e){}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,6 +39,7 @@
 <script src="modules/09-exam.js"></script>
 <script src="modules/09b-exam-visuals.js"></script>
 <script src="js/app.js"></script>
+<script src="js/cursors.js"></script>
 <script src="js/duck.js"></script>
 <script src="js/linux-warning.js"></script>
 </body>

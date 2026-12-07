@@ -25,7 +25,8 @@
 
   /* ---------------- progress helpers ---------------- */
   function isRead(mid, sid) { return !!(store.read[mid] && store.read[mid][sid]); }
-  function setRead(mid, sid, v) { store.read[mid] = store.read[mid] || {}; if (v) store.read[mid][sid] = Date.now(); else delete store.read[mid][sid]; save(); }
+  const readListeners = [];   // (mid, sid, v) => void — the section sidebar listens here
+  function setRead(mid, sid, v) { store.read[mid] = store.read[mid] || {}; if (v) store.read[mid][sid] = Date.now(); else delete store.read[mid][sid]; save(); readListeners.slice().forEach(f => { try { f(mid, sid, v); } catch (e) { console.warn('[app] read listener', e); } }); }
   function secStats(m) { const secs = arr(m.sections); const n = secs.filter(s => s && isRead(m.id, s.id)).length; return { n, total: secs.length, frac: secs.length ? n / secs.length : 0 }; }
   function quizStats(m) { const q = store.quiz[m.id]; return q ? q : null; }
   function cardState(id) { return store.cards[id] || null; }
@@ -101,8 +102,8 @@
     };
     raf(step);
   }
-  /* ---------- skins: GDR (East German 70s) / DDR (dance arcade). index.html sets data-skin before paint ---------- */
-  const SKINS = ['gdr', 'ddr'];
+  /* ---------- skins: GDR (East German 70s) / DDR (dance arcade) / MIN (quiet minimal). index.html sets data-skin before paint ---------- */
+  const SKINS = ['gdr', 'ddr', 'min'];
   let skin = root.getAttribute('data-skin');
   try { const v = localStorage.getItem('sg.skin'); if (SKINS.includes(v)) skin = v; } catch (e) {}
   if (!SKINS.includes(skin)) skin = 'gdr';
@@ -117,7 +118,13 @@
     try { document.dispatchEvent(new CustomEvent('sg:skin', { detail: { skin: v } })); } catch (e) {}
   }
   SG.skin = () => skin;
-  const SKIN_LABEL = { gdr: 'Ostalgie', ddr: 'Arcade' }, SKIN_LONG = { gdr: 'DDR / GDR: East German retro', ddr: 'Dance Dance Revolution' };
+  const SKIN_LABEL = { gdr: 'Ostalgie', ddr: 'Arcade', min: 'Minimal' };
+  const SKIN_SUB = { gdr: 'East German retro: Robotron beige, Plattenbau, houseplants', ddr: 'Dance Dance Revolution: arrows, neon steps, combos', min: 'Clean and quiet: white page, near-black text, one accent' };
+  /* light / dark: 'auto' follows the system (no data-theme attribute); index.html applies a stored choice before paint */
+  let theme = 'auto';
+  try { const t = localStorage.getItem('sg.theme'); if (t === 'light' || t === 'dark') theme = t; } catch (e) {}
+  const applyTheme = () => { if (theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme); };
+  applyTheme();
 
   /* ---------- classic-Mac window chrome ---------- */
   function winBar(title, extra, tag) {
@@ -133,6 +140,14 @@
     if (kind === 'sound-off') return svg('svg', a, svg('path', { d: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4z' }), svg('path', { d: 'M16 9.5l5 5M21 9.5l-5 5' }));
     if (kind === 'food') return svg('svg', a, svg('path', { d: 'M4 11h16v2a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z' }), svg('path', { d: 'M2 11h20' }), svg('path', { d: 'M9 7c0-1.2 1-1.2 1-2.4M13 7c0-1.2 1-1.2 1-2.4' }));
     if (kind === 'football') return svg('svg', a, svg('ellipse', { cx: 12, cy: 12, rx: 9.5, ry: 5.6, transform: 'rotate(-35 12 12)' }), svg('path', { d: 'M9.4 14.6l5.2-5.2M10.6 10.6l1 1M12.4 12.4l1 1M11.5 9.7l1 1M9.7 11.5l1 1' }));
+    // navigation + header tools
+    if (kind === 'learn') return svg('svg', a, svg('path', { d: 'M3.5 6l5.5-2.2 6 2.2 5.5-2.2v14.2L15 20.2 9 18l-5.5 2.2z' }), svg('path', { d: 'M9 3.8V18M15 6v14.2' }));
+    if (kind === 'practice') return svg('svg', a, svg('circle', { cx: 12, cy: 12, r: 8.5 }), svg('circle', { cx: 12, cy: 12, r: 4.5 }), svg('circle', { cx: 12, cy: 12, r: 1, fill: 'currentColor' }));
+    if (kind === 'review') return svg('svg', a, svg('rect', { x: 3, y: 7, width: 13, height: 13.5, rx: 2 }), svg('path', { d: 'M7.5 7V5.5a2 2 0 0 1 2-2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3' }));
+    if (kind === 'progress') return svg('svg', a, svg('path', { d: 'M3.5 20.5h17M7 16.5v-4M12 16.5V7M17 16.5v-7' }));
+    if (kind === 'search') return svg('svg', a, svg('circle', { cx: 10.5, cy: 10.5, r: 6.5 }), svg('path', { d: 'M15.5 15.5l5 5' }));
+    if (kind === 'gear') return svg('svg', a, svg('circle', { cx: 12, cy: 12, r: 3 }), svg('path', { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z' }));
+    if (kind === 'list') return svg('svg', a, svg('path', { d: 'M9 6.5h11M9 12h11M9 17.5h11' }), svg('circle', { cx: 4.5, cy: 6.5, r: 1 }), svg('circle', { cx: 4.5, cy: 12, r: 1 }), svg('circle', { cx: 4.5, cy: 17.5, r: 1 }));
     return svg('svg', a);
   }
 
@@ -182,6 +197,7 @@
   let tourRunning = false, lastTipRoute = null;
   function routeTip(name) {
     if (tourRunning || name === lastTipRoute) return; lastTipRoute = name;
+    if (name === 'module') return; // lesson pages: renderModule gives a one-time hint per module instead
     const t = TIPS[name]; if (t) mascot(M => M.say(t, { mood: name === 'module' ? 'point' : 'idle', duration: 5000 }));
   }
   function welcomeTour() {
@@ -189,7 +205,7 @@
     if (seen || !SG.mascot) return;
     try { localStorage.setItem('sg.welcomed', '1'); } catch (e) {}
     tourRunning = true;
-    const msgs = [['Hi! I will guide you. Pick a lens up top: plain, kitchen or gridiron.', 'wave'],
+    const msgs = [['Hi! I will guide you. Choose how I explain things on the map page, or any time under Settings (the gear).', 'wave'],
       ['Each stop is short steps: one idea, a figure, then a quick check.', 'point'],
       ['Flashcards bring ideas back right before you forget them.', 'happy']];
     msgs.forEach(([t, mood], i) => setTimeout(() => { mascot(M => M.say(t, { mood, duration: 4800 })); if (i === msgs.length - 1) setTimeout(() => { tourRunning = false; }, 4800); }, 600 + i * 5200));
@@ -197,105 +213,74 @@
   function applyLensAttr() { root.setAttribute('data-lens', SG.lens()); if (store.both) root.setAttribute('data-both', ''); else root.removeAttribute('data-both'); }
   applyLensAttr();
 
-  const NAV = [['home', 'Map'], ['quiz', 'Quiz'], ['cards', 'Flashcards'], ['glossary', 'Glossary'], ['progress', 'Progress']];
-  const lensBtns = [];
-  /* analogy lens = dropdown (button + listbox): icon + name, arrow keys / Home / End / Enter / Esc / type-ahead */
+  /* primary nav: four destinations. Old routes (#quiz, #exam, #cards, #glossary, #m-…) map onto them via NAV_OF. */
+  const NAV = [['home', 'Learn', 'learn'], ['quiz', 'Practice', 'practice'], ['cards', 'Review', 'review'], ['progress', 'Progress', 'progress']];
+  const NAV_OF = { home: 'home', module: 'home', quiz: 'quiz', cards: 'cards', glossary: 'cards', progress: 'progress' };
+  /* analogy lens: a radio group at the top of Settings (icon + name; arrows move + select, roving tabindex).
+     The header no longer carries a lens control; lesson steps have an in-context switcher. */
   const LENS_WORD = { plain: 'Plain', food: 'Food', football: 'Football', moto: 'Moto' };
-  function lensButton(l, _unused, word) {
-    const b = h('li', { class: 'lens-btn lens-opt', role: 'option', id: 'lens-opt-' + l, 'data-l': l, 'aria-selected': String(SG.lens() === l), onclick: () => { setLensKeepScroll(l); closeLens(true); } },
-      h('span', { class: 'lens-ico', 'aria-hidden': 'true' }, icon(l)), h('span', { class: 'lens-name' }, word), h('span', { class: 'lens-tick', 'aria-hidden': 'true' }));
-    lensBtns.push(b); return b;
-  }
-  const searchInput = h('input', { type: 'search', class: 'search-input', placeholder: 'Search topics, terms, cards…', 'aria-label': 'Search the study guide', autocomplete: 'off', spellcheck: 'false' });
-  const searchResults = h('div', { class: 'search-results', role: 'region', 'aria-label': 'Search results', hidden: true });
-  const searchToggle = h('button', { type: 'button', class: 'search-toggle', 'aria-label': 'Open search', 'aria-expanded': 'false' }, h('span', { 'aria-hidden': 'true', class: 'mag' }));
-  const navLinks = [];
-  const mkNav = cls => h('nav', { class: cls, 'aria-label': 'Main' }, NAV.map(([r, label]) => { const a = h('a', { href: '#' + r, 'data-r': r }, label); navLinks.push(a); return a; }));
-  const lensTrigIco = h('span', { class: 'lens-ico', 'aria-hidden': 'true' }), lensTrigWord = h('span', { class: 'lens-cur' });
-  const lensTrig = h('button', { type: 'button', class: 'lens-trigger', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-controls': 'lens-list' }, lensTrigIco, lensTrigWord, h('span', { class: 'lens-caret', 'aria-hidden': 'true' }));
-  const lensList = h('ul', { class: 'lens-list', id: 'lens-list', role: 'listbox', tabindex: '-1', 'aria-label': 'Analogy lens', hidden: true }, Object.keys(LENS_WORD).map(l => lensButton(l, '', LENS_WORD[l])));
-  const lensDd = h('div', { class: 'lens-dd' }, lensTrig, lensList);
-  let lensActive = 0, lensTyped = '', lensTypedT = null;
+  const LENS_SUB = { plain: 'Straight explanations', food: 'Kitchen & cooking', football: 'American football', moto: 'Motorcycles & workshop' };
+  const lensBtns = Object.keys(LENS_WORD).map(l => h('button', { type: 'button', role: 'radio', class: 'lens-btn lens-radio', 'data-l': l, 'aria-checked': String(SG.lens() === l), tabindex: SG.lens() === l ? '0' : '-1' },
+    h('span', { class: 'lens-ico', 'aria-hidden': 'true' }, icon(l)), h('span', { class: 'lens-name' }, LENS_WORD[l])));
+  const lensPick = h('div', { class: 'lens-pick', role: 'radiogroup', 'aria-label': 'Analogies' }, lensBtns);
+  lensBtns.forEach((b, i) => {
+    b.addEventListener('click', () => setLensKeepScroll(b.dataset.l));
+    b.addEventListener('keydown', e => {
+      const k = e.key, d = k === 'ArrowDown' || k === 'ArrowRight' ? 1 : k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault(); e.stopPropagation();
+      const n = lensBtns[(i + d + lensBtns.length) % lensBtns.length]; setLensKeepScroll(n.dataset.l); focusQuiet(n);
+    });
+  });
   function drawLens() {
-    const l = SG.lens(), word = LENS_WORD[l] || 'Plain';
-    lensTrigIco.textContent = ''; lensTrigIco.appendChild(icon(l)); lensTrigWord.textContent = word;
-    lensTrig.setAttribute('aria-label', 'Analogy lens: ' + word); lensTrig.title = 'Analogy lens: ' + word;
-    lensBtns.forEach(b => b.setAttribute('aria-selected', String(b.dataset.l === l)));
+    const l = SG.lens();
+    lensBtns.forEach(b => { const on = b.dataset.l === l; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
   }
-  function lensMark(i) {
-    lensActive = (i + lensBtns.length) % lensBtns.length;
-    lensBtns.forEach((b, j) => b.classList.toggle('is-active', j === lensActive));
-    lensList.setAttribute('aria-activedescendant', lensBtns[lensActive].id);
-  }
-  function openLens() {
-    if (!lensList.hidden) return;
-    lensList.hidden = false; lensTrig.setAttribute('aria-expanded', 'true'); lensDd.classList.add('open');
-    lensMark(Math.max(0, lensBtns.findIndex(b => b.dataset.l === SG.lens())));
-    try { lensList.focus({ preventScroll: true }); } catch (e) { lensList.focus(); }
-  }
-  function closeLens(refocus) {
-    if (lensList.hidden) return;
-    lensList.hidden = true; lensTrig.setAttribute('aria-expanded', 'false'); lensDd.classList.remove('open');
-    if (refocus) { try { lensTrig.focus({ preventScroll: true }); } catch (e) { lensTrig.focus(); } }
-  }
-  lensTrig.addEventListener('click', () => { if (lensList.hidden) openLens(); else closeLens(true); });
-  lensTrig.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openLens(); } });
-  lensList.addEventListener('keydown', e => {
-    const k = e.key;
-    if (k === 'ArrowDown') { e.preventDefault(); lensMark(lensActive + 1); }
-    else if (k === 'ArrowUp') { e.preventDefault(); lensMark(lensActive - 1); }
-    else if (k === 'Home') { e.preventDefault(); lensMark(0); }
-    else if (k === 'End') { e.preventDefault(); lensMark(lensBtns.length - 1); }
-    else if (k === 'Enter' || k === ' ') { e.preventDefault(); setLensKeepScroll(lensBtns[lensActive].dataset.l); closeLens(true); }
-    else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLens(true); }
-    else if (k === 'Tab') closeLens(false);
-    else if (k.length === 1 && /\S/.test(k) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      clearTimeout(lensTypedT); lensTyped += k.toLowerCase(); lensTypedT = setTimeout(() => { lensTyped = ''; }, 600);
-      const i = lensBtns.findIndex(b => LENS_WORD[b.dataset.l].toLowerCase().startsWith(lensTyped)); if (i >= 0) lensMark(i);
-    }
-  });
-  lensList.addEventListener('pointermove', e => { const li = e.target.closest && e.target.closest('.lens-opt'); if (li) lensMark(lensBtns.indexOf(li)); });
-  lensDd.addEventListener('focusout', e => { if (!e.relatedTarget || !lensDd.contains(e.relatedTarget)) closeLens(false); });
-  document.addEventListener('pointerdown', e => { if (!lensDd.contains(e.target)) closeLens(false); });
   drawLens();
-  const soundBtn = h('button', { type: 'button', class: 'sound-btn' });
-  const drawSound = () => {
-    let off = true; try { off = !!(SG.sfx && SG.sfx.muted && SG.sfx.muted()); } catch (e) {}
-    soundBtn.textContent = ''; soundBtn.appendChild(icon(off ? 'sound-off' : 'sound-on'));
-    soundBtn.setAttribute('aria-pressed', String(!off)); soundBtn.setAttribute('aria-label', off ? 'Sound off. Turn sound on' : 'Sound on. Turn sound off'); soundBtn.title = off ? 'Turn sound on' : 'Turn sound off';
-  };
-  soundBtn.addEventListener('click', () => { try { if (SG.sfx && SG.sfx.setMuted) { const m = !!(SG.sfx.muted && SG.sfx.muted()); SG.sfx.setMuted(!m); if (m) sfx('click'); } } catch (e) { console.warn('[app] sfx mute failed', e); } drawSound(); });
-  drawSound();
-  if (!SG.sfx) soundBtn.hidden = true;
-  const skinBtns = SKINS.map(k => h('button', { type: 'button', class: 'skin-btn', 'data-k': k, 'aria-pressed': String(skin === k), title: SKIN_LONG[k], onclick: () => setSkin(k) }, SKIN_LABEL[k]));
-  const skinPick = h('div', { class: 'skin-pick', role: 'group', 'aria-label': 'Look' }, skinBtns);
-  // a click on the picker's own padding (not on a button) goes to the nearest skin button, so there is no dead zone
-  skinPick.addEventListener('click', e => {
-    if (e.target !== skinPick) return;
-    let best = null, bd = Infinity;
-    skinBtns.forEach(x => { const r = x.getBoundingClientRect(), d = Math.abs(e.clientX - (r.left + r.right) / 2); if (d < bd) { bd = d; best = x; } });
-    if (best) setSkin(best.dataset.k);
-  });
-  const skinSel = h('select', { class: 'skin-mini', 'aria-label': 'Look' }, SKINS.map(k => h('option', { value: k }, SKIN_LABEL[k])));
-  skinSel.value = skin; skinSel.addEventListener('change', () => setSkin(skinSel.value));
-  skinListeners.push(v => { skinBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === v))); skinSel.value = v; });
-  const readProg = h('div', { class: 'read-prog', 'aria-hidden': 'true' }, h('span'));
-  const bar = h('header', { class: 'bar' },
-    h('div', { class: 'bar-fx', 'aria-hidden': 'true' }), readProg,
-    h('a', { class: 'brand', href: '#home' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('span', { class: 'brand-long' }, 'Data Analytics '), h('span', null, 'Study Guide')),
-    mkNav('nav-wide'),
-    h('div', { class: 'search-box' }, searchInput, searchResults),
-    searchToggle,
-    skinPick, soundBtn,
-    lensDd);
-  const main = h('main', { id: 'main', tabindex: '-1' });
-  const appEl = document.getElementById('app') || document.body.appendChild(h('div', { id: 'app' }));
-  appEl.textContent = '';
-  const narrowNav = mkNav('nav-narrow'); narrowNav.appendChild(skinSel);
+  const isMac = (() => { try { return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || ''); } catch (e) { return false; } })();
+  const searchBtn = h('button', { type: 'button', class: 'icon-btn search-btn', 'aria-label': 'Search', title: 'Search (' + (isMac ? '⌘K' : 'Ctrl+K') + ' or /)', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-keyshortcuts': (isMac ? 'Meta+K' : 'Control+K') + ' Slash' },
+    icon('search'), h('span', { class: 'search-lab' }, 'Search'), h('kbd', { class: 'kbd-hint', 'aria-hidden': 'true' }, isMac ? '⌘K' : 'Ctrl K'));
+  const gearBtn = h('button', { type: 'button', class: 'icon-btn gear-btn', 'aria-label': 'Settings', title: 'Settings', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'sg-settings' }, icon('gear'));
+  // module pages below 1100px: opens the section sheet (sectionNav wires it up; hidden elsewhere)
+  const secBtn = h('button', { type: 'button', class: 'icon-btn sec-btn', 'aria-label': 'Sections of this module', title: 'Sections', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'sec-sheet', hidden: true },
+    icon('list'), h('span', { class: 'sec-btn-lab' }, 'Sections'), h('span', { class: 'lens-caret', 'aria-hidden': 'true' }));
+  const navLinks = [];
+  const mkNav = (cls, label, withIcons) => h('nav', { class: cls, 'aria-label': label }, NAV.map(([r, text, ico]) => {
+    const a = h('a', { href: '#' + r, 'data-r': r }, withIcons ? h('span', { class: 'tab-ico', 'aria-hidden': 'true' }, icon(ico)) : null, h('span', { class: 'nav-lab' }, text));
+    navLinks.push(a); return a;
+  }));
+  /* ---------- small accessible building blocks for the settings / sheets ---------- */
+  function segmented(label, opts, cur, onPick) {
+    const btns = opts.map(([v, t]) => h('button', { type: 'button', class: 'seg-btn', 'data-v': v, 'aria-pressed': String(v === cur) }, t));
+    btns.forEach(b => b.addEventListener('click', () => onPick(b.dataset.v)));
+    const el = h('div', { class: 'seg', role: 'group', 'aria-label': label }, btns);
+    el._set = v => btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+    return el;
+  }
+  function switchRow(text, checked, onChange, cls) {
+    const box = h('input', { type: 'checkbox', role: 'switch' }); box.checked = !!checked;
+    box.addEventListener('change', () => onChange(box.checked));
+    const lab = h('label', { class: 'switch' + (cls ? ' ' + cls : '') }, box, h('span', { class: 'switch-ui', 'aria-hidden': 'true' }), h('span', null, text));
+    lab._box = box; return lab;
+  }
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  function focusables(box) { return [...box.querySelectorAll(FOCUSABLE)].filter(el => !el.closest('[hidden]') && (el.offsetParent !== null || el === document.activeElement)); }
+  /** keep Tab inside an open dialog/sheet */
+  function trapTab(box, e) {
+    if (e.key !== 'Tab') return;
+    const f = focusables(box); if (!f.length) return;
+    const first = f[0], last = f[f.length - 1], a = document.activeElement;
+    if (e.shiftKey && (a === first || !box.contains(a))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (a === last || !box.contains(a))) { e.preventDefault(); first.focus(); }
+  }
+  const focusQuiet = el => { if (!el || !el.focus) return; try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } };
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+
   /* ---------- Ostalgie ambience: occasional "lack of power" dips (GDR skin only).
      Each dip lasts ≤ 600 ms with at most 2 dimming pulses ≥ 380 ms apart (well under 3 flashes/s), dims ≤ 8 %,
-     happens every 8–25 s, and is off under reduced motion, in other skins, in hidden tabs, or via the toggle. ---------- */
-  let flickerOn = true; try { flickerOn = localStorage.getItem('sg.flicker') !== '0'; } catch (e) {}
+     happens every 8–25 s, and is off under reduced motion, in other skins, in hidden tabs, or via the setting. ---------- */
+  let flickerOn = lsGet('sg.flicker') !== '0';
   const dimEl = h('div', { class: 'power-dim', 'aria-hidden': 'true' }), buzzEl = h('div', { class: 'lamp-buzz', 'aria-hidden': 'true' });
   let flickT = null;
   const flickerAllowed = () => flickerOn && skin === 'gdr' && motion() && !document.hidden;
@@ -308,15 +293,91 @@
     }
     scheduleFlicker();
   }
-  const flickBox = h('input', { type: 'checkbox', role: 'switch' }); flickBox.checked = flickerOn;
-  flickBox.addEventListener('change', () => { flickerOn = flickBox.checked; try { localStorage.setItem('sg.flicker', flickerOn ? '1' : '0'); } catch (e) {} if (!flickerOn) dimEl.classList.remove('dip1', 'dip2'); scheduleFlicker(); });
-  const flickToggle = h('label', { class: 'switch flicker-toggle gdr-only' }, flickBox, h('span', { class: 'switch-ui', 'aria-hidden': 'true' }), h('span', null, 'Power flicker (Ostalgie look)'));
   scheduleFlicker();
-  appEl.append(bar, narrowNav, main, h('footer', { class: 'foot' }, sill(['spider', 'cactus', 'monstera']), h('p', null, 'Methods in Data Analytics · study guide. Progress is saved in this browser only.'), flickToggle));
-  document.body.append(dimEl, buzzEl);
+
+  /* ---------- settings: one ⚙ button opens a popover (a bottom sheet on phones) ---------- */
+  let mascotOff = lsGet('sg.mascot.off') === '1';
+  const duckIsOff = () => lsGet('sg.duck.off') === '1';
+  const soundOn = () => { try { return !!(SG.sfx && SG.sfx.muted && !SG.sfx.muted()); } catch (e) { return false; } };
+  const setLook = segmented('Look', SKINS.map(k => [k, SKIN_LABEL[k]]), skin, v => setSkin(v));
+  skinListeners.push(v => setLook._set(v));
+  const setTheme = segmented('Light or dark', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], theme, v => {
+    if (v === theme) return; theme = v; lsSet('sg.theme', v === 'auto' ? null : v); applyTheme(); setTheme._set(v); sfx('toggle');
+  });
+  let vol0 = 1; try { if (SG.sfx && SG.sfx.volume) vol0 = +SG.sfx.volume(); } catch (e) {}
+  const volIn = h('input', { type: 'range', class: 'vol', id: 'set-vol', min: 0, max: 100, step: 5, value: Math.round(vol0 * 100) });
+  const volOut = h('output', { for: 'set-vol', class: 'vol-out' }, Math.round(vol0 * 100) + '%');
+  const soundSw = switchRow('Sound effects', soundOn(), on => { try { if (SG.sfx && SG.sfx.setMuted) SG.sfx.setMuted(!on); } catch (e) {} volIn.disabled = !on; if (on) sfx('click'); });
+  volIn.disabled = !soundOn();
+  volIn.addEventListener('input', () => { try { if (SG.sfx && SG.sfx.volume) SG.sfx.volume(+volIn.value / 100); } catch (e) {} volOut.textContent = volIn.value + '%'; });
+  volIn.addEventListener('change', () => sfx('click'));
+  const flickSw = switchRow('Power flicker (Ostalgie look)', flickerOn, on => {
+    flickerOn = on; lsSet('sg.flicker', on ? '1' : '0'); if (!on) dimEl.classList.remove('dip1', 'dip2'); scheduleFlicker();
+  }, 'gdr-only');
+  const mascotName = (SG.mascot && SG.mascot.name) || 'the helper';
+  const mascotSw = switchRow('Study helper (' + mascotName + ')', !mascotOff, on => { mascotOff = !on; lsSet('sg.mascot.off', on ? null : '1'); mascot(M => (on ? M.show() : M.hide())); });
+  const duckSw = switchRow('Duck on the Elbwiesen', !duckIsOff(), on => {
+    lsSet('sg.duck.off', on ? null : '1');
+    if (on) { try { sessionStorage.removeItem('sg.duck'); } catch (e) {} }
+    try { document.dispatchEvent(new CustomEvent('sg:duck', { detail: { on } })); } catch (e) {}
+  });
+  const resetBtn = h('button', { type: 'button', class: 'sg-btn ghost' }, 'Reset progress…');
+  const resetBox = h('div', { class: 'confirm', role: 'alertdialog', 'aria-labelledby': 'set-cf-h', hidden: true },
+    h('p', { id: 'set-cf-h' }, h('b', null, 'Erase all progress?'), ' Sections read, quiz scores, missed-question history and flashcard boxes will be gone. Export on the Progress page first if unsure.'),
+    h('div', { class: 'sg-controls' },
+      h('button', { type: 'button', class: 'sg-btn danger', onclick: () => { resetBox.hidden = true; closeSettings(true); resetProgress(); } }, 'Yes, erase everything'),
+      h('button', { type: 'button', class: 'sg-btn', onclick: () => { resetBox.hidden = true; resetBtn.focus(); } }, 'Cancel')));
+  resetBtn.addEventListener('click', () => { resetBox.hidden = false; const b = resetBox.querySelector('button'); if (b) b.focus(); });
+  const setSec = (title, ...kids) => h('section', { class: 'set-sec' }, h('h3', { class: 'set-h' }, title), kids);
+  const setClose = h('button', { type: 'button', class: 'icon-btn set-close', 'aria-label': 'Close settings' }, h('span', { 'aria-hidden': 'true' }, '✕'));
+  const setPanel = h('div', { class: 'settings', id: 'sg-settings', role: 'dialog', 'aria-labelledby': 'set-title', hidden: true },
+    h('div', { class: 'set-head' }, h('h2', { class: 'set-title', id: 'set-title' }, 'Settings'), setClose),
+    h('div', { class: 'set-body' },
+      setSec('Look', setLook, setTheme),
+      setSec('Analogies', lensPick),
+      SG.sfx ? setSec('Sound', soundSw, h('div', { class: 'vol-row' }, h('label', { for: 'set-vol', class: 'muted' }, 'Volume'), volIn, volOut)) : null,
+      setSec('Extras', flickSw, SG.mascot ? mascotSw : null, duckSw),
+      setSec('Progress', h('p', { class: 'muted set-note' }, 'Saved in this browser only.'), resetBtn, resetBox)));
+  const setBackdrop = h('div', { class: 'sheet-backdrop set-backdrop', hidden: true, 'aria-hidden': 'true' });
+  function openSettings() {
+    if (!setPanel.hidden) return;
+    closePalette(false);
+    // refresh switches that other parts of the page can change
+    soundSw._box.checked = soundOn(); volIn.disabled = !soundOn();
+    duckSw._box.checked = !duckIsOff() && (() => { try { return sessionStorage.getItem('sg.duck') !== 'off'; } catch (e) { return true; } })();
+    try { setPanel.style.setProperty('--set-top', Math.round(bar.getBoundingClientRect().bottom + 6) + 'px'); } catch (e) {}
+    setPanel.hidden = false; setBackdrop.hidden = false; gearBtn.setAttribute('aria-expanded', 'true');
+    sfx('open');
+    focusQuiet(setPanel.querySelector('.lens-radio[aria-checked=true]') || setPanel.querySelector('.seg-btn[aria-pressed=true]') || setClose);
+  }
+  function closeSettings(refocus) {
+    if (setPanel.hidden) return;
+    setPanel.hidden = true; setBackdrop.hidden = true; resetBox.hidden = true; gearBtn.setAttribute('aria-expanded', 'false');
+    if (refocus) focusQuiet(gearBtn);
+  }
+  gearBtn.addEventListener('click', () => { if (setPanel.hidden) openSettings(); else closeSettings(true); });
+  setClose.addEventListener('click', () => closeSettings(true));
+  setPanel.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSettings(true); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();   // not the lesson's step keys / flashcards
+    else trapTab(setPanel, e);
+  });
+  document.addEventListener('pointerdown', e => { if (!setPanel.hidden && !setPanel.contains(e.target) && !gearBtn.contains(e.target)) closeSettings(false); });
+
+  const readProg = h('div', { class: 'read-prog', 'aria-hidden': 'true' }, h('span'));
+  const bar = h('header', { class: 'bar' },
+    h('div', { class: 'bar-fx', 'aria-hidden': 'true' }), readProg,
+    h('a', { class: 'brand', href: '#home', 'aria-label': 'Data Analytics Study Guide: course map' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('span', { class: 'brand-long', 'aria-hidden': 'true' }, 'Data Analytics '), h('span', { class: 'brand-short', 'aria-hidden': 'true' }, 'Study Guide')),
+    mkNav('nav-wide', 'Main', false),
+    h('div', { class: 'bar-tools' }, secBtn, searchBtn, gearBtn));
+  const main = h('main', { id: 'main', tabindex: '-1' });
+  const appEl = document.getElementById('app') || document.body.appendChild(h('div', { id: 'app' }));
+  appEl.textContent = '';
+  const tabbar = mkNav('tabbar', 'Main', true);
+  appEl.append(bar, main, h('footer', { class: 'foot' }, sill(['spider', 'cactus', 'monstera']), h('p', null, 'Methods in Data Analytics · study guide. Progress is saved in this browser only.')), tabbar);
+  document.body.append(dimEl, buzzEl, setBackdrop, setPanel);
   const skip = document.querySelector('.skip');
   if (skip) skip.addEventListener('click', e => { e.preventDefault(); main.focus(); });
-  searchToggle.addEventListener('click', () => { const open = !bar.classList.contains('search-open'); bar.classList.toggle('search-open', open); searchToggle.setAttribute('aria-expanded', String(open)); if (open) searchInput.focus(); });
 
   /* lens switching: analogy panels are toggled with CSS, so nothing is remounted. Keep the reader's anchor in place. */
   function anchorEl() {
@@ -837,16 +898,16 @@
     if (!picked) {
       const tile = k => {
         const b = h('button', { type: 'button', class: 'look-tile look-' + k, 'aria-pressed': String(skin === k), onclick: () => { setSkin(k); } },
-          h('span', { class: 'look-swatch', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), k === 'gdr' ? plant('spider', 40) : h('b', { class: 'look-arrows' }, '◀ ▼ ▲ ▶')),
-          h('span', { class: 'look-name' }, k === 'gdr' ? 'Ostalgie' : 'Arcade'),
-          h('span', { class: 'look-sub' }, k === 'gdr' ? 'East German retro: Robotron beige, Plattenbau, houseplants' : 'Dance Dance Revolution: arrows, neon steps, combos'));
+          h('span', { class: 'look-swatch', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), k === 'gdr' ? plant('spider', 40) : k === 'ddr' ? h('b', { class: 'look-arrows' }, '◀ ▼ ▲ ▶') : h('b', { class: 'look-min' }, 'Aa')),
+          h('span', { class: 'look-name' }, SKIN_LABEL[k]),
+          h('span', { class: 'look-sub' }, SKIN_SUB[k]));
         return b;
       };
       const tiles = SKINS.map(tile);
       const off = v => tiles.forEach((t, i) => t.setAttribute('aria-pressed', String(SKINS[i] === v)));
       skinListeners.push(off); onCleanup(() => { const i = skinListeners.indexOf(off); if (i >= 0) skinListeners.splice(i, 1); });
       lookCard = h('section', { class: 'panel win look-card', 'aria-label': 'Pick your look' }, winBar('Pick your look'), h('div', { class: 'win-body' },
-        h('p', { class: 'look-h' }, 'Two retro looks. Switch any time from the top bar.'),
+        h('p', { class: 'look-h' }, 'Three looks. Switch any time in Settings (the gear in the top bar).'),
         h('div', { class: 'look-tiles' }, tiles),
         h('button', { type: 'button', class: 'sg-btn primary', onclick: () => { try { localStorage.setItem('sg.skinPicked', '1'); } catch (e) {} if (lookCard) lookCard.remove(); } }, 'Keep this look')));
     }
@@ -860,6 +921,28 @@
           h('div', { class: 'meters' }, bar3('Read', st.frac, st.n + '/' + st.total), bar3('Quiz best', qs ? qs.best / 100 : 0, pctText(qs ? qs.best : null)), bar3('Cards', cs.total ? cs.mastered / cs.total : 0, cs.mastered + '/' + cs.total)));
       } catch (e) { console.error('[app] station card failed', m.id, e); return errorBox('Could not draw ' + m.id + '.', e); }
     }));
+    // the one obvious next action, right under the header
+    const lastMod = last ? modById(last.mod) : null;
+    const lastSec = lastMod ? arr(lastMod.sections).find(s => s && s.id && last.hash === 'm-' + lastMod.id + '--' + s.id) : null;
+    const ctaMod = lastMod || firstMod;
+    const cta = ctaMod ? h('a', { class: 'sg-btn primary continue-cta', href: '#' + (lastMod ? last.hash : 'm-' + ctaMod.id) },
+      h('span', { class: 'cta-k' }, lastMod ? 'Continue:' : 'Start:'),
+      h('span', { class: 'cta-t' }, h('span', { class: 'cta-mod' }, ctaMod.title || ctaMod.id), lastSec ? h('span', { class: 'cta-sec' }, ' › ' + (lastSec.title || lastSec.id)) : null),
+      h('span', { class: 'cta-arrow', 'aria-hidden': 'true' }, '→')) : null;
+    if (cta) wrap.appendChild(h('div', { class: 'continue-row' }, cta));
+    // one-time lens picker for people who never chose one (afterwards: Settings, or the switcher on each step)
+    if (lsGet('sg.lens') == null && lsGet('sg.lens.asked') == null) {
+      let lensCard = null;
+      const done = () => { lsSet('sg.lens.asked', '1'); if (lensCard) { const f = lensCard.contains(document.activeElement); lensCard.remove(); lensCard = null; if (f) focusQuiet(cta || main); } };
+      const tiles = Object.keys(LENS_WORD).map(l => h('button', { type: 'button', class: 'lens-tile', 'data-l': l, onclick: () => { setLensKeepScroll(l); done(); } },
+        h('span', { class: 'lens-tile-ico', 'aria-hidden': 'true' }, icon(l)), h('span', { class: 'lens-tile-name' }, LENS_WORD[l]), h('span', { class: 'lens-tile-sub' }, LENS_SUB[l])));
+      lensCard = h('section', { class: 'panel lens-ask', 'aria-labelledby': 'lens-ask-h' },
+        h('div', { class: 'lens-ask-head' }, h('h2', { id: 'lens-ask-h' }, 'How should we explain things?'),
+          h('button', { type: 'button', class: 'sg-btn ghost lens-ask-x', onclick: done }, 'Not now')),
+        h('p', { class: 'muted' }, 'Every idea comes with an analogy. Pick the world that clicks for you. You can change it any time in Settings.'),
+        h('div', { class: 'lens-tiles' }, tiles));
+      wrap.appendChild(lensCard);
+    }
     wrap.append(h('div', { class: 'home-top' }, mapPanel, h('div', { class: 'home-side' }, lookCard, review, cont)), h('h2', { class: 'stops-h' }, 'All stops'), cards);
     main.appendChild(wrap);
     drawMap(motion());
@@ -880,24 +963,122 @@
     const mm = t.match(/^(.{20,240}?[.!?])(\s|$)/);
     return mm ? mm[1] : (t.length > 200 ? t.slice(0, 197).replace(/\s+\S*$/, '') + '…' : t);
   }
+  /* analogy (calm v6): only the reader's current lens, as a soft callout collapsed to its first sentence.
+     The callout header is also the in-context lens switcher ("Food ▾" → Plain / Food / Football / Moto, global + persisted);
+     in the plain lens a quiet "Explain with an analogy ▾" link opens the same menu. "Other versions" peeks without switching. */
   let anCounter = 0;
-  function analogyChips(sec) {
-    const kinds = [['food', '', 'Kitchen version', sec.food], ['football', '', 'Gridiron version', sec.football], ['moto', '', 'Workshop version', sec.moto]].filter(k => k[3]);
-    if (!kinds.length) return null;
-    const row = h('div', { class: 'an-chips' }), panels = h('div', { class: 'an-panels' });
-    const items = kinds.map(([k, ico, label, body]) => {
-      const pid = 'an-' + (++anCounter);
-      const panel = h('div', { class: 'analogy ' + k, id: pid, role: 'region', 'aria-label': label, hidden: true }, html('div', 'an-body', body));
-      const chip = h('button', { type: 'button', class: 'chip an-chip ' + k, 'aria-expanded': 'false', 'aria-controls': pid }, h('span', { class: 'an-badge', 'aria-hidden': 'true' }, icon(k)), h('span', null, label));
-      const set = open => { chip.setAttribute('aria-expanded', String(open)); panel.hidden = !open; };
-      chip.addEventListener('click', () => { const open = chip.getAttribute('aria-expanded') !== 'true'; set(open); if (open) restartAnim(panel, 'lens-in'); });
-      row.appendChild(chip); panels.appendChild(panel);
-      return { k, set };
+  const LENS_NAME = { food: 'Kitchen', football: 'Gridiron', moto: 'Workshop' };
+  const LENS_MENU = [['plain', 'Plain'], ['food', 'Food'], ['football', 'Football'], ['moto', 'Moto']];
+  let openLensMenu = null; // only one callout menu open at a time
+  function lensMenu(trigger, anchor, onPicked) {
+    const id = 'lm-' + (++anCounter);
+    const items = LENS_MENU.map(([l, name]) => h('button', { type: 'button', role: 'menuitemradio', class: 'lm-item', 'data-l': l, 'aria-checked': String(SG.lens() === l), tabindex: '-1' },
+      h('span', { class: 'lm-ico', 'aria-hidden': 'true' }, icon(l)), h('span', null, name), h('span', { class: 'lm-check', 'aria-hidden': 'true' }, SG.lens() === l ? '✓' : '')));
+    const menu = h('div', { class: 'lm-menu', role: 'menu', id, 'aria-label': 'Analogy lens', hidden: true }, items);
+    trigger.setAttribute('aria-haspopup', 'menu'); trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-controls', id);
+    const onDown = e => { if (!menu.contains(e.target) && !trigger.contains(e.target)) close(false); };
+    function close(refocus) {
+      if (menu.hidden) return;
+      menu.hidden = true; trigger.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', onDown, true);
+      if (openLensMenu === close) openLensMenu = null;
+      if (refocus) try { trigger.focus({ preventScroll: true }); } catch (e) {}
+    }
+    function open(focusIdx) {
+      if (openLensMenu && openLensMenu !== close) openLensMenu(false);
+      menu.hidden = false; trigger.setAttribute('aria-expanded', 'true'); openLensMenu = close;
+      document.addEventListener('pointerdown', onDown, true);
+      const k = focusIdx != null ? focusIdx : Math.max(0, LENS_MENU.findIndex(x => x[0] === SG.lens()));
+      try { items[(k + items.length) % items.length].focus({ preventScroll: true }); } catch (e) {}
+    }
+    trigger.addEventListener('click', () => (menu.hidden ? open() : close(true)));
+    trigger.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(e.key === 'ArrowUp' ? items.length - 1 : null); } });
+    menu.addEventListener('keydown', e => {
+      const k = items.indexOf(document.activeElement);
+      const mv = d => { e.preventDefault(); try { items[(k + d + items.length) % items.length].focus(); } catch (er) {} };
+      if (e.key === 'ArrowDown') mv(1); else if (e.key === 'ArrowUp') mv(-1);
+      else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); } else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+      else if (e.key === 'Tab') close(false);
     });
-    wrapTables(panels);
-    const sync = () => items.forEach(it => it.set(SG.lens() === it.k));
+    items.forEach(b => b.addEventListener('click', () => {
+      const l = b.dataset.l; close(false);
+      // apply globally (SG.setLens persists it); keep this callout where it is on screen
+      const before = anchor.getBoundingClientRect().top;
+      if (l !== SG.lens()) { sfx('toggle'); SG.setLens(l); }
+      const after = anchor.getBoundingClientRect().top;
+      if (after !== before) try { window.scrollBy(0, after - before); } catch (e) {}
+      if (onPicked) onPicked();
+    }));
+    onCleanup(() => close(false));
+    return h('span', { class: 'lm-wrap' }, trigger, menu);
+  }
+  /* leadSentence: the first real sentence of an HTML snippet, or '' when the text should be shown whole.
+     Splits on . ! ? (plus closing quotes/brackets) only when followed by whitespace and an uppercase letter, digit,
+     or opening quote/bracket; works on tag-free text (so never inside tags); skips abbreviations and initials. */
+  const ABBR = new Set(['e.g', 'eg', 'i.e', 'ie', 'vs', 'ex', 'mr', 'mrs', 'ms', 'dr', 'prof', 'fig', 'figs', 'approx', 'ca', 'cf', 'etc', 'no', 'nr', 'eq', 'eqs', 'resp', 'incl', 'al', 'st', 'sec', 'ch', 'p', 'pp', 'vol', 'z.b', 'bzw', 'ggf', 'inc', 'ltd', 'min', 'max', 'avg', 'est', 'u.s', 'jr', 'sr']);
+  function leadSentence(src) {
+    const t = stripTags(src).replace(/&[a-z]+;|&#\d+;/gi, ' ').replace(/\s+/g, ' ').trim();
+    const re = /[.!?]["'’”)\]]*(?=\s+["'‘“(\[]?[A-Z0-9ÄÖÜ])/g;
+    let mm;
+    while ((mm = re.exec(t))) {
+      if (t[mm.index] === '.') {
+        const tok = (t.slice(0, mm.index).match(/(\S+)$/) || ['', ''])[1].replace(/^["'‘“(\[]+/, '').toLowerCase();
+        if (ABBR.has(tok) || ABBR.has(tok.replace(/\.$/, '')) || /^[a-z]$/i.test(tok) || /^([a-z]\.)+[a-z]$/i.test(tok)) continue;
+      }
+      const lead = t.slice(0, mm.index + mm[0].length).trim();
+      return lead.length < 25 || lead.length >= t.length - 1 ? '' : lead;
+    }
+    return '';
+  }
+  function analogyCallout(sec) {
+    const kinds = ['food', 'football', 'moto'].filter(k => sec[k]);
+    if (!kinds.length) return null;
+    const wrap = h('div', { class: 'an-calm' });
+    let showOthers = root.hasAttribute('data-both'), refocus = false;
+    const picked = () => { refocus = true; };
+    const callout = (k, primary) => {
+      const id = 'an-' + (++anCounter);
+      const body = String(sec[k]);
+      const lead = leadSentence(body);
+      const full = wrapTables(h('div', { class: 'an-full', id, html: body }));
+      const name = (LENS_MENU.find(x => x[0] === k) || [k, k])[1];
+      const head = primary
+        ? lensMenu(h('button', { type: 'button', class: 'an-switch', 'aria-label': 'Analogy: ' + name + '. Change lens' }, h('span', { class: 'an-ico', 'aria-hidden': 'true' }, icon(k)), h('span', null, name), h('span', { class: 'an-caret', 'aria-hidden': 'true' }, '▾')), wrap, picked)
+        : h('p', { class: 'an-tag' }, h('span', { class: 'an-ico', 'aria-hidden': 'true' }, icon(k)), LENS_NAME[k] + ' version');
+      const box = h('div', { class: 'an-callout ' + k, role: 'note', 'aria-label': name + ' analogy' }, h('div', { class: 'an-head' }, head), h('div', { class: 'an-main' }));
+      const main = box.lastChild;
+      if (!lead || stripTags(body).length <= lead.length + 2) { main.appendChild(full); return box; }
+      const more = h('button', { type: 'button', class: 'an-more', 'aria-expanded': 'false', 'aria-controls': id }, 'more');
+      const less = h('button', { type: 'button', class: 'an-more', 'aria-expanded': 'true', 'aria-controls': id }, 'less');
+      const short = h('p', { class: 'an-short' }, lead + ' ', more);
+      full.hidden = true; full.appendChild(h('p', { class: 'an-less-row' }, less));
+      more.addEventListener('click', () => { short.hidden = true; full.hidden = false; restartAnim(full, 'lens-in'); try { less.focus({ preventScroll: true }); } catch (e) {} });
+      less.addEventListener('click', () => { full.hidden = true; short.hidden = false; try { more.focus({ preventScroll: true }); } catch (e) {} });
+      main.append(short, full);
+      return box;
+    };
+    const sync = () => {
+      wrap.textContent = '';
+      const l = SG.lens();
+      if (!kinds.includes(l)) {
+        // plain lens (or no text for this lens): one quiet line that opens the same menu
+        wrap.appendChild(h('div', { class: 'an-ask' }, lensMenu(h('button', { type: 'button', class: 'an-ask-btn' }, 'Explain with an analogy', h('span', { class: 'an-caret', 'aria-hidden': 'true' }, ' ▾')), wrap, picked)));
+      } else {
+        wrap.appendChild(callout(l, true));
+        const others = kinds.filter(k => k !== l);
+        if (others.length) {
+          const box = h('div', { class: 'an-others', hidden: !showOthers }, others.map(k => callout(k, false)));
+          const label = () => (showOthers ? 'Hide other versions' : 'Other versions (' + others.map(k => LENS_NAME[k]).join(', ') + ')');
+          const link = h('button', { type: 'button', class: 'an-other-link', 'aria-expanded': String(showOthers) }, label());
+          link.addEventListener('click', () => { showOthers = !showOthers; box.hidden = !showOthers; link.setAttribute('aria-expanded', String(showOthers)); link.textContent = label(); if (showOthers) restartAnim(box, 'lens-in'); });
+          wrap.append(link, box);
+        }
+        enhanceFormulas(wrap);
+      }
+      if (refocus) { refocus = false; const t = wrap.querySelector('.an-switch, .an-ask-btn'); if (t) try { t.focus({ preventScroll: true }); } catch (e) {} }
+    };
     sync();
-    return { el: h('div', { class: 'an-wrap' }, row, panels), sync };
+    return { el: wrap, sync };
   }
   function mountViz(holder, v, m, sec) {
     const fig = h('figure', { class: 'viz win' });
@@ -926,6 +1107,101 @@
   const phoneMq = mq('(max-width: 640px)');
   const focusDefault = () => (store.focus == null ? !!(phoneMq && phoneMq.matches) : !!store.focus);
 
+  /* ================= SECTION SIDEBAR / SHEET =================
+     sectionNav(m, page): wraps the rendered module page in a two-column layout with a sticky section list (≥1100px)
+     and drives the header "Sections" button + sheet below that. Decoupled from the lesson body: it reads the
+     rendered section.step[data-s] elements, follows the current step itself (scrollspy in list mode, the .cur
+     class in focus mode), hears ✓ changes through setRead, and jumps via the normal #m-<id>--<section> routes
+     (scrollToSection / view.goSection handle focus mode). */
+  function sectionNav(m, page) {
+    const secs = arr(m.sections).filter(s => s && s.id);
+    if (!page || !page.parentNode || !secs.length) return;
+    const lists = [];
+    const mkList = () => {
+      const links = secs.map((s, i) => h('a', { href: '#m-' + m.id + '--' + s.id, class: 'sec-link' + (isRead(m.id, s.id) ? ' read' : ''), 'data-s': s.id },
+        h('span', { class: 'sec-tick', 'aria-hidden': 'true' }, isRead(m.id, s.id) ? '✓' : String(i + 1)),
+        h('span', { class: 'sec-name' }, s.title || s.id), h('span', { class: 'vh sec-state' }, isRead(m.id, s.id) ? ' (done)' : '')));
+      links.push(h('a', { href: '#m-' + m.id + '--x-quiz', class: 'sec-link sec-end', 'data-s': 'x-end' }, h('span', { class: 'sec-tick', 'aria-hidden': 'true' }, '★'), h('span', { class: 'sec-name' }, 'Practice: quiz, traps, terms'), h('span', { class: 'vh sec-state' })));
+      lists.push(links);
+      return h('ol', { class: 'sec-list' }, links.map(a => h('li', null, a)));
+    };
+    const progTxt = () => { const st = secStats(m); return st.n + ' of ' + st.total + ' done'; };
+    const sideProg = h('p', { class: 'sec-prog muted' }, progTxt());
+    const side = h('nav', { class: 'sec-side', 'aria-label': 'Sections of ' + (m.title || m.id) }, h('p', { class: 'sec-side-h' }, m.short || m.title || m.id), sideProg, mkList());
+    const layout = h('div', { class: 'mod-layout' });
+    page.parentNode.insertBefore(layout, page);
+    layout.append(side, page);
+
+    // the sheet (phones / tablets), opened from the header button
+    const sheetProg = h('p', { class: 'sec-prog muted' }, progTxt());
+    const sheetClose = h('button', { type: 'button', class: 'icon-btn set-close', 'aria-label': 'Close sections' }, h('span', { 'aria-hidden': 'true' }, '✕'));
+    const sheet = h('div', { class: 'sec-sheet', id: 'sec-sheet', role: 'dialog', 'aria-labelledby': 'sec-sheet-h', hidden: true },
+      h('div', { class: 'set-head' }, h('h2', { class: 'set-title', id: 'sec-sheet-h' }, m.short || m.title || m.id), sheetClose), sheetProg, mkList());
+    const backdrop = h('div', { class: 'sheet-backdrop', hidden: true, 'aria-hidden': 'true' });
+    document.body.append(backdrop, sheet);
+    const open = () => {
+      if (!sheet.hidden) return;
+      closeSettings(false);
+      try { sheet.style.setProperty('--set-top', Math.round(bar.getBoundingClientRect().bottom + 6) + 'px'); } catch (e) {}
+      sheet.hidden = false; backdrop.hidden = false; secBtn.setAttribute('aria-expanded', 'true'); sfx('open');
+      const c = sheet.querySelector('.sec-link.cur') || sheet.querySelector('.sec-link');
+      focusQuiet(c);
+      try { const ol = sheet.querySelector('.sec-list'); if (c && ol && ol.scrollHeight > ol.clientHeight) ol.scrollTop = c.offsetTop - ol.clientHeight / 2; } catch (e) {}
+    };
+    const close = refocus => { if (sheet.hidden) return; sheet.hidden = true; backdrop.hidden = true; secBtn.setAttribute('aria-expanded', 'false'); if (refocus) focusQuiet(secBtn); };
+    const onBtn = () => (sheet.hidden ? open() : close(true));
+    secBtn.hidden = false; secBtn.addEventListener('click', onBtn); root.classList.add('has-secnav');
+    sheetClose.addEventListener('click', () => close(true));
+    sheet.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); const l = [...sheet.querySelectorAll('.sec-link')], i = l.indexOf(document.activeElement); focusQuiet(l[Math.max(0, Math.min(l.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();   // not the lesson's step keys
+      else trapTab(sheet, e);
+    });
+    sheet.addEventListener('click', e => { if (e.target.closest && e.target.closest('.sec-link')) close(false); });
+    const onDown = e => { if (!sheet.hidden && !sheet.contains(e.target) && !secBtn.contains(e.target)) close(false); };
+    document.addEventListener('pointerdown', onDown);
+
+    // ✓ marks
+    const onRead = (mid, sid, v) => {
+      if (mid !== m.id) return;
+      const i = secs.findIndex(s => s.id === sid); if (i < 0) return;
+      lists.forEach(l => { const a = l[i]; a.classList.toggle('read', v); a.querySelector('.sec-tick').textContent = v ? '✓' : String(i + 1); a.querySelector('.sec-state').textContent = v ? ' (done)' : ''; });
+      sideProg.textContent = sheetProg.textContent = progTxt();
+    };
+    readListeners.push(onRead);
+
+    // current step
+    const ids = secs.map(s => s.id).concat('x-end');
+    let curId = null;
+    const mark = id => {
+      if (!id || id === curId) return; curId = id;
+      const i = ids.indexOf(id);
+      lists.forEach(l => l.forEach((a, j) => { a.classList.toggle('cur', j === i); if (j === i) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current'); }));
+      const a = lists[0][i];
+      // keep the current item visible inside the sticky sidebar without scrolling the page
+      if (a && side.scrollHeight > side.clientHeight) { try { const t = a.offsetTop; if (t < side.scrollTop + 40 || t > side.scrollTop + side.clientHeight - 60) side.scrollTop = t - side.clientHeight / 2; } catch (e) {} }
+    };
+    const stepEls = () => [...page.querySelectorAll('section.step[data-s]')];
+    const focusMode = () => page.classList.contains('focus');
+    const fromCur = () => { const c = page.querySelector('section.step.cur[data-s]'); if (c) mark(c.dataset.s); };
+    let mo = null, io = null;
+    try { mo = new MutationObserver(() => { if (focusMode()) fromCur(); }); mo.observe(page, { subtree: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(ents => { if (focusMode()) return; ents.forEach(en => { if (en.isIntersecting && en.target.dataset.s) mark(en.target.dataset.s); }); }, { rootMargin: '-30% 0px -60% 0px' });
+      stepEls().forEach(s => io.observe(s));
+    }
+    if (focusMode()) fromCur(); else mark(ids[0]);
+
+    onCleanup(() => {
+      if (mo) mo.disconnect(); if (io) io.disconnect();
+      const k = readListeners.indexOf(onRead); if (k >= 0) readListeners.splice(k, 1);
+      document.removeEventListener('pointerdown', onDown);
+      secBtn.removeEventListener('click', onBtn); secBtn.hidden = true; secBtn.setAttribute('aria-expanded', 'false'); root.classList.remove('has-secnav');
+      sheet.remove(); backdrop.remove();
+    });
+  }
+
   function renderModule(m, secId) {
     setTitle(m.title);
     const list = mods(), idx = list.indexOf(m);
@@ -937,34 +1213,51 @@
     const checkPool = strikePool(STRIKES);
     onCleanup(() => checkPool.settle());
 
-    /* ---- intro ---- */
-    const st0 = secStats(m);
-    const headRing = ring(st0.frac, 56, st0.n + '/' + st0.total, 'mod-ring');
-    const ringWrap = h('div', { class: 'mod-ring-wrap', role: 'img', 'aria-label': st0.n + ' of ' + st0.total + ' steps done' }, headRing);
+    /* ---- intro (calm v6): title, one line, one primary action; everything else behind "About this module".
+       Jumping between steps is the section sidebar's job; the body only shows a slim "3 / 17" progress bar. ---- */
     const goals = arr(m.goals);
-    const dots = secs.map((s, i) => h('a', { href: '#m-' + m.id + '--' + s.id, class: 'dot' + (isRead(m.id, s.id) ? ' read' : ''), 'data-s': s.id, 'aria-label': 'Step ' + (i + 1) + ': ' + (s.title || s.id) + (isRead(m.id, s.id) ? ' (done)' : ''), title: s.title || s.id }));
-    const endDot = h('a', { href: '#m-' + m.id + '--x-quiz', class: 'dot dot-end', 'data-s': 'x-end', 'aria-label': 'Practice: traps, terms and quiz', title: 'Practice' }, '★');
-    const dotNav = h('nav', { class: 'dots', 'aria-label': 'Steps of ' + (m.title || m.id) }, h('div', { class: 'dots-row' }, dots, endDot));
-    const focusBox = h('input', { type: 'checkbox', role: 'switch' }); focusBox.checked = focusOn;
-    const intro = h('header', { class: 'mod-intro' },
-      h('div', { class: 'mod-title-row' }, h('div', { class: 'mod-title' },
-        m.lecture ? h('p', { class: 'lecture' }, m.lecture) : null,
-        h('h1', null, m.title || m.id)), ringWrap),
+    const focusBox = h('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Focus mode: one step at a time' }); focusBox.checked = focusOn;
+    const firstOpen = () => secs.findIndex(s => !isRead(m.id, s.id));
+    const startBtn = h('button', { type: 'button', class: 'sg-btn primary mod-start' });
+    const setStartLabel = () => { const k = firstOpen(); startBtn.textContent = !secStats(m).n ? 'Start →' : k < 0 ? 'Practice →' : 'Continue · step ' + (k + 1) + ' →'; };
+    setStartLabel();
+    startBtn.addEventListener('click', () => { const k = firstOpen(); go(k < 0 ? steps.length - 1 : k, true); });
+    const hasBig = m.bigIdea && (m.bigIdea.plain || m.bigIdea.food || m.bigIdea.football || m.bigIdea.moto);
+    const about = h('details', { class: 'mod-about' }, h('summary', null, 'About this module'),
+      h('div', { class: 'mod-about-body' },
+        hasBig ? h('div', { class: 'big-idea' }, h('p', { class: 'bi-label' }, 'Big idea'), lensBlock(m.bigIdea, 'bi-text')) : null,
+        goals.length ? h('div', { class: 'goals' }, h('p', { class: 'goals-h' }, 'You will be able to'), h('ul', null, goals.map(g => h('li', { html: String(g) })))) : null,
+        h('p', { class: 'mod-meta' }, h('span', null, '≈ ' + Math.max(3, secs.length * 3) + ' min'), h('span', { 'aria-hidden': 'true' }, '·'), h('span', null, secs.length + ' steps'), h('span', { 'aria-hidden': 'true' }, '·'),
+          h('a', { href: '#cards-' + m.id }, arr(m.flashcards).length ? arr(m.flashcards).length + ' flashcards' : 'Flashcards'))));
+    about.addEventListener('toggle', () => { if (about.open) sfx('open'); });
+    const intro = h('header', { class: 'mod-intro calm' },
+      m.lecture ? h('p', { class: 'lecture' }, m.lecture) : null,
+      h('h1', null, m.title || m.id),
       m.summary ? h('p', { class: 'lede' }, firstSentence(m.summary)) : null,
-      m.bigIdea && (m.bigIdea.plain || m.bigIdea.food || m.bigIdea.football || m.bigIdea.moto) ? h('div', { class: 'big-idea' }, h('p', { class: 'bi-label' }, 'Big idea'), lensBlock(m.bigIdea, 'bi-text')) : null,
-      goals.length ? h('div', { class: 'goals' }, h('p', { class: 'goals-h' }, 'You will be able to'),
-        h('ul', null, goals.slice(0, 3).map(g => h('li', { html: String(g) }))),
-        goals.length > 3 ? h('details', { class: 'all-goals' }, h('summary', null, 'All ' + goals.length + ' goals'), h('ul', null, goals.slice(3).map(g => h('li', { html: String(g) })))) : null) : null,
-      h('p', { class: 'mod-meta' }, h('span', null, '≈ ' + Math.max(3, secs.length * 3) + ' min'), h('span', { 'aria-hidden': 'true' }, '·'), h('span', null, secs.length + ' steps'), h('span', { 'aria-hidden': 'true' }, '·'),
-        h('a', { href: '#cards-' + m.id }, 'Flashcards')),
-      h('label', { class: 'switch' }, focusBox, h('span', { class: 'switch-ui', 'aria-hidden': 'true' }), h('span', null, 'Focus mode: one step at a time')));
-    page.append(intro, dotNav);
+      h('div', { class: 'mod-cta' }, startBtn), about);
+    const progFill = h('span', { class: 'lp-fill' });
+    const progTxt = h('span', { class: 'lp-txt' });
+    const prog = h('div', { class: 'lesson-prog' },
+      h('div', { class: 'lp-track', 'aria-hidden': 'true' }, progFill), progTxt,
+      h('label', { class: 'switch lp-focus', title: 'Focus mode: one step at a time' }, focusBox, h('span', { class: 'switch-ui', 'aria-hidden': 'true' }), h('span', { 'aria-hidden': 'true' }, 'Focus')));
+    const markCur = i => {
+      const n = secs.length, end = i >= n;
+      progTxt.textContent = end ? 'Practice' : (i + 1) + ' / ' + n;
+      progTxt.setAttribute('aria-label', end ? 'Practice' : 'Step ' + (i + 1) + ' of ' + n);
+      progFill.style.transform = 'scaleX(' + (n ? Math.min(1, (end ? n : i + 1) / n) : 1).toFixed(4) + ')';
+    };
+    page.append(intro, prog);
+    // Clippy: one short hint on the first visit of each module, nothing persistent
+    let tipT = 0;
+    { let seen = true; try { seen = !!localStorage.getItem('sg.tip.m.' + m.id); if (!seen) localStorage.setItem('sg.tip.m.' + m.id, '1'); } catch (e) {} if (!seen && !tourRunning) tipT = setTimeout(() => mascot(M => M.say(TIPS.module, { mood: 'point', duration: 4000 })), 1200); }
+    onCleanup(() => clearTimeout(tipT));
 
     /* ---- steps ---- */
     const steps = [];
     const chipSyncs = [];
-    const markDot = (s, v) => { const d = dots.find(x => x.dataset.s === s.id); if (d) { d.classList.toggle('read', v); d.setAttribute('aria-label', d.getAttribute('aria-label').replace(/ \(done\)$/, '') + (v ? ' (done)' : '')); } };
-    const updRing = () => { const s2 = secStats(m); headRing._set(s2.frac, s2.n + '/' + s2.total); ringWrap.setAttribute('aria-label', s2.n + ' of ' + s2.total + ' steps done'); };
+    const words = t => stripTags(t).toLowerCase().match(/[a-z0-9äöüß]{3,}/g) || [];
+    // a key point "restates" the tl;dr when most of its words already appear there
+    const restates = (kp, tl) => { const a = words(kp); if (!a.length) return true; const b = new Set(words(tl)); return a.filter(w => b.has(w)).length / a.length >= 0.6; };
     secs.forEach((s, si) => {
       const sec = h('section', { class: 'step', id: sid(s.id), 'aria-labelledby': 'h-' + m.id + '-' + s.id, 'data-s': s.id });
       try {
@@ -972,22 +1265,23 @@
         sec.appendChild(h('h2', { id: 'h-' + m.id + '-' + s.id }, s.title || s.id));
         const tl = s.tldr ? String(s.tldr) : SG.esc(firstSentence(s.html));
         if (tl) sec.appendChild(h('p', { class: 'tldr', html: tl }));
-        const kps = arr(s.keyPoints);
-        if (kps.length) sec.appendChild(h('ul', { class: 'kp' }, kps.slice(0, 4).map(k => h('li', { html: String(k) }))));
+        // key points: drop the ones that only restate the tl;dr, show at most 3, the rest go under "Explain more"
+        const kps = arr(s.keyPoints).filter(k => k && !restates(k, tl));
+        if (kps.length) sec.appendChild(h('ul', { class: 'kp' }, kps.slice(0, 3).map(k => h('li', { html: String(k) }))));
         arr(s.viz).forEach(v => { if (v) mountViz(sec, v, m, s); });
-        const an = analogyChips(s);
+        const an = analogyCallout(s);
         if (an) { sec.appendChild(an.el); chipSyncs.push(an.sync); }
-        // mark-read control
-        const gotLab = h('span', { class: 'got-lab' }, isRead(m.id, s.id) ? 'Done' : 'Mark as done');
-        const got = h('button', { type: 'button', class: 'sg-btn ghost got' + (isRead(m.id, s.id) ? ' on' : ''), 'aria-pressed': String(isRead(m.id, s.id)) },
-          svg('svg', { class: 'got-ico', viewBox: '0 0 20 20', width: 20, height: 20, 'aria-hidden': 'true' }, svg('circle', { cx: 10, cy: 10, r: 8.5, class: 'got-c' }), svg('path', { d: 'M5.8 10.4l2.8 2.8 5.6-6', class: 'got-k', pathLength: '1' })), gotLab);
+        // done state: "Next" marks the step done; a quiet note lets the reader take it back
+        const undoDone = h('button', { type: 'button', class: 'sd-undo', 'aria-label': 'Mark step ' + (si + 1) + ' as not done' }, 'Mark as not done');
+        const doneNote = h('span', { class: 'step-done', hidden: !isRead(m.id, s.id) }, h('span', { class: 'sd-tick', 'aria-hidden': 'true' }, '✓'), h('span', null, 'Done'), undoDone);
         const setDone = (v, fx) => {
+          const was = secStats(m).n === secs.length;
           if (isRead(m.id, s.id) !== v) setRead(m.id, s.id, v);
-          gotLab.textContent = v ? 'Done' : 'Mark as done'; got.classList.toggle('on', v); got.setAttribute('aria-pressed', String(v));
-          if (v && fx) { restartAnim(got, 'pop'); burst(got, 'good'); }
-          markDot(s, v); updRing();
+          doneNote.hidden = !v; setStartLabel();
+          if (v && fx) { restartAnim(doneNote, 'pop'); burst(doneNote, 'good'); }
+          if (v && !was && secStats(m).n === secs.length) mascot(M => M.react('finish'));
         };
-        got.addEventListener('click', () => setDone(!isRead(m.id, s.id), true));
+        undoDone.addEventListener('click', () => { setDone(false); try { next.focus(); } catch (e) {} });
         // retrieval check
         const c = s.check;
         if (c && (c.type === 'mc' || c.type === 'tf') && c.q != null) {
@@ -996,10 +1290,10 @@
           sec.appendChild(qq.el);
         }
         // the long explanation, on demand
-        const more = h('details', { class: 'more' }, h('summary', null, h('span', null, 'Explain more'), h('span', { class: 'more-hint muted' }, kps.length > 4 || arr(s.code).length ? 'full notes, code' : 'full notes')));
+        const more = h('details', { class: 'more' }, h('summary', null, h('span', null, 'Explain more'), h('span', { class: 'more-hint muted' }, kps.length > 3 || arr(s.code).length ? 'full notes, code' : 'full notes')));
         const moreBody = h('div', { class: 'more-body' });
         if (s.html) moreBody.appendChild(wrapTables(html('div', 'prose', s.html)));
-        if (kps.length > 4) moreBody.appendChild(h('div', { class: 'keypoints' }, h('p', { class: 'kp-label' }, 'Also remember'), h('ul', null, kps.slice(4).map(k => h('li', { html: String(k) })))));
+        if (kps.length > 3) moreBody.appendChild(h('div', { class: 'keypoints' }, h('p', { class: 'kp-label' }, 'Also remember'), h('ul', null, kps.slice(3).map(k => h('li', { html: String(k) })))));
         arr(s.code).forEach(cd => {
           if (!cd) return; const src = String(cd.src || '');
           moreBody.appendChild(h('div', { class: 'code' }, h('div', { class: 'code-head' }, h('span', { class: 'code-cap' }, cd.caption || 'R'), copyButton(() => src)), h('pre', null, h('code', { class: 'lang-r', html: highlightR(src) }))));
@@ -1007,8 +1301,8 @@
         if (moreBody.childNodes.length) { more.appendChild(moreBody); sec.appendChild(more); more.addEventListener('toggle', () => { if (more.open) sfx('open'); }); }
         const back = h('button', { type: 'button', class: 'sg-btn ghost step-back', disabled: si === 0 }, '← Back');
         const next = h('button', { type: 'button', class: 'sg-btn primary step-next' }, si === secs.length - 1 ? 'Practice →' : 'Next →');
-        back.addEventListener('click', () => go(si - 1, true)); next.addEventListener('click', () => go(si + 1, true));
-        sec.appendChild(h('div', { class: 'step-foot' }, got, h('span', { class: 'step-pager' }, back, next)));
+        back.addEventListener('click', () => go(si - 1, true)); next.addEventListener('click', () => { setDone(true, false); go(si + 1, true); });
+        sec.appendChild(h('div', { class: 'step-foot calm' }, doneNote, h('span', { class: 'step-pager' }, back, next)));
         if (si % 3 === 2) sec.appendChild(deco(PLANTS[(si / 3 | 0) % PLANTS.length], 'step-plant'));
       } catch (e) { console.error('[module] ' + m.id + '/' + s.id + ' render failed', e); sec.appendChild(errorBox('This step could not be drawn.', e)); }
       page.appendChild(sec); steps.push(sec);
@@ -1056,12 +1350,11 @@
       nextMod ? h('a', { class: 'pg next', href: '#m-' + nextMod.id }, h('span', { class: 'muted' }, 'Next stop'), h('span', null, nextMod.title)) : h('a', { class: 'pg next', href: '#progress' }, h('span', { class: 'muted' }, 'Finished the route'), h('span', null, 'See your progress'))));
     page.appendChild(endStep); steps.push(endStep);
     main.appendChild(page);
+    try { sectionNav(m, page); } catch (e) { console.error('[app] section sidebar failed', e); }
     enhanceFormulas(page);
 
     /* ---- step navigation (focus mode) + scrollspy (list mode) ---- */
     let cur = 0;
-    const allDots = dots.concat(endDot);
-    const markCur = i => allDots.forEach((d, j) => { d.classList.toggle('cur', j === i); if (j === i) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current'); });
     function go(i, user) {
       i = Math.max(0, Math.min(steps.length - 1, i));
       if (!page.classList.contains('focus')) { try { steps[i].scrollIntoView({ block: 'start', behavior: motion() && user ? 'smooth' : 'auto' }); } catch (e) {} markCur(i); return; }
@@ -1080,7 +1373,6 @@
         try { history.replaceState(null, '', '#m-' + m.id + (s ? '--' + s.id : '--x-quiz')); } catch (e) {}
         rememberLast({ mod: m.id, sec: s ? s.id : null });
       }
-      const ad = allDots[i]; if (ad && dotNav.scrollWidth > dotNav.clientWidth) { try { dotNav.scrollLeft = ad.offsetLeft - dotNav.clientWidth / 2; } catch (e) {} }
     }
     const indexOfSec = id => { if (!id) return -1; if (/^x-/.test(id)) return steps.length - 1; return secs.findIndex(s => s.id === id); };
     view.goSection = id => {
@@ -1113,7 +1405,7 @@
     if (typeof IntersectionObserver !== 'undefined') {
       const io = new IntersectionObserver(ents => {
         if (page.classList.contains('focus')) return;
-        ents.forEach(en => { if (en.isIntersecting) { const i = steps.indexOf(en.target); if (i >= 0) { cur = i; markCur(i); const ad = allDots[i]; if (ad && dotNav.scrollWidth > dotNav.clientWidth) { try { dotNav.scrollLeft = ad.offsetLeft - dotNav.clientWidth / 2; } catch (e) {} } } } });
+        ents.forEach(en => { if (en.isIntersecting) { const i = steps.indexOf(en.target); if (i >= 0) { cur = i; markCur(i); } } });
       }, { rootMargin: '-30% 0px -60% 0px' });
       steps.forEach(s => io.observe(s));
       onCleanup(() => io.disconnect());
@@ -1149,11 +1441,16 @@
 
   /* ================= QUIZ PAGE ================= */
   let pendingExam = null;
-  function renderQuiz() {
-    setTitle('Quiz');
+  /** subnav(label, [[route, text]], current) — a small segmented switch of links between sibling pages */
+  function subnav(label, items, cur) {
+    return h('nav', { class: 'seg seg-nav', 'aria-label': label }, items.map(([r, t]) => h('a', { href: '#' + r, class: 'seg-btn', 'aria-current': r === cur ? 'page' : null }, t)));
+  }
+  function renderQuiz(tab) {
+    const examTab = tab === 'exam';
+    setTitle(examTab ? 'Mock exam' : 'Quiz');
     const list = mods().filter(m => arr(m.quiz).length);
-    const page = h('div', { class: 'quiz-page' });
-    page.appendChild(h('h1', null, 'Quiz builder'));
+    const page = h('div', { class: 'quiz-page' + (examTab ? ' tab-exam' : ' tab-quiz') });
+    page.appendChild(h('div', { class: 'page-head' }, h('h1', null, 'Practice'), subnav('Practice mode', [['quiz', 'Quiz'], ['exam', 'Mock exam']], examTab ? 'exam' : 'quiz')));
     if (!list.length) { page.appendChild(h('p', { class: 'muted' }, 'No quiz questions loaded yet.')); main.appendChild(page); return; }
     const checks = list.map(m => { const c = h('input', { type: 'checkbox', value: m.id }); c.checked = !m.isExam; return { m, c }; });
     const countSel = h('select', { id: 'qb-count' }, ['10', '20', '40', 'all'].map(v => h('option', { value: v }, v === 'all' ? 'All' : v)));
@@ -1173,8 +1470,10 @@
         h('label', { class: 'pick', for: 'qb-missed' }, missedOnly, h('span', null, 'Only questions I missed before'))),
       h('div', { class: 'qb-row' }, h('button', { type: 'button', class: 'sg-btn primary', onclick: start }, 'Start quiz'), msg));
     page.appendChild(builder);
+    builder.hidden = examTab;
     const exams = mods().filter(m => m.isExam && arr(m.quiz).length);
-    if (exams.length) page.appendChild(h('section', { class: 'panel exam-panel' }, h('h2', null, 'Mock exam'),
+    if (examTab && !exams.length) page.appendChild(h('p', { class: 'muted' }, 'No mock exam is loaded yet.'));
+    if (exams.length) page.appendChild(h('section', { class: 'panel exam-panel', hidden: !examTab }, h('h2', null, 'Mock exam'),
       h('p', null, '90 minutes on the clock, no feedback until you submit. Then a full review with your score.'),
       h('div', { class: 'pick-row' }, exams.map(m => h('button', { type: 'button', class: 'sg-btn primary', onclick: () => startExam(m) }, 'Start mock exam: ' + (m.short || m.title) + ' (' + arr(m.quiz).length + ' questions)')))));
     page.appendChild(runBox);
@@ -1203,7 +1502,7 @@
       let left = 90 * 60; const clock = h('span', { class: 'clock', role: 'timer', 'aria-live': 'off' }, '90:00');
       const tbar = h('div', { class: 'exam-bar' }, h('span', null, 'Mock exam · ' + (m.short || m.title)), clock);
       runBox.append(tbar);
-      const ql = run = quizList(runBox, items, { mode: 'exam', showMod: false, onSubmit: () => { clearInterval(t); clock.textContent = 'Submitted'; }, onFinish: (r, pct) => { clearInterval(t); clock.textContent = 'Submitted'; recordScore(m.id, pct); runBox.appendChild(h('p', null, h('button', { type: 'button', class: 'sg-btn', onclick: () => { renderRoute(true); } }, 'Back to the quiz builder'))); } });
+      const ql = run = quizList(runBox, items, { mode: 'exam', showMod: false, onSubmit: () => { clearInterval(t); clock.textContent = 'Submitted'; }, onFinish: (r, pct) => { clearInterval(t); clock.textContent = 'Submitted'; recordScore(m.id, pct); runBox.appendChild(h('p', null, h('button', { type: 'button', class: 'sg-btn', onclick: () => { renderRoute(true); } }, 'Back to Practice'))); } });
       const tick = () => { left--; const mm = Math.max(0, Math.floor(left / 60)), ss = Math.max(0, left % 60); clock.textContent = String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0'); if (left <= 300) clock.classList.add('low'); if (left <= 0) { clearInterval(t); ql.finish(); } };
       const t = setInterval(tick, 1000);
       onCleanup(() => clearInterval(t));
@@ -1230,7 +1529,7 @@
     setTitle('Flashcards');
     filter = filter && modById(filter) ? filter : 'all';
     const page = h('div', { class: 'cards-page' });
-    page.appendChild(h('h1', null, 'Flashcards'));
+    page.appendChild(h('div', { class: 'page-head' }, h('h1', null, 'Flashcards'), subnav('Review', [['cards', 'Flashcards'], ['glossary', 'Glossary']], 'cards')));
     const sel = SG.select({ label: 'Deck', value: filter, options: [{ value: 'all', label: 'All modules' }].concat(mods().filter(m => arr(m.flashcards).length).map(m => ({ value: m.id, label: m.title }))), onChange: v => { location.hash = v === 'all' ? '#cards' : '#cards-' + v; } });
     const counts = h('p', { class: 'card-counts', 'aria-live': 'polite' });
     page.appendChild(h('div', { class: 'sg-controls cards-tools' }, sel, counts));
@@ -1315,7 +1614,7 @@
     const az = h('nav', { class: 'az', 'aria-label': 'Jump to letter' });
     const out = h('div', { class: 'gl-out' });
     const count = h('p', { class: 'muted', 'aria-live': 'polite' });
-    page.append(h('h1', null, 'Glossary'), h('label', { class: 'gl-lab', for: 'gl-q' }, h('span', null, 'Search ' + terms.length + ' terms'), q), count, az, out);
+    page.append(h('div', { class: 'page-head' }, h('h1', null, 'Glossary'), subnav('Review', [['cards', 'Flashcards'], ['glossary', 'Glossary']], 'glossary')), h('label', { class: 'gl-lab', for: 'gl-q' }, h('span', null, 'Search ' + terms.length + ' terms'), q), count, az, out);
     main.appendChild(page);
     const draw = () => {
       const needle = q.value.trim().toLowerCase();
@@ -1373,7 +1672,7 @@
     const confirmBox = h('div', { class: 'confirm', role: 'alertdialog', 'aria-labelledby': 'cf-h', hidden: true },
       h('p', { id: 'cf-h' }, h('b', null, 'Erase all progress?'), ' Sections read, quiz scores, missed-question history and flashcard boxes will be gone. Export first if unsure.'),
       h('div', { class: 'sg-controls' },
-        h('button', { type: 'button', class: 'sg-btn danger', onclick: () => { store = blank(); save(); applyLensAttr(); renderRoute(true); } }, 'Yes, erase everything'),
+        h('button', { type: 'button', class: 'sg-btn danger', onclick: resetProgress }, 'Yes, erase everything'),
         h('button', { type: 'button', class: 'sg-btn', onclick: () => { confirmBox.hidden = true; resetBtn.focus(); } }, 'Cancel')));
     const resetBtn = h('button', { type: 'button', class: 'sg-btn ghost', onclick: () => { confirmBox.hidden = false; confirmBox.querySelector('button').focus(); } }, 'Reset progress…');
     page.appendChild(h('section', { class: 'panel' }, h('h2', null, 'Start over'), resetBtn, confirmBox));
@@ -1389,33 +1688,113 @@
       arr(m.sections).forEach(s => { if (s && s.id) index.push({ kind: 'Section', title: s.title || s.id, sub: m.short || m.title, text: stripTags(s.html), href: '#m-' + m.id + '--' + s.id }); });
       arr(m.glossary).forEach(g => { if (g && g.term) index.push({ kind: 'Term', title: stripTags(g.term), sub: m.short || m.title, text: stripTags(g.def), href: '#m-' + m.id + '--x-terms' }); });
       arr(m.flashcards).forEach(c => { if (c) index.push({ kind: 'Card', title: stripTags(c.q), sub: m.short || m.title, text: stripTags(c.a), href: '#cards-' + m.id }); });
+      // labelled formula cards (parsed inertly from the section HTML)
+      arr(m.sections).forEach(s => {
+        if (!s || !s.id || !s.html || String(s.html).indexOf('data-label') < 0) return;
+        try {
+          const tpl = document.createElement('template'); tpl.innerHTML = String(s.html); const seen = new Set();
+          tpl.content.querySelectorAll('.formula[data-label]').forEach(f => {
+            const lab = (f.getAttribute('data-label') || '').trim(); if (!lab || seen.has(lab)) return; seen.add(lab);
+            index.push({ kind: 'Formula', title: lab, sub: (m.short || m.title) + ' › ' + (s.title || s.id), text: stripTags(f.innerHTML) + ' ' + (f.getAttribute('data-tex') || ''), href: '#m-' + m.id + '--' + s.id });
+          });
+        } catch (e) {}
+      });
     });
+    PAGES.forEach(([t, href]) => index.push({ kind: 'Page', title: t, text: '', href }));
   }
-  function doSearch() {
-    const qv = searchInput.value.trim().toLowerCase();
-    searchResults.textContent = '';
-    if (qv.length < 2) { searchResults.hidden = true; return; }
+  function resetProgress() { store = blank(); save(); applyLensAttr(); renderRoute(true); }
+  function searchIndex(qv) {
     if (!index) buildIndex();
-    const words = qv.split(/\s+/);
+    const words = qv.split(/\s+/).filter(Boolean);
     const scored = [];
     index.forEach(e => {
       const t = e.title.toLowerCase(), x = (e.text || '').toLowerCase();
       if (!words.every(w => t.includes(w) || x.includes(w))) return;
-      let sc = words.every(w => t.includes(w)) ? 10 : 1; if (t.startsWith(qv)) sc += 5; if (e.kind === 'Module') sc += 3; if (e.kind === 'Section' || e.kind === 'Term') sc += 2;
+      let sc = words.every(w => t.includes(w)) ? 10 : 1; if (t.startsWith(qv)) sc += 5; if (e.kind === 'Module' || e.kind === 'Page') sc += 3; if (e.kind === 'Section' || e.kind === 'Term' || e.kind === 'Formula') sc += 2;
       scored.push({ e, sc });
     });
-    scored.sort((a, b) => b.sc - a.sc);
-    const top = scored.slice(0, 30);
-    searchResults.hidden = false;
-    searchResults.appendChild(h('p', { class: 'sr-count' }, scored.length ? scored.length + ' results' + (scored.length > 30 ? ' (top 30 shown)' : '') : 'No results for “' + searchInput.value.trim() + '”'));
-    if (top.length) searchResults.appendChild(h('ul', null, top.map(({ e }) => h('li', null, h('a', { href: e.href, onclick: closeSearch }, h('span', { class: 'sr-kind' }, e.kind), h('span', { class: 'sr-title' }, e.title.length > 110 ? e.title.slice(0, 110) + '…' : e.title), e.sub ? h('span', { class: 'sr-sub' }, e.sub) : null)))));
+    return scored.sort((a, b) => b.sc - a.sc).map(x => x.e);
   }
-  function closeSearch() { searchResults.hidden = true; bar.classList.remove('search-open'); searchToggle.setAttribute('aria-expanded', 'false'); }
-  let st = null;
-  searchInput.addEventListener('input', () => { clearTimeout(st); st = setTimeout(doSearch, 120); });
-  searchInput.addEventListener('focus', () => { if (searchInput.value.trim().length >= 2) doSearch(); });
-  searchInput.addEventListener('keydown', e => { if (e.key === 'Escape') { searchInput.value = ''; closeSearch(); searchInput.blur(); } else if (e.key === 'Enter') { const a = searchResults.querySelector('a'); if (a) { a.click(); location.hash = a.getAttribute('href'); } } });
-  document.addEventListener('click', e => { if (!bar.contains(e.target)) searchResults.hidden = true; });
+
+  /* ---------- command palette: 🔍 button, Ctrl/⌘+K or "/" — modal, keyboard-navigable, focus trapped & restored ---------- */
+  const PAGES = [['Learn: course map', '#home'], ['Practice: mixed quiz', '#quiz'], ['Practice: mock exam', '#exam'], ['Review: flashcards', '#cards'], ['Review: glossary', '#glossary'], ['Progress', '#progress']];
+  const cmdInput = h('input', { type: 'text', class: 'cmdk-input', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'cmdk-list', 'aria-autocomplete': 'list', 'aria-label': 'Search the study guide', placeholder: 'Search modules, sections, terms, formulas…', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go' });
+  const cmdList = h('ul', { class: 'cmdk-list', id: 'cmdk-list', role: 'listbox', 'aria-label': 'Results' });
+  const cmdCount = h('p', { class: 'cmdk-count', 'aria-live': 'polite' });
+  const cmdEsc = h('button', { type: 'button', class: 'cmdk-esc', 'aria-label': 'Close search' }, 'Esc');
+  const kbh = k => h('kbd', null, k);
+  const cmdDialog = h('div', { class: 'cmdk-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Search' },
+    h('div', { class: 'cmdk-head' }, h('span', { class: 'cmdk-ico', 'aria-hidden': 'true' }, icon('search')), cmdInput, cmdEsc),
+    cmdCount, cmdList,
+    h('p', { class: 'cmdk-foot', 'aria-hidden': 'true' }, kbh('↑'), kbh('↓'), ' move ', kbh('Enter'), ' open ', kbh('Esc'), ' close'));
+  const cmdk = h('div', { class: 'cmdk', hidden: true }, h('div', { class: 'cmdk-backdrop', 'aria-hidden': 'true' }), cmdDialog);
+  document.body.appendChild(cmdk);
+  let cmdItems = [], cmdActive = -1, cmdPrevFocus = null, cmdT = null;
+  function cmdMark(i) {
+    if (!cmdItems.length) { cmdActive = -1; cmdInput.removeAttribute('aria-activedescendant'); return; }
+    cmdActive = (i + cmdItems.length) % cmdItems.length;
+    cmdItems.forEach((li, j) => li.setAttribute('aria-selected', String(j === cmdActive)));
+    const li = cmdItems[cmdActive]; cmdInput.setAttribute('aria-activedescendant', li.id);
+    try { const t = li.offsetTop, b = t + li.offsetHeight; if (t < cmdList.scrollTop) cmdList.scrollTop = t; else if (b > cmdList.scrollTop + cmdList.clientHeight) cmdList.scrollTop = b - cmdList.clientHeight; } catch (e) {}
+  }
+  function cmdGo(href) {
+    closePalette(false);
+    if (!href) return;
+    if (location.hash === href) renderRoute(false, href); else location.hash = href;
+  }
+  function cmdRender() {
+    const raw = cmdInput.value.trim(), qv = raw.toLowerCase();
+    let hits, total;
+    if (qv.length < 2) {
+      const last = store.last && modById(store.last.mod) ? store.last : null;
+      hits = (last ? [{ kind: 'Continue', title: last.label || 'Back to your last stop', href: '#' + last.hash }] : []).concat(PAGES.map(([t, href]) => ({ kind: 'Page', title: t, href })));
+      total = -1;
+    } else { const all = searchIndex(qv); total = all.length; hits = all.slice(0, 40); }
+    cmdList.textContent = '';
+    cmdItems = hits.map((e, i) => {
+      const li = h('li', { class: 'cmdk-opt', role: 'option', id: 'cmdk-o' + i, 'aria-selected': 'false', 'data-href': e.href },
+        h('span', { class: 'sr-kind' }, e.kind), h('span', { class: 'sr-title' }, e.title.length > 110 ? e.title.slice(0, 110) + '…' : e.title), e.sub ? h('span', { class: 'sr-sub' }, e.sub) : null);
+      li.addEventListener('click', () => cmdGo(e.href));
+      li.addEventListener('pointermove', () => { if (cmdActive !== i) cmdMark(i); });
+      cmdList.appendChild(li); return li;
+    });
+    cmdCount.textContent = total < 0 ? 'Jump to' : total ? total + (total === 1 ? ' result' : ' results') + (total > 40 ? ' (top 40 shown)' : '') : 'No results for “' + raw + '”';
+    cmdList.scrollTop = 0;
+    cmdMark(0);
+  }
+  function openPalette() {
+    if (!cmdk.hidden) { focusQuiet(cmdInput); return; }
+    closeSettings(false);
+    cmdPrevFocus = document.activeElement;
+    cmdk.hidden = false; root.classList.add('cmdk-open'); searchBtn.setAttribute('aria-expanded', 'true');
+    cmdRender();
+    focusQuiet(cmdInput); try { cmdInput.select(); } catch (e) {}
+  }
+  function closePalette(refocus) {
+    if (cmdk.hidden) return;
+    cmdk.hidden = true; root.classList.remove('cmdk-open'); searchBtn.setAttribute('aria-expanded', 'false');
+    if (refocus) focusQuiet(cmdPrevFocus && document.contains(cmdPrevFocus) && cmdPrevFocus !== document.body ? cmdPrevFocus : searchBtn);
+    cmdPrevFocus = null;
+  }
+  searchBtn.addEventListener('click', openPalette);
+  cmdEsc.addEventListener('click', () => closePalette(true));
+  cmdk.firstChild.addEventListener('click', () => closePalette(true));
+  cmdInput.addEventListener('input', () => { clearTimeout(cmdT); cmdT = setTimeout(cmdRender, 80); });
+  cmdDialog.addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); closePalette(true); }
+    else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); if (cmdT) { clearTimeout(cmdT); cmdT = null; cmdRender(); } cmdMark(cmdActive + (k === 'ArrowDown' ? 1 : -1)); }
+    else if (k === 'Enter' && e.target === cmdInput) { e.preventDefault(); if (cmdT) { clearTimeout(cmdT); cmdT = null; cmdRender(); } const li = cmdItems[cmdActive]; if (li) cmdGo(li.dataset.href); }
+    else if (k === 'Tab') trapTab(cmdDialog, e);
+  });
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); if (cmdk.hidden) openPalette(); else closePalette(true); return; }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && cmdk.hidden) {
+      const t = e.target, tag = t && t.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+      e.preventDefault(); openPalette();
+    }
+  });
 
   /* ================= ROUTER ================= */
   function parse(hash) {
@@ -1423,7 +1802,10 @@
     try { raw = decodeURIComponent(String(hash != null ? hash : (location.hash || '')).replace(/^#/, '')) || 'home'; } catch (e) { raw = 'home'; }
     if (raw.startsWith('m-')) { const rest = raw.slice(2); const i = rest.indexOf('--'); return { name: 'module', mod: i < 0 ? rest : rest.slice(0, i), sec: i < 0 ? null : rest.slice(i + 2) }; }
     if (raw.startsWith('cards-')) return { name: 'cards', filter: raw.slice(6) };
-    if (['home', 'quiz', 'cards', 'glossary', 'progress'].includes(raw)) return { name: raw };
+    if (raw === 'exam' || raw === 'mock' || raw === 'practice') return { name: 'quiz', tab: raw === 'practice' ? 'quiz' : 'exam' };
+    if (raw === 'learn' || raw === 'map') return { name: 'home' };
+    if (raw === 'review' || raw === 'flashcards') return { name: 'cards' };
+    if (['home', 'quiz', 'cards', 'glossary', 'progress'].includes(raw)) return { name: raw, tab: raw };
     return { name: 'home' };
   }
   function renderRoute(force, hash) {
@@ -1433,13 +1815,14 @@
     if (formulaIO) { formulaIO.disconnect(); formulaIO = null; }
     main.textContent = '';
     view.name = r.name; view.mod = r.mod || null;
-    navLinks.forEach(a => { if (a.dataset.r === r.name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    navLinks.forEach(a => { if (a.dataset.r === NAV_OF[r.name]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    closePalette(false); closeSettings(false);
     try {
       if (r.name === 'module') {
         const m = modById(r.mod);
         if (!m) { setTitle('Not found'); main.appendChild(h('div', { class: 'panel' }, h('h1', null, 'That stop is not here'), h('p', null, 'The module “', r.mod, '” is not loaded. ', h('a', { href: '#home' }, 'Back to the map'), '.'))); }
         else { renderModule(m, r.sec); rememberLast(r); }
-      } else if (r.name === 'quiz') renderQuiz();
+      } else if (r.name === 'quiz') renderQuiz(r.tab);
       else if (r.name === 'cards') renderCards(r.filter);
       else if (r.name === 'glossary') renderGlossary();
       else if (r.name === 'progress') renderProgress();
@@ -1471,8 +1854,8 @@
     save();
   }
   window.addEventListener('hashchange', routeWithTransition);
-  mascot(M => M.mount(document.body));
-  welcomeTour();
+  mascot(M => { M.mount(document.body); if (mascotOff) M.hide(); });
+  if (!mascotOff) welcomeTour();
   renderRoute(true);
 
   // test hook (read-only info + route helper; not part of the module contract)

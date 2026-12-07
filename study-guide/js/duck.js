@@ -34,6 +34,7 @@
     try { raw = decodeURIComponent(String(location.hash || '').replace(/^#/, '')) || 'home'; } catch (e) { raw = 'home'; }
     if (raw.startsWith('m-')) { const rest = raw.slice(2); const i = rest.indexOf('--'); return { name: 'module', mod: i < 0 ? rest : rest.slice(0, i) }; }
     if (raw.startsWith('cards')) return { name: 'cards' };
+    if (raw === 'exam' || raw === 'mock' || raw === 'practice') return { name: 'quiz' };
     if (['home', 'quiz', 'glossary', 'progress'].includes(raw)) return { name: raw };
     return { name: 'home' };
   }
@@ -53,17 +54,19 @@
     }
     return false;
   }
-  function shooed() { try { return sessionStorage.getItem(KEY) === 'off'; } catch (e) { return false; } }
+  // 'sg.duck.off' (localStorage) = turned off in Settings, persists; 'sg.duck' (sessionStorage) = shooed for this tab
+  function turnedOff() { try { return localStorage.getItem(KEY + '.off') === '1'; } catch (e) { return false; } }
+  function shooed() { if (turnedOff()) return true; try { return sessionStorage.getItem(KEY) === 'off'; } catch (e) { return false; } }
   const mq = q => { try { return window.matchMedia ? window.matchMedia(q) : null; } catch (e) { return null; } };
   const rm = mq('(prefers-reduced-motion: reduce)');
   const reduced = () => !!(rm && rm.matches);
 
   /* ---------------- CSS ---------------- */
   const CSS = `
-.sg-duck{--dk-w:80px;position:fixed;left:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:55;width:var(--dk-w);
+.sg-duck{--dk-w:80px;position:fixed;left:0;bottom:calc(10px + var(--sg-bottom-bar,0px) + env(safe-area-inset-bottom,0px));z-index:55;width:var(--dk-w);
   height:calc(var(--dk-w)*0.84);pointer-events:none;transform:translate3d(-120px,0,0);will-change:transform;contain:layout style}
 .sg-duck[hidden]{display:none}
-@media (max-width:480px){.sg-duck{--dk-w:52px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:480px){.sg-duck{--dk-w:52px;bottom:calc(8px + var(--sg-bottom-bar,0px) + env(safe-area-inset-bottom,0px))}}
 .sg-duck .dk-btn{pointer-events:auto;display:block;width:100%;height:100%;padding:0;margin:0;border:0;background:none;cursor:pointer;
   border-radius:40%;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .sg-duck .dk-btn:focus-visible{outline:2px solid var(--accent,#e0115f);outline-offset:3px}
@@ -342,6 +345,7 @@
 
   function init() {
     window.addEventListener('hashchange', update);
+    document.addEventListener('sg:duck', update);   // Settings: duck on/off
     try { new MutationObserver(update).observe(document.body, { childList: true, attributes: true, attributeFilter: ['hidden', 'style'], subtree: false }); } catch (e) {}
     // app.js's confirm box lives deeper; recheck cheaply on clicks that might open/close it
     document.addEventListener('click', () => setTimeout(update, 0), true);

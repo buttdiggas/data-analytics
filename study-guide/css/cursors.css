@@ -1,0 +1,79 @@
+/* cursors.css — one place for pointer feedback. Loaded LAST so it can settle conflicts.
+   Rules: pointer = it does something on click; grab/grabbing = you can drag it; ew-/ns-resize = drag along one axis;
+   crosshair = click/drag places a value on a plot; help = hover/focus explains; text = type here;
+   not-allowed = disabled; progress = busy but still usable. Plain text keeps the default arrow.
+   js/cursors.js adds html.sg-drag (+ -ew / -ns) while a drag is in progress, and orients one-axis handles.
+   Touch-only devices never show cursors, so nothing here changes them. */
+
+/* ---------- pointer: things that act on click ---------- */
+:where(a[href], button, summary, select, label[for], [role="button"], [role="tab"], [role="link"], [role="menuitem"],
+  [role="option"], [role="switch"], [role="checkbox"], [role="radio"], [aria-pressed], [aria-expanded][tabindex],
+  input[type="checkbox"], input[type="radio"], input[type="color"], input[type="file"], input[type="submit"],
+  input[type="button"], input[type="reset"]) { cursor: pointer; }
+/* app components (most already declare pointer; listed so skins and redesigns keep it) */
+:where(.chip, .tab, .seg-btn, .skin-btn, .look-tile, .lens-opt, .lens-trigger, .station, .sec-link, .dot, .pg,
+  .cmdk-opt, .opt, .pick, .switch, .flash, .gl-mod, .az a, .icon-btn, .sound-btn, .win-close, .cont-link, .continue-cta,
+  .more > summary, .goals > summary, .all-goals > summary) { cursor: pointer; }
+/* the duck and Clippy (their own CSS also sets this; keep it if a skin restyles them) */
+.sg-duck .dk-btn, .sg-duck .dk-x, .sg-mascot .sgm-dot, .sg-mascot .sgm-min, .sg-mascot .sgm-bubble { cursor: pointer; }
+/* the speech bubble's text can be selected/read: arrow over a link-free text block is fine, buttons stay pointer */
+.sg-mascot .sgm-btns button { cursor: pointer; }
+/* SVG marks with a click handler: modules mark them with inline cursor:pointer; keyboard-reachable SVG controls too */
+svg :where([role="button"], [tabindex]:not([tabindex="-1"]), a) { cursor: pointer; }
+
+/* ---------- grab / grabbing: draggable things ---------- */
+:where([draggable="true"], [data-drag], .drag, .drag-handle, .handle) { cursor: grab; }
+svg [data-out] { cursor: grab; }                       /* L1 vs L2: movable outlier point */
+svg [data-res] { cursor: ew-resize; }                   /* loss shapes: residual handle moves on x only */
+svg [data-axis="x"], svg .sg-ax-x { cursor: ew-resize; } /* one-axis handles (set by js/cursors.js on threshold lines) */
+svg [data-axis="y"], svg .sg-ax-y { cursor: ns-resize; }
+:where([draggable="true"], [data-drag], .drag, .drag-handle, .handle):active,
+svg [data-out]:active { cursor: grabbing; }
+
+/* range sliders: track = click to jump, thumb = grab, pressed = grabbing */
+input[type="range"] { cursor: pointer; }
+input[type="range"]::-webkit-slider-thumb { cursor: grab; }
+input[type="range"]::-moz-range-thumb { cursor: grab; }
+input[type="range"]:active, input[type="range"]:active::-webkit-slider-thumb, input[type="range"]:active::-moz-range-thumb { cursor: grabbing; }
+
+/* while js/cursors.js reports a drag: hold the cursor everywhere so it never flickers off a thin handle */
+html.sg-drag, html.sg-drag * { cursor: grabbing !important; }
+html.sg-drag-ew, html.sg-drag-ew * { cursor: ew-resize !important; }
+html.sg-drag-ns, html.sg-drag-ns * { cursor: ns-resize !important; }
+html.sg-drag, html.sg-drag-ew, html.sg-drag-ns { user-select: none; -webkit-user-select: none; }
+
+/* ---------- crosshair: click/drag on the plot places a value ---------- */
+.fig > svg[aria-label="k nearest neighbour classifier" i],
+.fig > svg[aria-label="Split finder" i],
+.fig > svg[data-place], .fig > svg[data-crosshair], [data-crosshair] { cursor: crosshair; }
+
+/* ---------- help: hover or focus explains ---------- */
+abbr[title], dfn, dfn[title], [data-def], [data-tip], .term, .gl-term, .strikes[title], .kbd-hint[title] { cursor: help; }
+abbr[title] { text-decoration: underline dotted; text-underline-offset: 2px; }
+
+/* ---------- text: type here ---------- */
+textarea, [contenteditable=""], [contenteditable="true"], .rlab-ta, .rlab-in input, .rlab-in textarea, .num-in,
+input:not([type]), input:is([type="text"], [type="search"], [type="number"], [type="email"], [type="url"], [type="password"], [type="tel"]) { cursor: text; }
+
+/* ---------- zoom-in: figures that open bigger ---------- */
+:where(img[data-full], img[data-zoom], .zoomable, [data-zoom], a[data-lightbox]) { cursor: zoom-in; }
+:where(.zoomed, [data-zoomed="true"]) { cursor: zoom-out; }
+
+/* ---------- progress: busy but still usable (R Lab while webR starts) ---------- */
+:is(.rlab, .rlab-pane, .rlab-badge, .rlab-tb):is([aria-busy="true"], .is-loading, .loading, .busy, [data-state="loading"]),
+[aria-busy="true"] { cursor: progress; }
+:is([aria-busy="true"], .rlab.is-loading, .rlab.loading) :is(textarea, .rlab-ta, input:not([type="range"])) { cursor: text; }
+html.sg-wait, html.sg-wait * { cursor: wait !important; }
+
+/* ---------- not-allowed / spent: disabled controls win over everything above ---------- */
+:is(button, input, select, textarea, fieldset, option, optgroup):disabled,
+[disabled], [aria-disabled="true"], .is-disabled, .disabled,
+:is(button, input, select, textarea):disabled::-webkit-slider-thumb,
+fieldset:disabled * { cursor: not-allowed !important; }
+/* a used-up strike (the undo budget is spent) */
+.strike.used { cursor: not-allowed; }
+/* an answered quiz option: no longer a choice, so no hand and no "forbidden" sign either */
+.opt:has(input:disabled), .pick:has(input:disabled) { cursor: default; }
+.opt:has(input:disabled) input, .pick:has(input:disabled) input { cursor: default !important; }
+/* a disabled switch row reads as unavailable */
+.switch:has(input:disabled), label:has(> input[type="range"]:disabled) { cursor: not-allowed; }

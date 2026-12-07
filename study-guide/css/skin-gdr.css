@@ -95,14 +95,10 @@
 :root[data-skin=gdr] .bar { padding-bottom: 15px; }
 :root[data-skin=gdr] .bar .read-prog { bottom: 0; height: 3px; }
 :root[data-skin=gdr] .bar .read-prog span { background: #f2ece0; }
-@media (max-width: 1279px) {
-  :root[data-skin=gdr] .bar { padding-bottom: 6px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='20'%3E%3Crect x='.5' y='.5' width='27' height='19' fill='none' stroke='%23f6ecd8' stroke-opacity='.07'/%3E%3Crect x='7' y='5' width='14' height='9' fill='%23f6ecd8' fill-opacity='.06'/%3E%3C/svg%3E"); background-size: 28px 20px; background-repeat: repeat; }
-  :root[data-skin=gdr] .nav-narrow { padding-bottom: 15px; }
-  :root[data-skin=gdr] .bar .read-prog { bottom: -1px; }
-}
+/* the narrow second nav row is gone (v6 shell): the bar keeps its stripe at every width; phones get a bottom tab bar */
+:root[data-skin=gdr] .tabbar { border-top: 0; background-image: linear-gradient(to bottom, #7a5a44 0 2px, #c2a35a 2px 4px, #b9773f 4px 6px, transparent 6px); }
 :root[data-skin=gdr] .nav-wide a[aria-current=page], :root[data-skin=gdr] .nav-narrow a[aria-current=page] { box-shadow: inset 0 -3px 0 #c98a57; }
 :root[data-skin=gdr] .dots { top: calc(var(--bar-h) + 12px); }
-@media (max-width: 1279px) { :root[data-skin=gdr] .dots { top: var(--bar-h); } }
 
 /* ---------- surfaces ---------- */
 :root[data-skin=gdr] .sg-btn { border-color: var(--win-border); border-radius: 6px; }

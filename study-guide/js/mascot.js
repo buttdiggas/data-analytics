@@ -90,9 +90,9 @@
 
   const CSS = `
 .sg-mascot{--sgm-size:72px;--sgm-accent:var(--accent,#e0115f);--sgm-line:#1a1a1a;position:fixed;z-index:900;
-  right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
+  right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + var(--sg-bottom-bar,0px) + env(safe-area-inset-bottom,0px));
   width:var(--sgm-size);height:var(--sgm-size);pointer-events:none;font:inherit}
-@media (max-width:600px){.sg-mascot{--sgm-size:56px;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:600px){.sg-mascot{--sgm-size:56px;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(10px + var(--sg-bottom-bar,0px) + env(safe-area-inset-bottom,0px))}}
 .sg-mascot[hidden]{display:none}
 .sg-mascot .sgm-dot{pointer-events:auto;position:absolute;inset:0;width:100%;height:100%;min-width:44px;min-height:44px;padding:0;margin:0;border:0;
   background:none;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent}
@@ -210,9 +210,11 @@
     moto: ['#eef1f4', '#6b7280', '#c3c9d1', '#2f343b'],
     // skins override the lens tint: GDR = 70s orange/brown enamel, DDR = neon arcade wire
     gdr: ['#ffcf8a', '#d9731c', '#b8662a', '#6b3a17'],
-    ddr: ['#ff9ad1', '#ff3da5', '#22e5ff', '#b794ff']
+    ddr: ['#ff9ad1', '#ff3da5', '#22e5ff', '#b794ff'],
+    // Minimal: neutral graphite wire
+    min: ['#d4d7dd', '#5b616b', '#a3a8b1', '#2b2f36']
   };
-  const SKINS = ['gdr', 'ddr'];
+  const SKINS = ['gdr', 'ddr', 'min'];
 
   // ---- state ----
   let root = null, dotBtn = null, minBtn = null, bubble = null, bubbleText = null, bubbleBtns = null, live = null;
@@ -323,7 +325,7 @@
     const costumeGroup = buildCostumes();
     // the neckerchief should sit behind the face but over the wire; helmet/goggles/toque over everything: keep order simple.
     return s('svg', { class: 'sgm-svg', viewBox: '0 0 100 100', 'aria-hidden': 'true', focusable: 'false' }, [
-      s('defs', {}, ['plain', 'food', 'football', 'moto', 'gdr', 'ddr'].map(k => grad('sgm-wire-' + k, WIRE[k]))),
+      s('defs', {}, ['plain', 'food', 'football', 'moto', 'gdr', 'ddr', 'min'].map(k => grad('sgm-wire-' + k, WIRE[k]))),
       s('ellipse', { class: 'sgm-shadow', cx: 50, cy: 97, rx: 34, ry: 2.6, fill: '#000', opacity: '.12' }),
       s('g', { class: 'sgm-paper' }, [
         s('path', { d: 'M16 96 L84 96 L78 76 L22 76 Z', class: 'sgm-white', 'stroke-width': '1.8' }),
@@ -518,7 +520,9 @@
     bubble.classList.add('on');
     const plain = bubbleText.textContent || '';
     const base = msg.duration > 0 ? msg.duration : Math.min(11000, 4200 + plain.length * 45);
-    const dur = bubbleBtns.childNodes.length ? Math.max(base, 12000) : base;
+    let dur = bubbleBtns.childNodes.length ? Math.max(base, 12000) : base;
+    // lesson pages stay calm: no lingering bubble, every message fades within a few seconds
+    try { if (!bubbleBtns.childNodes.length && document.querySelector('.module.lesson')) dur = Math.min(dur, 5000); } catch (e) {}
     const done = () => { hideTimer = setTimeout(() => { clearSpeech(); if (queue.length) setTimeout(playNext, 250); }, dur); };
     if (reduced()) { done(); return; }
     // typewriter: blank text nodes then reveal char-by-char

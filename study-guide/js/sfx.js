@@ -21,7 +21,7 @@
   let ctxFallback = null;
 
   const nowMs = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-  const skin = () => { try { return document.documentElement.dataset.skin === 'ddr' ? 'ddr' : 'gdr'; } catch (e) { return 'gdr'; } };
+  const skin = () => { try { const s = document.documentElement.dataset.skin; return s === 'ddr' || s === 'min' ? s : 'gdr'; } catch (e) { return 'gdr'; } };
   const hidden = () => { try { return document.hidden || document.visibilityState === 'hidden'; } catch (e) { return false; } };
   const inGesture = () => { try { const ua = navigator.userActivation; return ua ? !!ua.isActive : true; } catch (e) { return true; } };
   const volDb = () => vol <= 0.001 ? -Infinity : BASE_DB + 20 * Math.log10(vol);
@@ -40,6 +40,8 @@
     k.valve = poly({ oscillator: { type: 'triangle' }, envelope: { attack: 0.012, decay: 0.15, sustain: 0.35, release: 0.25 } }, lp(1800), -4);
     // DDR: bright (but filtered) square blips
     k.blip = poly({ oscillator: { type: 'square' }, envelope: { attack: 0.003, decay: 0.08, sustain: 0.25, release: 0.08 } }, lp(3800), -14);
+    // Minimal: soft sine ticks, quiet and short
+    k.soft = poly({ oscillator: { type: 'sine' }, envelope: { attack: 0.004, decay: 0.09, sustain: 0.12, release: 0.12 } }, lp(2600), -12);
     // DDR pad swell
     k.pad = poly({ oscillator: { type: 'fattriangle', count: 3, spread: 18 }, envelope: { attack: 0.22, decay: 0.1, sustain: 0.8, release: 0.3 } }, lp(1400), -10);
     // 50 Hz mains hum (+100 Hz partial)
@@ -68,7 +70,7 @@
 
   /* trig(k, inst, time, ...args) — mono instruments need strictly increasing start times */
   function trig(k, key, t, fn) {
-    const mono = key !== 'valve' && key !== 'blip' && key !== 'pad' && key !== 'hum';
+    const mono = key !== 'valve' && key !== 'blip' && key !== 'pad' && key !== 'hum' && key !== 'soft';
     if (mono) { t = Math.max(t, (k.last[key] || 0) + 0.006); k.last[key] = t; }
     try { fn(k[key], t); } catch (e) { /* ignore scheduling glitches */ }
   }
@@ -113,6 +115,20 @@
       open: seq(tar('blip', 'C5', 0.04, 0, 0.55), tar('blip', 'G5', 0.06, 0.05, 0.55)),
       hum: tar('pad', ['C4', 'E4', 'G4'], 0.25, 0, 0.6),
       spark: seq(noise('clack', 0.02, 0, 0.6), tar('blip', 'C6', 0.02, 0.01, 0.35), tar('blip', 'G6', 0.02, 0.04, 0.25)),
+    },
+    // Minimal: gentle sine ticks, no hum / crackle (no flicker in this skin)
+    min: {
+      click: tar('soft', 'E6', 0.03, 0, 0.35),
+      toggle: seq(tar('soft', 'B5', 0.03, 0, 0.3), tar('soft', 'E6', 0.035, 0.045, 0.3)),
+      correct: seq(tar('soft', 'G5', 0.08, 0, 0.45), tar('soft', 'D6', 0.16, 0.08, 0.45)),
+      wrong: seq(tar('soft', 'D4', 0.12, 0, 0.45), tar('soft', 'A3', 0.18, 0.1, 0.4)),
+      perfect: seq(tar('soft', 'C5', 0.1, 0, 0.45), tar('soft', 'E5', 0.1, 0.1, 0.45), tar('soft', 'G5', 0.1, 0.2, 0.45), tar('soft', ['C5', 'G5', 'C6'], 0.5, 0.32, 0.4)),
+      next: tar('soft', 'A5', 0.04, 0, 0.3),
+      type: tar('soft', 'C6', 0.02, 0, 0.2),
+      flip: seq(noise('swish', 0.07, 0, 0.35), tar('soft', 'G5', 0.04, 0.05, 0.25)),
+      open: seq(tar('soft', 'D5', 0.05, 0, 0.3), tar('soft', 'A5', 0.08, 0.05, 0.3)),
+      hum: tar('soft', 'A3', 0.1, 0, 0.1),
+      spark: tar('soft', 'B6', 0.03, 0, 0.25),
     },
   };
 

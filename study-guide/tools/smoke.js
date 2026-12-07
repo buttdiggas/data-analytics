@@ -97,12 +97,26 @@ async function main() {
   check($('svg.journey'), 'journey map svg rendered');
   check($$('svg.journey .station').length === mods.length, 'one station per module (' + $$('svg.journey .station').length + '/' + mods.length + ')');
   check($('.review'), "today's review panel");
+  // ---- shell: 4-destination nav, bottom tab bar, Continue CTA, one-time lens picker
+  check($$('.bar .nav-wide a').length === 4, 'header nav has 4 destinations');
+  check($$('.tabbar a').length === 4, 'bottom tab bar has 4 destinations');
+  check($('.continue-cta'), 'home Continue/Start button');
+  check($('.lens-ask .lens-tile'), 'one-time lens picker on home (no sg.lens yet)');
+  check($$('.bar-tools > *').length + $$('.bar .nav-wide a').length <= 8, 'header stays compact');
+  // ---- settings popover: open, Esc closes and restores focus to the gear
+  { const g = $('.gear-btn'); if (check(g, 'settings button')) { g.click(); check(!$('#sg-settings').hidden && g.getAttribute('aria-expanded') === 'true', 'settings open');
+    check($$('#sg-settings .lens-btn[data-l]').length === 4, 'lens options in settings'); check($$('#sg-settings .seg-btn[data-v]').length >= 6, 'look + theme options');
+    $('#sg-settings').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); check($('#sg-settings').hidden && document.activeElement === g, 'settings Esc closes + refocuses'); } }
+  // ---- skins: all three apply and persist
+  { const g = $('.gear-btn'); g.click(); for (const k of ['min', 'ddr', 'gdr']) { const b = $('#sg-settings .seg-btn[data-v="' + k + '"]'); if (b) b.click(); check(document.documentElement.getAttribute('data-skin') === k && SG.skin() === k, 'skin ' + k); } g.click(); }
 
   // ---- each module + section deep link
   for (const m of mods) {
     const before = problems.length, vb = SG.app ? SG.app.stats.vizMounted : 0, eb = SG.app ? SG.app.stats.vizErrors : 0;
     await go('m-' + m.id, 60);
     check($('main h1'), 'module heading for ' + m.id);
+    check($$('.sec-side .sec-link').length === (m.sections || []).filter(s => s && s.id).length + 1, 'section sidebar lists every section of ' + m.id);
+    check($('.sec-btn') && !$('.sec-btn').hidden && $('#sec-sheet'), 'Sections button + sheet on ' + m.id);
     const secs = Array.isArray(m.sections) ? m.sections.filter(s => s && s.id) : [];
     sectionCount += secs.length;
     for (const s of secs) {
@@ -118,7 +132,7 @@ async function main() {
   if (lensTarget) {
     await go('m-' + lensTarget.id, 60);
     const firstMount = $('.viz-mount'); const firstChild = firstMount && firstMount.firstElementChild;
-    for (const l of ['plain', 'football', 'food']) { const b = $('.lens-btn[data-l="' + l + '"]'); if (b) b.click(); check(document.documentElement.getAttribute('data-lens') === l, 'lens attr ' + l); }
+    for (const l of ['plain', 'football', 'food', 'moto']) { const b = $('#sg-settings .lens-btn[data-l="' + l + '"]'); check(b, 'lens option ' + l); if (b) b.click(); check(document.documentElement.getAttribute('data-lens') === l, 'lens attr ' + l); }
     await sleep(20);
     check($('.viz-mount') === firstMount && firstMount.firstElementChild === firstChild, 'viz not remounted after lens change');
   }
@@ -164,7 +178,10 @@ async function main() {
   // missed-only filter
   await go('home', 5); await go('quiz', 20);
   { const mo = $('#qb-missed'); if (mo) { mo.checked = true; const sb = $$('.builder button').find(b => /Start quiz/.test(b.textContent)); sb.click(); await sleep(10); } }
-  // ---- mock exam
+  // ---- mock exam (Practice › Mock exam tab; old #quiz still resolves)
+  await go('exam', 30);
+  check($('.seg-nav a[aria-current=page][href="#exam"]') && $('.builder').hidden && !$('.exam-panel').hidden, 'Practice: Mock exam tab');
+  check($('.nav-wide a[aria-current=page]') && $('.nav-wide a[aria-current=page]').dataset.r === 'quiz', 'Practice nav active on #exam');
   const examBtn = $$('.exam-panel button')[0];
   let examResult = 'no exam module';
   if (examBtn) {
@@ -198,10 +215,29 @@ async function main() {
   { const ex = $$('.prog-page button').find(b => b.textContent === 'Export'); if (ex) { ex.click(); check($('#pg-json').value.startsWith('{'), 'export JSON'); } }
   { const rb = $$('.prog-page button').find(b => /Reset/.test(b.textContent)); if (rb) { rb.click(); check(!$('.confirm').hidden, 'confirm dialog shown'); $$('.confirm button')[0].click(); await sleep(10); check(Object.keys(SG.app.store().quiz).length === 0, 'progress reset'); } }
 
-  // ---- global search
+  // ---- glossary reachable from Review
+  await go('cards', 10); check($('.seg-nav a[href="#glossary"]'), 'Review links to the glossary');
+  // ---- command palette: button, Ctrl+K, typing, formulas, Enter navigates, Esc restores focus
   await go('home', 10);
-  const si = $('.search-input'); let searchHits = 0;
-  if (si) { si.value = 'the'; si.dispatchEvent(new window.Event('input')); await sleep(200); searchHits = $$('.search-results li').length; }
+  let searchHits = 0, formulaHits = 0;
+  { const sb = $('.search-btn');
+    if (check(sb, 'search button')) {
+      sb.focus(); sb.click(); const inp = $('.cmdk-input');
+      check(!$('.cmdk').hidden && document.activeElement === inp, 'palette open + input focused');
+      check($$('.cmdk-opt').length >= 6, 'palette shows pages when empty');
+      inp.value = 'the'; inp.dispatchEvent(new window.Event('input')); await sleep(200); searchHits = $$('.cmdk-opt').length;
+      inp.value = 'rate'; inp.dispatchEvent(new window.Event('input')); await sleep(150); formulaHits = $$('.cmdk-opt .sr-kind').filter(k => k.textContent === 'Formula').length;
+      inp.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      check($('.cmdk-opt[aria-selected=true]') && inp.getAttribute('aria-activedescendant'), 'arrow keys move the active result');
+      inp.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      check($('.cmdk').hidden && document.activeElement === sb, 'Esc closes palette + restores focus');
+      document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+      check(!$('.cmdk').hidden, 'Ctrl+K opens palette');
+      inp.value = 'gini'; inp.dispatchEvent(new window.Event('input')); await sleep(150);
+      const want = $('.cmdk-opt[aria-selected=true]'); const href = want && want.dataset.href;
+      inp.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(60);
+      check($('.cmdk').hidden && href && window.location.hash === href, 'Enter navigates to the active result');
+    } }
 
   // ---- copy button
   await go('m-' + (mods.find(m => Array.isArray(m.sections) && m.sections.some(s => s && Array.isArray(s.code) && s.code.length)) || mods[0] || { id: 'x' }).id, 30);
@@ -212,7 +248,7 @@ async function main() {
   // ---- report
   const st = SG.app ? SG.app.stats : { vizMounted: 0, vizErrors: 0 };
   console.log('\nModules: ' + mods.length + '   Sections: ' + sectionCount + '   Viz mounted: ' + st.vizMounted + '   Viz mount errors: ' + st.vizErrors);
-  console.log('Glossary terms: ' + glossCount + '   Search hits for "the": ' + searchHits);
+  console.log('Glossary terms: ' + glossCount + '   Search hits for "the": ' + searchHits + '   Formula hits for "rate": ' + formulaHits);
   console.log('Per module:'); perModule.forEach(p => console.log('  ' + p.id.padEnd(24) + ' sections ' + String(p.sections).padStart(2) + '  viz ' + String(p.viz).padStart(2) + '  vizErr ' + p.vizErr + '  problems ' + p.problems));
   console.log('Quiz types:'); Object.entries(typeResults).forEach(([k, v]) => console.log('  ' + k.padEnd(6) + v));
   console.log('Mock exam: ' + examResult);
