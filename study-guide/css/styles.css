@@ -1236,7 +1236,8 @@ body { background-image: var(--page-pattern); }
 .viz svg text[font-size="8"], .viz svg text[font-size="9"], .viz svg text[font-size="10"], .viz svg text[font-size="11"] { font-size: 11.5px; }
 /* measure: prose lines stay around 65–72 characters even where the column is wider */
 .tldr, .kp, .lede, .mod-intro .bi-text, .mod-intro .goals, .an-body, .q-text, .q-fb,
-.prose > p, .prose > ul, .prose > ol, .prose > .note, .prose > .trap, .more-body > p, .more-body > ul, .more-body > ol { max-width: 70ch; }
+.prose > p, .prose > ul, .prose > ol, .prose > .note, .prose > .trap, .more-body > p, .more-body > ul, .more-body > ol { max-width: var(--measure, 62ch); }
+.note::before, .trap::before { font-size: .875rem; }
 /* air */
 .tldr { margin-bottom: 22px; }
 .kp { gap: 12px; margin-bottom: 14px; }
@@ -1253,3 +1254,4 @@ body { background-image: var(--page-pattern); }
 :not(pre) > code { overflow-wrap: break-word; }
 /* d3 axis ticks default to 10px */
 .viz svg .tick text { font-size: 12px; }
+.lb-lab, .gl-mod, .rate kbd, .keys-help kbd { font-size: .875rem; }

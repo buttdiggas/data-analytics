@@ -181,3 +181,6 @@
   background-image: linear-gradient(transparent 27px, light-dark(rgba(61, 106, 102, .10), rgba(127, 181, 174, .08)) 27px 28px); background-size: 100% 28px; }
 :root[data-skin=gdr] .formula-card .formula { background: none; border: 0; }
 :root[data-skin=gdr] .formula-label { font-family: var(--font-label); color: var(--c1); }
+
+/* v5: Barlow is narrow, so a shorter measure keeps lines near 70 characters */
+:root[data-skin=gdr] { --measure: 58ch; }

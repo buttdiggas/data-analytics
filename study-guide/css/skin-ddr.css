@@ -357,3 +357,6 @@
 :root[data-skin="ddr"] .formula-card { border-color: var(--line); box-shadow: var(--ddr-glow); }
 :root[data-skin="ddr"][data-theme="light"] .formula-card { box-shadow: none; }
 :root[data-skin="ddr"] .formula-label { color: var(--arrow-d); }
+
+/* v5: measure tuned for Inter (about 70 characters per line) */
+:root[data-skin="ddr"] { --measure: 60ch; }
