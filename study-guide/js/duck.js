@@ -313,9 +313,10 @@
     root.hidden = false;
     root.style.transition = 'none';
     if (reduced()) { x = idleX(); place(); face(false); busy = false; return; }
-    x = -W() - 30; face(false); place();
+    // enter from just off-screen at a brisk waddle (~1s), so it isn't caught half off the left edge for long
+    x = -W() - 4; face(false); place();
     void root.offsetWidth;
-    walkTo(idleX(), () => { busy = false; fx('wiggle', 1000); startIdle(); });
+    walkTo(idleX(), () => { busy = false; fx('wiggle', 1000); startIdle(); }, 90);
   }
   function leave(walkOff) {
     if (!present || !root) return;

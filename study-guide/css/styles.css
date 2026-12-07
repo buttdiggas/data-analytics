@@ -1671,3 +1671,7 @@ body { background-image: var(--page-pattern); }
   .qv-fig { padding: 6px; }
 }
 @media print { .qv-lab-btn, .qv-lab { display: none !important; } }
+/* === Minimal polish === */
+/* pick-your-look preview tile for the Minimal skin: warm paper, serif "Aa", ink-blue rule (fixed preview colours) */
+.look-min .look-swatch { background: #fbfaf7; box-shadow: inset 0 0 0 1px #e9e7e1; }
+.look-min .look-min { font: 500 1.6rem/1 "Newsreader", Georgia, serif; color: #1d1d1b; border-bottom-color: #2c4a7c; border-bottom-width: 2px; }

@@ -507,6 +507,7 @@
     const msg = queue.shift();
     speaking = true;
     if (msg.mood) setMood(msg.mood);
+    bubble.style.width = ''; bubbleText.style.minHeight = '';
     bubbleText.innerHTML = msg.html;
     bubbleBtns.textContent = '';
     (msg.buttons || []).slice(0, 3).forEach(b => {
@@ -525,6 +526,9 @@
     try { if (!bubbleBtns.childNodes.length && document.querySelector('.module.lesson')) dur = Math.min(dur, 5000); } catch (e) {}
     const done = () => { hideTimer = setTimeout(() => { clearSpeech(); if (queue.length) setTimeout(playNext, 250); }, dur); };
     if (reduced()) { done(); return; }
+    // lock the bubble to the size of the full message first, so the box never shows a half-height
+    // frame that looks like clipped text while the typewriter runs (and doesn't reflow every tick)
+    try { const bw = bubble.offsetWidth, th = bubbleText.offsetHeight; if (bw) bubble.style.width = bw + 'px'; if (th) bubbleText.style.minHeight = th + 'px'; } catch (e) {}
     // typewriter: blank text nodes then reveal char-by-char
     const nodes = []; const w = document.createTreeWalker(bubbleText, 4 /* SHOW_TEXT */);
     let t; while ((t = w.nextNode())) { nodes.push({ n: t, full: t.nodeValue }); t.nodeValue = ''; }
