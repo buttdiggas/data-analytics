@@ -774,6 +774,156 @@
     return () => { un(); F.destroy(); };
   }
 
+  /* ======================= quiz figures (question visuals: figure(el, SG) → cleanup) ======================= */
+  /** responsive quiz figure: content laid out for min(W, 640) and centred; redraws on lens change */
+  function qFig(el, draw, height, label) {
+    const F = SG.fig(el, (s, W, H) => {
+      const w = Math.min(W, 640), g = SG.svg('g', { transform: `translate(${Math.max(0, (W - w) / 2)},0)` });
+      s.appendChild(g); draw(g, w, H);
+    }, { height, label });
+    const un = onWorld(() => F.redraw());
+    return () => { un(); F.destroy(); };
+  }
+  /** bitstring rows. rows: [{label, bits (array) | null for unknown '?', src: i => 0|1|2 (colour by parent), flip: [indices], gapBefore}] */
+  function drawBitRows(s, W, rows, o) {
+    const n = o.n, small = W < 480, lab = small ? 90 : 118;
+    const cell = Math.min(40, (W - lab - 12) / n), rowH = cell + 16;
+    const ys = []; let y = o.index ? 30 : 14;
+    if (o.flipLegend) y += 14;
+    rows.forEach(r => { if (r.gapBefore) y += 18; ys.push(y); y += rowH; });
+    if (o.index && (!small || n <= 8)) for (let i = 0; i < n; i++) s.appendChild(txt(lab + i * cell + cell / 2, ys[0] - (o.flipLegend ? 20 : 6), 'x' + (i + 1), { 'text-anchor': 'middle', fill: 'var(--muted)' }));
+    rows.forEach((r, ri) => {
+      const yy = ys[ri];
+      if (r.icon) role(s, 'item', { x: 12, y: yy + cell / 2, size: Math.min(24, cell), state: 'neutral', cls: r.icon });
+      s.appendChild(txt(r.icon ? 28 : 4, yy + cell * 0.62, r.label, { 'font-weight': r.bits ? null : 'bold' }));
+      for (let i = 0; i < n; i++) {
+        const x = lab + i * cell, b = r.bits ? r.bits[i] : null, src = r.src ? r.src(i) : 0, fl = r.flip && r.flip.indexOf(i) >= 0;
+        s.appendChild(SG.svg('rect', { x: x + 2, y: yy, width: cell - 4, height: cell, rx: 3, fill: src ? SG.color(src) : 'var(--panel)', 'fill-opacity': src ? 0.3 : 1, stroke: fl ? 'var(--accent)' : 'var(--grid)', 'stroke-width': fl ? 3 : 1, 'stroke-dasharray': b == null ? '4 3' : null }));
+        s.appendChild(txt(x + cell / 2, yy + cell * 0.66, b == null ? '?' : String(b), { 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 'bold', fill: b == null ? 'var(--muted)' : 'var(--ink)' }));
+        if (fl) s.appendChild(SG.svg('path', { d: `M${x + cell / 2 - 6},${yy - 13}L${x + cell / 2 + 6},${yy - 13}L${x + cell / 2},${yy - 4}Z`, fill: 'var(--accent)' }));
+      }
+    });
+    if (o.cut != null) {
+      const xc = lab + o.cut * cell, y1 = ys[o.cutRows[0]] - 6, y2 = ys[o.cutRows[1]] + cell + 6;
+      s.appendChild(SG.svg('line', { x1: xc, x2: xc, y1, y2, stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-dasharray': '6 3' }));
+      s.appendChild(txt(xc + 4, y2 + 12, '✂ cut', { fill: 'var(--accent)' }));
+    }
+    if (o.flipLegend) s.appendChild(txt(lab, 14, small ? '▼ = gene flipped' : '▼ / thick frame = gene chosen for flipping', { fill: 'var(--muted)' }));
+  }
+  /** fitness bars; o.draws = tournament draws (indices, with replacement), o.mark = indices with a highlight frame */
+  function drawFitBars(s, W, H, fs, o = {}) {
+    const small = W < 480, m = { l: 34, r: 8, t: 30, b: o.draws ? 78 : 40 };
+    const n = fs.length, gw = (W - m.l - m.r) / n, mx = Math.max(...fs) * 1.18 || 1;
+    const Y = SG.scale([0, mx], [H - m.b, m.t]);
+    s.appendChild(txt(4, 16, (small ? '' : 'population of ' + n + ' ' + cast().items + ' · ') + 'fitness f (maximise)', { fill: 'var(--muted)' }));
+    s.appendChild(SG.svg('line', { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), stroke: 'var(--grid)' }));
+    const cnt = fs.map((_, i) => (o.draws || []).filter(d => d === i).length);
+    fs.forEach((f, i) => {
+      const x = m.l + i * gw + gw * 0.18, bw = gw * 0.64, hot = cnt[i] > 0 || (o.mark && o.mark.indexOf(i) >= 0);
+      s.appendChild(SG.svg('rect', { x, y: Y(f), width: bw, height: Math.max(0, Y(0) - Y(f)), rx: 2, fill: 'var(--c1)', 'fill-opacity': o.draws && !hot ? 0.25 : 0.75, stroke: hot ? 'var(--accent)' : 'none', 'stroke-width': 3 }));
+      s.appendChild(txt(x + bw / 2, Y(f) - 5, (small ? '' : 'f = ') + SG.fmt(f), { 'text-anchor': 'middle', 'font-weight': 'bold' }));
+      s.appendChild(txt(x + bw / 2, Y(0) + 16, (small ? '' : 'Ind ') + (i + 1), { 'text-anchor': 'middle' }));
+    });
+    if (o.draws) {
+      const yT = H - 26;
+      s.appendChild(txt(4, yT + 4, small ? 'draws:' : 'k = ' + o.draws.length + ' draws:', { fill: 'var(--muted)' }));
+      o.draws.forEach((d, j) => {
+        const cx = (small ? 64 : 100) + j * 46;
+        role(s, 'item', { x: cx, y: yT, size: 26, state: 'highlight', cls: 3 });
+        s.appendChild(txt(cx + 16, yT + 5, '#' + (d + 1), { 'font-weight': 'bold' }));
+      });
+      cnt.forEach((c, i) => { if (c > 1) s.appendChild(txt(m.l + i * gw + gw / 2, Y(fs[i]) - 20, '×' + c, { 'text-anchor': 'middle', fill: 'var(--accent)', 'font-weight': 'bold' })); });
+    }
+  }
+  const Q_P1 = bits('11001010'), Q_P2 = bits('01110101');
+  function qfCross(el) {
+    return qFig(el, (s, W) => drawBitRows(s, W, [
+      { label: 'parent 1', bits: Q_P1, src: () => 1, icon: 1 },
+      { label: 'parent 2', bits: Q_P2, src: () => 2, icon: 2 },
+      { label: 'offspring 1', bits: null, gapBefore: true },
+      { label: 'offspring 2', bits: null }
+    ], { n: 8, cut: 3, cutRows: [0, 1], index: true }), 250, 'two parent bitstrings with a crossover cut');
+  }
+  function qfCrossCheck(el) {
+    return qFig(el, (s, W) => drawBitRows(s, W, [
+      { label: 'parent 1', bits: bits('110011'), src: () => 1, icon: 1 },
+      { label: 'parent 2', bits: bits('001100'), src: () => 2, icon: 2 },
+      { label: 'offspring 1', bits: null, gapBefore: true },
+      { label: 'offspring 2', bits: null }
+    ], { n: 6, cut: 4, cutRows: [0, 1], index: true }), 250, 'two parent bitstrings with a crossover cut');
+  }
+  function qfFlip(el) {
+    return qFig(el, (s, W) => drawBitRows(s, W, [
+      { label: 'before', bits: bits('001111'), flip: [1, 5], icon: 1 },
+      { label: 'after', bits: null, gapBefore: true }
+    ], { n: 6, index: true, flipLegend: true }), 190, 'bitstring with genes marked for flipping');
+  }
+  const Q_ROUL = [6, 2, 5, 1, 4];
+  function qfRoulette(el) { return qFig(el, (s, W, H) => drawFitBars(s, W, H, Q_ROUL), 280, 'fitness bars of a population'); }
+  function qfTutBars(el) { return qFig(el, (s, W, H) => drawFitBars(s, W, H, [3, 0, 2, 3]), 260, 'fitness bars of the tutorial population'); }
+  const Q_TOUR = [9, 3, 6, 2, 8, 5];
+  function qfTournament(el) { return qFig(el, (s, W, H) => drawFitBars(s, W, H, Q_TOUR, { draws: [2, 5, 2] }), 300, 'one tournament: population and the k random draws'); }
+  /* survivor-selection snapshot on the sphere function: μ = 4 parents, λ = 8 offspring, filled = survivors */
+  const Q_PAR = [[0.6, 0.4], [-2.5, 1.5], [2, -2.6], [-1.5, -3]];
+  const Q_OFF = [[1.2, 1.4], [-1.6, 0.9], [1.8, -1.2], [-0.9, -2.1], [-3.2, 2.4], [2.8, -3.1], [-2.2, -3.6], [3.5, 1.5]];
+  const sph = p => p[0] * p[0] + p[1] * p[1];
+  function qSurvivors() { return Q_OFF.slice().sort((a, b) => sph(a) - sph(b)).slice(0, Q_PAR.length); }   // best μ of P′ only
+  function qfContour(el) {
+    return qFig(el, (s, W, H) => {
+      const small = W < 480, side = Math.min(W - 16, H - 58), ox = (W - side) / 2, oy = 4;
+      const sx = SG.scale([LO, HI], [ox, ox + side]), sy = SG.scale([LO, HI], [oy + side, oy]), u = side / (HI - LO);
+      s.appendChild(SG.svg('rect', { x: ox, y: oy, width: side, height: side, fill: 'var(--panel)', stroke: 'var(--grid)' }));
+      [1, 2, 3, 4, 5].forEach(r => s.appendChild(SG.svg('circle', { cx: sx(0), cy: sy(0), r: r * u, fill: 'var(--c1)', 'fill-opacity': 0.06, stroke: 'var(--c1)', 'stroke-opacity': 0.45 })));
+      const X = sx(0), Yc = sy(0);
+      s.appendChild(SG.svg('path', { d: `M${X - 6},${Yc}L${X + 6},${Yc}M${X},${Yc - 6}L${X},${Yc + 6}`, stroke: 'var(--good)', 'stroke-width': 2.5 }));
+      const surv = qSurvivors();
+      Q_PAR.forEach(p => s.appendChild(SG.svg('circle', { cx: sx(p[0]), cy: sy(p[1]), r: 7, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2 })));
+      Q_OFF.forEach(p => {
+        const a = sx(p[0]), b = sy(p[1]), kept = surv.indexOf(p) >= 0;
+        s.appendChild(SG.svg('path', { d: `M${a},${b - 8}L${a + 7},${b + 5}L${a - 7},${b + 5}Z`, fill: kept ? 'var(--c2)' : 'none', stroke: 'var(--c2)', 'stroke-width': 2 }));
+      });
+      const ly = oy + side + 18;
+      s.appendChild(SG.svg('circle', { cx: ox + 8, cy: ly - 4, r: 6, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2 }));
+      s.appendChild(txt(ox + 18, ly, small ? 'parents (g)' : 'parents P, generation g (μ = 4)'));
+      const lx2 = ox + (small ? 110 : 230);
+      s.appendChild(SG.svg('path', { d: `M${lx2},${ly - 11}L${lx2 + 7},${ly + 2}L${lx2 - 7},${ly + 2}Z`, fill: 'none', stroke: 'var(--c2)', 'stroke-width': 2 }));
+      s.appendChild(txt(lx2 + 11, ly, small ? 'offspring' : 'offspring P′ (λ = 8)'));
+      s.appendChild(SG.svg('path', { d: `M${ox + 8},${ly + 9}L${ox + 15},${ly + 22}L${ox + 1},${ly + 22}Z`, fill: 'var(--c2)', stroke: 'var(--c2)' }));
+      s.appendChild(txt(ox + 18, ly + 20, small ? 'filled = in gen g+1' : 'filled = selected as population of generation g+1'));
+      if (!small) s.appendChild(txt(ox + 6, oy + 16, 'rings = equal f (minimise; + = optimum)', { fill: 'var(--muted)' }));
+    }, 340, 'parents, offspring and survivors on a contour plot');
+  }
+  /* two survivor strategies, same μ, λ, σ, seeds: A = (μ,λ), B = (μ+λ). Median of 9 runs. */
+  let qCurveCache = null;
+  function qCurveData() {
+    if (qCurveCache) return qCurveCache;
+    const G = 40, R = 9;
+    qCurveCache = [false, true].map(plus => {
+      const runs = Array.from({ length: R }, (_, i) => runPop(FNS.rastrigin.f, { mu: 10, lambda: 30, plus, sigma: 0.5, seed: 4100 + i * 23, gens: G }));
+      return { plus, div: runs[0].map((_, g) => quant(runs.map(h => h[g].div), 0.5)), best: runs[0].map((_, g) => quant(runs.map(h => h[g].best), 0.5)) };
+    });
+    return qCurveCache;
+  }
+  function qfCurves(el) {
+    return qFig(el, (s, W, H) => {
+      const res = qCurveData(), G = res[0].div.length - 1, small = W < 480;
+      const m = { l: 40, r: 10, t: 30, b: 24 }, gap = 30, ph = (H - m.t - m.b - gap) / 2;
+      const X = SG.scale([0, G], [m.l, W - m.r]);
+      [['div', small ? 'diversity of P' : 'diversity (mean distance to population centre)', m.t], ['best', small ? 'best f in P' : 'best f in the current population (minimise)', m.t + ph + gap]].forEach(([key, title, top]) => {
+        const mx = Math.max(1e-3, ...res.map(r => Math.max(...r[key]))) * 1.08, Y = SG.scale([0, mx], [top + ph, top]);
+        [0, 0.5, 1].forEach(t => { s.appendChild(SG.svg('line', { x1: m.l, x2: W - m.r, y1: Y(mx * t), y2: Y(mx * t), stroke: 'var(--grid)' })); s.appendChild(txt(2, Y(mx * t) + 4, SG.fmt(mx * t, 1))); });
+        s.appendChild(txt(m.l + 4, top - 6, title, { 'font-weight': 'bold' }));
+        res.forEach(r => s.appendChild(SG.svg('path', { d: linePath(r[key].map((v, g) => [g, v]), X, Y), fill: 'none', stroke: r.plus ? 'var(--c1)' : 'var(--c4)', 'stroke-width': 2.5 })));
+      });
+      const lx = W - m.r - 120;
+      [['var(--c4)', 'A'], ['var(--c1)', 'B']].forEach(([c, t], i) => {
+        s.appendChild(SG.svg('line', { x1: lx + i * 60, x2: lx + i * 60 + 18, y1: 8, y2: 8, stroke: c, 'stroke-width': 3 }));
+        s.appendChild(txt(lx + i * 60 + 22, 12, 'curve ' + t, { 'font-weight': 'bold' }));
+      });
+      axisLabel(s, m.l, H - 4, small ? 'generation g →' : 'generation g →  (median of 9 runs, Rastrigin)');
+    }, 320, 'diversity and best fitness of two survivor strategies');
+  }
+
   /* ======================= module ======================= */
   SG.registerModule({
     id: 'evolutionary',
@@ -1048,7 +1198,7 @@
         id: 'recombination',
         title: '(5) Variation & (5a) recombination / crossover',
         tldr: 'Recombination combines several parents (1-point, N-point, uniform, intermediate) while mutation changes one; operators depend on the representation.',
-        check: { type: 'mc', q: '1-point crossover of 110011 and 001100 with the cut after bit 4 gives', options: ['110000 and 001111', '111111 and 000000', '110011 and 001100', '001111 and 001100'], answer: 0, explain: 'The tails after the cut are swapped: 1100|00 and 0011|11.' },
+        check: { type: 'mc', q: '1-point crossover of 110011 and 001100 with the cut after bit 4 gives', figure: el => qfCrossCheck(el), figureCaption: 'The dashed line is the cut after bit 4.', options: ['110000 and 001111', '111111 and 000000', '110011 and 001100', '001111 and 001100'], answer: 0, explain: 'The tails after the cut are swapped: 1100|00 and 0011|11.' },
         html: `<p>Variation operators generate new candidate solutions. Two types depending on the number A of involved individuals: <b>A = 1: mutation</b>, <b>A &gt; 1: recombination</b>.</p>
 <p>Variation takes place at the level of an <b>individual</b> → operators are explicitly designed for certain EA types → <b>dependent on the representation</b> (contrast: selection is independent).</p>
 <p><b>Recombination</b> combines the genomes of the parents; parents are chosen stochastically (parent selection); <b>most offspring have fitness no better than their parents</b>.</p>
@@ -1156,7 +1306,7 @@
         id: 'tutorial',
         title: 'Tutorial 05&06, Exercise 3 (fully worked)',
         tldr: 'Exercise 3 traces one generation by hand: fitness-proportional selection, 1-point crossover, bit mutation and (4+2) survivor selection.',
-        check: { type: 'mc', q: 'With fitness values 3, 0, 2, 3, what is the fitness-proportional selection probability of individual 3?', options: ['25 %', '37.5 %', '0 %', '50 %'], answer: 0, explain: 'P = f/Σf = 2/8 = 25 %.' },
+        check: { type: 'mc', q: 'With fitness values 3, 0, 2, 3 (bars), what is the fitness-proportional selection probability of individual 3?', figure: el => qfTutBars(el), figureCaption: 'Tutorial Ex. 3(a) fitness values of Ind 1–4.', options: ['25 %', '37.5 %', '0 %', '50 %'], answer: 0, explain: 'P = f/Σf = 2/8 = 25 %.' },
         html: `<p>Bitstring x ∈ {0,1}<sup>6</sup>, fitness to be <b>maximised</b>: <b>f(x) = x<sub>1</sub> + x<sub>3</sub> + x<sub>1</sub>x<sub>2</sub> + x<sub>3</sub>x<sub>4</sub> + x<sub>5</sub>x<sub>6</sub> − 3x<sub>1</sub>x<sub>2</sub>x<sub>3</sub></b>; μ = 4, λ = 2.</p>
 <div class="formula" data-label="Tutorial Ex. 3 fitness (maximise)" data-tex="f(x) = x_1 + x_3 + x_1 x_2 + x_3 x_4 + x_5 x_6 - 3\\,x_1 x_2 x_3, \\qquad x \\in \\{0,1\\}^6">f(x) = x<sub>1</sub> + x<sub>3</sub> + x<sub>1</sub>x<sub>2</sub> + x<sub>3</sub>x<sub>4</sub> + x<sub>5</sub>x<sub>6</sub> − 3x<sub>1</sub>x<sub>2</sub>x<sub>3</sub></div>
 <p><b>(a) Fitness of the population</b></p>
@@ -1264,7 +1414,20 @@
       { type: 'mc', q: 'Results of CMA-ES on Rastrigin with (μ,λ) = (2,3), (20,25), (50,200) from the same start: which was worst?', options: ['(2,3)', '(20,25)', '(50,200)', 'all equal'], answer: 0, explain: 'Small populations get trapped on highly multimodal Rastrigin (median ≈ 34); (50,200) is near 0 → tuning matters.' },
       { type: 'multi', q: 'Select ALL properties of EAs according to the lecture.', options: ['stochastic', 'population-based', 'meta-heuristic', 'require gradients', 'deterministic'], answer: [0, 1, 2], explain: 'EAs are stochastic, population-based meta-heuristics usable on black boxes.' },
       { type: 'mc', q: 'What does inversion mutation do?', options: ['Flips all bits', 'Reverses the order between two random positions', 'Swaps the two parents', 'Adds Gaussian noise'], answer: 1, explain: 'Choose two positions, reverse the substring between them.' },
-      { type: 'tf', q: 'Most offspring created by recombination have fitness no better than their parents.', answer: true, explain: 'Stated on the recombination slide — that is why selection is needed.' }
+      { type: 'tf', q: 'Most offspring created by recombination have fitness no better than their parents.', answer: true, explain: 'Stated on the recombination slide — that is why selection is needed.' },
+      /* ---- v4 visual questions: figures, pseudocode, slide recreations ---- */
+      { type: 'mc', q: 'The figure shows two parent bitstrings and the cut of a <b>1-point crossover</b>. Offspring 1 takes the head (before the cut) of parent 1 and the tail of parent 2. What is offspring 1?', figure: el => qfCross(el), figureCaption: 'Parents colour-coded; the dashed line marks the single cut point.', options: ['11001101', '01101010', '11010101', '11010110'], answer: 2, explain: 'Cut after position 3: head of parent 1 = 110, tail of parent 2 (positions 4–8 of 01110101) = 10101 → <b>110|10101 = 11010101</b>. 01101010 is offspring 2 (head of parent 2 + tail of parent 1); 11001101 would be a cut after position 5.', lens: { food: 'Starter courses from recipe 1, everything after the cut from recipe 2.', football: 'Pre-snap package (first three calls) from play 1, the rest of the play from play 2.', moto: 'Settings 1–3 from setup sheet 1, settings 4–8 from setup sheet 2.' } },
+      { type: 'num', q: '<b>Bit mutation</b> with k = 2: the two marked genes of the individual in the figure are flipped. What is the fitness of the mutant under the Tutorial Ex. 3 function f(x) = x1 + x3 + x1x2 + x3x4 + x5x6 − 3x1x2x3?', figure: el => qfFlip(el), figureCaption: 'Before = 001111 (f = 3); ▼ marks the genes chosen by the mutation.', answer: 2, tolerance: 0.005, explain: 'Flipping x<sub>2</sub> and x<sub>6</sub> turns 001111 into <b>011110</b>. f = x1 (0) + x3 (1) + x1x2 (0) + x3x4 (1) + x5x6 (1·0 = 0) − 3·x1x2x3 (0) = <b>2</b>. The flip of x<sub>6</sub> destroyed the x5x6 bonus, so the mutant is worse than its parent (f = 3) — most mutations of a good individual are neutral or harmful.' },
+      { type: 'num', q: 'The bar chart shows the fitness of a population (maximise). With <b>fitness-proportional (roulette-wheel) selection</b>, what is the probability that Ind 3 is selected as a parent in one draw? (decimal, 2 decimals)', figure: el => qfRoulette(el), figureCaption: 'Five individuals with their fitness values.', answer: 0.28, tolerance: 0.005, explain: 'P(x) = f(x) / Σ f(y). Σ f = 6 + 2 + 5 + 1 + 4 = 18, so P(Ind 3) = 5/18 ≈ <b>0.28</b>. Always divide by the sum over the WHOLE population.', lens: { food: 'Each dish gets a slice of the wheel the size of its panel score — how big is dish 3\'s slice?', football: 'Practice reps handed out in proportion to each play\'s grade: what share goes to play 3?', moto: 'Track time shared in proportion to each setup\'s score: what share does setup 3 get?' } },
+      { type: 'mc', q: '<b>Tournament selection</b> (maximise): the figure shows the population and the k = 3 individuals drawn at random <em>with replacement</em> for one tournament. Which individual becomes the parent?', figure: el => qfTournament(el), figureCaption: 'Framed bars = individuals that were drawn (one of them twice).', options: ['Ind 1 (f = 9)', 'Ind 3 (f = 6)', 'Ind 5 (f = 8)', 'Ind 6 (f = 5)'], answer: 1, explain: 'Only the k drawn individuals compete: draws #3, #6, #3 → best of {6, 5, 6} is <b>Ind 3</b>. Ind 1 is the population\'s best but was not drawn, so it cannot win this tournament. Drawing Ind 3 twice is allowed (with replacement). The step is repeated μ times to get μ parents.', lens: { food: 'Three recipe cards pulled from the box (one twice): the best of those three is cooked, not the best in the whole box.', football: 'A position battle between the three players pulled from the hat; the All-Pro who was not pulled is not in it.', moto: 'Only the three setup sheets drawn go out on track; the fastest of those three wins.' } },
+      { type: 'mc', q: 'One generation on the sphere function (minimise, optimum at the centre): μ = 4 parents (circles), λ = 8 offspring (triangles); the filled triangles form the next population. Which survivor selection was used?', figure: el => qfContour(el), figureCaption: 'Contour rings = equal fitness; the closer to the centre, the better.', options: ['(μ+λ): the best μ of parents and offspring survived', '(μ,λ): only offspring could survive, so even the best parent was discarded', '(μ+λ) with elitism, because the best individual ever found survived', 'Neither: survivor selection is always stochastic'], answer: 1, explain: 'The parent next to the optimum is better than every surviving offspring, yet it is gone and all 4 survivors are offspring (the best 4 of the 8 triangles). Under (μ+λ) it would certainly have survived. So this is <b>(μ,λ)</b>: parents are killed, the best can get worse (no elitism), which requires λ ≥ μ (here 8 ≥ 4). Survivor selection is typically deterministic.' },
+      { type: 'multi', q: 'Two EAs run with the same μ = 10, λ = 30, σ and seeds; they differ ONLY in survivor selection. Select ALL statements that fit the curves.', figure: el => qfCurves(el), figureCaption: 'Top: spread of the population. Bottom: best fitness inside the current population (minimise).', options: ['Curve A is (μ,λ)-selection', 'Curve B is (μ+λ)-selection', 'Curve B\'s best f can never increase, because the best individual always survives', 'Curve A keeps more diversity because its mutation step size is larger'], answer: [0, 1, 2], explain: '(μ+λ) is elitist: the best individual is never lost, so its best-f curve (B) is monotone and the population collapses onto the winners (low diversity). (μ,λ) throws away all parents every generation, so the cloud keeps spreading (higher diversity) and its best f can go up again (random walk) — curve A. σ is identical for both; the difference in diversity comes from survivor selection, not from the mutation strength.', lens: { food: 'B: old classics compete with new dishes for the menu; A: the whole menu is replaced by new dishes every week.', football: 'B: veterans compete with rookies for roster spots; A: an entirely new roster every season.', moto: 'B: old and new setups compete for the book; A: only new setups may go in the book.' } },
+      { type: 'mc', q: 'Read the <b>pseudocode</b> of one generation below. Which survivor selection does it implement, and what does it require?', code: '# pseudocode — one generation of an EA\nP  <- current population (mu = 10 individuals)\nP\' <- {}\nfor i in 1..lambda:                 # lambda = 30\n    p1 <- tournament(P, k = 2)\n    p2 <- tournament(P, k = 2)\n    x  <- recombine(p1, p2)\n    x  <- mutate(x)\n    evaluate(x)\n    P\' <- P\' ∪ {x}\nP <- best(mu, P\')                    # survivors of this generation', options: ['(10+30)-selection: elitist, no requirement on λ', '(30,10)-selection: requires μ ≥ λ', 'Tournament survivor selection: stochastic', '(10,30)-selection: parents are discarded, requires λ ≥ μ'], answer: 3, explain: 'The last line chooses the best μ only out of P′ (the offspring), so the old population is killed: <b>(μ,λ) = (10,30)</b>, which needs λ ≥ μ (30 ≥ 10). (μ+λ) would be best(mu, P ∪ P′). The tournaments are the (stochastic) <em>parent</em> selection.' },
+      { type: 'mc', q: 'The <b>pseudocode</b> below implements bit-flip mutation with a given sequence of random numbers u. What is x after the loop?', code: '# pseudocode — bit-flip mutation, p = 0.1\nx <- (1, 0, 1, 1, 0, 0)\nu <- (0.42, 0.08, 0.91, 0.15, 0.03, 0.77)   # one uniform random number per gene\nfor i in 1..6:\n    if u[i] < p:\n        x[i] <- 1 - x[i]', options: ['101100', '111100', '010011', '111110'], answer: 3, explain: 'Only u<sub>2</sub> = 0.08 and u<sub>5</sub> = 0.03 are below p = 0.1, so genes 2 and 5 flip: 1<b>1</b>11<b>1</b>0 = <b>111110</b>. (Its Tutorial-Ex.-3 fitness is 1 because of the −3x1x2x3 penalty.) 010011 would flip every gene; 101100 flips none.', lens: { food: 'Each ingredient switch is toggled only if its dice roll is below 0.1.', football: 'Each on/off play feature is toggled only if its random number is below 0.1.', moto: 'Each on/off option on the bike is toggled only if its random number is below 0.1.' } },
+      { type: 'num', q: 'Trace the <b>(1+1)-ES pseudocode</b> below (minimise f(x) = x²). What is x after the three iterations?', code: '# pseudocode — (1+1)-ES with prescribed mutations z_k\nf <- function(x) x^2\nx <- 2\nz <- (0.5, -0.75, -1.5)        # z_k ~ N(0, sigma^2), already drawn\nfor k in 1..3:\n    y <- x + z[k]                # mutation: offspring\n    if f(y) <= f(x):             # plus-selection\n        x <- y', answer: -0.25, tolerance: 0.005, explain: 'k = 1: y = 2.5, f = 6.25 > 4 → rejected, x stays 2. k = 2: y = 1.25, f = 1.56 ≤ 4 → accepted. k = 3: y = 1.25 − 1.5 = −0.25, f = 0.06 ≤ 1.56 → accepted. Final <b>x = −0.25</b>. The rejected first step shows the elitist plus-selection: the parent is only replaced by an offspring that is at least as good.', lens: { food: 'Tweak the salt; keep the tweak only if the dish tastes at least as good.', football: 'Tweak the route depth; keep it only if it gains at least as many yards.', moto: 'Change one setting; keep it only if the lap is at least as fast.' } },
+      { type: 'tf', q: 'Using the rules on the recreated slide: with μ = 5 and λ = 3, (μ,λ)-selection can be applied.', slide: { ref: 'MDA_07 p. 25', title: '(4b) Survivor Selection', html: '<ul><li>population size at the start of each generation is fixed at μ → how to select μ individuals out of P ∪ P′?</li><li>survivor selection is typically <b>deterministic</b>, based on <b>fitness</b> (e.g. best μ individuals) or <b>age</b> (e.g. the best and most recent μ individuals)</li></ul><table><tr><th>(μ+λ)-selection</th><th>(μ,λ)-selection</th></tr><tr><td>select the best μ individuals out of P ∪ P′<br>→ enables <b>elitism</b></td><td>select the best μ individuals only out of P′ (obviously requires λ ≥ μ)<br>→ entire parent population is killed → enables <b>random walks</b></td></tr></table><div class="formula" data-tex="(\\mu+\\lambda):\\ \\operatorname{best}_\\mu(P \\cup P\') \\qquad (\\mu,\\lambda):\\ \\operatorname{best}_\\mu(P\'),\\ \\lambda \\ge \\mu">(μ+λ): best μ of P ∪ P′ · (μ,λ): best μ of P′, λ ≥ μ</div>' }, answer: false, explain: '(μ,λ) picks the μ = 5 survivors only from the λ = 3 offspring — impossible, it requires λ ≥ μ. (5+3)-selection works: the best 5 of the 8 parents and offspring survive (and the best is never lost).' },
+      { type: 'num', q: 'Use the task on the recreated tutorial slide, but cross <b>Ind 2 and Ind 4</b> instead (1-point crossover after the first three variables). Offspring 2 takes x1–x3 from Ind 4 and x4–x6 from Ind 2. What is its fitness?', slide: { ref: 'Tutorial 05&06, Ex. 3', title: 'Exercise 3 — EA on bitstrings', html: '<p>Bitstring representation x ∈ {0,1}<sup>6</sup>, fitness to be <b>maximised</b>:</p><div class="formula" data-tex="f(x) = x_1 + x_3 + x_1x_2 + x_3x_4 + x_5x_6 - 3\\,x_1x_2x_3">f(x) = x1 + x3 + x1x2 + x3x4 + x5x6 − 3x1x2x3</div><p>EA with population size μ = 4 and λ = 2 new individuals per generation. Current population:</p><table><tr><th>Ind</th><th>x1 x2 x3 x4 x5 x6</th></tr><tr><td>1</td><td>1 0 1 1 0 0</td></tr><tr><td>2</td><td>0 0 0 1 1 0</td></tr><tr><td>3</td><td>1 1 1 1 1 1</td></tr><tr><td>4</td><td>0 0 1 1 1 1</td></tr></table><ol type="a"><li>fitness of each candidate</li><li>fitness-proportional selection probabilities</li><li>1-point crossover of Ind 1 and Ind 3 after the first three variables</li><li>bit mutation: flip one random bit in each offspring</li><li>evaluate the offspring; population after (4+2)-selection</li></ol>' }, answer: 2, tolerance: 0.005, explain: 'Head of Ind 4 = 001, tail of Ind 2 = 110 → offspring 2 = <b>001110</b>. f = x1 (0) + x3 (1) + x1x2 (0) + x3x4 (1·1 = 1) + x5x6 (1·0 = 0) − 3·0 = <b>2</b>. (Offspring 1 = 000|111 has f = 1.)', lens: { food: 'Take the first three ingredient choices from recipe 4 and the last three from recipe 2, then let the panel formula score it.', football: 'Pre-snap package from play 4, post-snap assignments from play 2 — then grade the hybrid play.', moto: 'Options 1–3 from setup sheet 4 and options 4–6 from sheet 2, then score the combined setup.' } },
+      { type: 'mc', q: 'Apply the <b>inversion mutation</b> from the recreated slide to 1 0 1 1 0 0 1 0 with the two chosen positions 2 and 6 (the segment from position 2 to 6 is reversed). Result?', slide: { ref: 'MDA_07 p. 31', title: '(5b) Mutation on Bitstrings', html: '<p><b>Bit Mutation</b></p><ul><li>choose randomly k genes and flip each of them individually</li></ul><p><b>Inversion Mutation</b></p><ul><li>choose randomly two positions within the genotype</li><li>reverse the order between these two positions</li></ul><p style="font-family:monospace">1 0 <u>1 1 0</u> 0 → 1 0 <u>0 1 1</u> 0</p>' }, options: ['10110010', '10011010', '11001110', '01001101'], answer: 1, explain: 'Positions 2–6 hold 0 1 1 0 0; reversed they read 0 0 1 1 0, so 1 | 0 1 1 0 0 | 1 0 → 1 | 0 0 1 1 0 | 1 0 = <b>10011010</b>. Inversion only reorders genes (the number of ones stays 4); 11001110 would be flipping the segment (bit mutation), 01001101 flipping everything, 10110010 is unchanged.' }
     ],
     glossary: [
       { term: 'Black-box optimisation', def: 'Optimising f using only function evaluations, without knowledge of its structure or gradient.' },

@@ -135,3 +135,42 @@ Every number shown to the user (viz readouts, slider value labels, axis ticks, t
 - `SG.sig(x, s = 2)` — the ONLY exception path, for values whose 2-dp rounding would destroy the meaning (tiny information gains like 0.0134, p-values, small probabilities, cp, learning rates, small sds): `|x| >= 0.1` behaves like `SG.fmt(x)`, smaller magnitudes keep 2 significant digits (`0.013`, `0.0016`). Mark such sites with a short comment.
 - Not affected: R code and R console output (js/rlab.js and R output transcripts imitate R's own printing), hyperparameter values written in R/mlr3 code (e.g. `cp = 0.001`), seeds and ids.
 - Quiz numeric answers: displayed correct answers use 2 dp; tolerances must accept a 2-dp answer; options must stay distinct after rounding.
+
+## v7 visual quiz questions (code, console output, figures, slide recreations)
+Any quiz question (all five types) and any section `check` may carry these OPTIONAL fields. The app renders them as a
+media block ABOVE the question text (order: slide → figure → code → output), then the question, then the options.
+On the Practice page at ≥ 1100 px the media sits left and the options right; on phones everything stacks and code /
+console output scroll horizontally inside their own box. Practice has a "With visuals" filter; the mock exam simply
+includes visual questions. Target: **≥ 8 visual questions per module** (`validate.js` warns below that).
+```js
+{ type: 'mc', q: 'What does the last line print?', options: [...], answer: 1, explain: '…',
+  code: 'task = tsk("penguins")\nsplit = partition(task, ratio = 0.8)\nlength(split$test)',  // R source, plain TEXT (escaped, highlighted); line numbers when > 3 lines
+  codeCaption: 'R',                 // optional label in the code header (default 'R')
+  output: '[1] 69',                 // optional R console output shown under the code (plain text, monospace)
+  figure(el, SG) { /* exactly like a section viz mount: build into el, return optional cleanup */ },
+  figureCaption: 'Accuracy per fold of a 4-fold CV.',   // short; also the figure's screen-reader label
+  slide: { ref: 'MDA_03 p. 12', title: 'Gini impurity', html: '<ul><li>…</li></ul><div class="formula" data-tex="\\mathrm{G} = 1 - \\sum_k p_k^2">G = 1 − Σ p_k²</div>' }
+}
+```
+- **code / output**: strings, not HTML (write `<`, `&` literally; use `\n` for new lines). Answer-relevant output (e.g. "what does
+  this print?") belongs in the options, NOT in `output`. A "Copy" button is always there; "Open in R Lab" (inline R Lab prefilled
+  with the code, nothing checked) unlocks once the question is answered (mock exam: after submitting), so running the code never
+  gives the answer away. mlr3 code needs the R Lab's "Real R (webR)" engine; base R / dplyr / ggplot2 run in the Quick engine.
+- **figure(el, SG)**: same signature and API as `viz[].mount` — `SG.fig`, `SG.svg`, `SG.lens()`, `SG.scene`, `window.d3` (guard
+  it: `if (window.d3) … else` plain-SVG fallback), CSS colour vars, ≤ 2 dp numbers. Return a cleanup if you used `onLens`, timers
+  or animation frames. The app mounts it once the question is on the page, **remounts it on every lens change and after an
+  undo**, and calls the cleanup when the question leaves the page — so a figure may just read `SG.lens()` / `SG.scene.world()`
+  at mount time. It shows exactly what you draw: **never draw or label the answer** (no highlighted correct bar, no value that
+  is the answer). Keep it compact (`SG.fig(el, draw, { height: 180–260 })`), and legible at 360 px.
+  Accessibility: the figure box gets `role="img"` + `aria-label` = `figureCaption`; if your figure has controls or its own
+  labelled `role="img"` element it becomes `role="group"` instead; set `el.setAttribute('aria-label', …)` yourself to override.
+- **slide**: `{ ref, title, html }` — a recreation of a lecture slide on a clean 16:9 card (we cannot ship the PDFs) with the
+  footer "Recreated from <ref>". `ref` = deck + page as in the sources (`'MDA_05 p. 14'`, `'Tutorial 03 p. 2'`). `title` and `html`
+  are trusted HTML: short lists, `<table>`, inline `<svg viewBox=…>` (colours via CSS vars), `.formula[data-tex]` and
+  `<span class="tex" data-tex>` (rendered with KaTeX; double every backslash). Keep it to what fits one slide (≈ 3–6 bullets).
+  Recreate faithfully; don't add content the slide doesn't have, and don't put the answer on the slide unless the question is
+  "read this slide".
+- Section `check`s (mc / tf only) accept the same fields — keep them light (a few lines of code or one small figure).
+- Everything else is unchanged: strikes/undo, scoring, Leitner progress, keyboard navigation.
+- Validator: `code`/`output`/`figureCaption` must be non-empty strings, `figure` a function, `slide` an object with `title` + `html`
+  (warning if `ref` is missing). Demo questions: `tools/fixture-module.js` (open `tools/test.html#quiz`, tick "With visuals").

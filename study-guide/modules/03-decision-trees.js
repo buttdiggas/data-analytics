@@ -845,6 +845,143 @@
     return () => f.destroy();
   }
 
+  /* ================================================================= QUIZ FIGURES (figure questions; the answer is never printed in the picture) */
+  // Wraps SG.fig at ≤ 640 px wide, redraws on lens change; returns cleanup.
+  function quizFig(el, draw, height, label, after) {
+    const box = SG.h('div', { style: { maxWidth: '640px' } });
+    el.appendChild(box);
+    const f = SG.fig(box, draw, { height: height || 300, label: label || 'quiz figure' });
+    if (after) box.appendChild(after);
+    const un = onWorld(() => f.redraw());
+    return () => { un(); f.destroy(); if (box.parentNode) box.parentNode.removeChild(box); };
+  }
+  const QCLS = ['A', 'B', 'C'];
+  // spec tree: inner {q:'x₁ < 3.5', kids:[TRUE child, FALSE child]}, leaf {c: class index, n: [count A, count B, ...]}
+  function drawSpecTree(s, W, H, root) {
+    let nl = 0, maxD = 0;
+    (function lay(t, d) { t._d = d; maxD = Math.max(maxD, d); if (!t.kids) { t._x = nl++; return; } t.kids.forEach(k => lay(k, d + 1)); t._x = (t.kids[0]._x + t.kids[1]._x) / 2; })(root, 0);
+    const small = W < 520, colW = (W - 8) / Math.max(1, nl), bw = Math.max(40, Math.min(small ? 66 : 112, colW - 6)), bh = 36;
+    const rowH = (H - bh - 10) / Math.max(1, maxD);
+    const X = t => 4 + colW * (t._x + 0.5), Y = t => 4 + t._d * rowH;
+    (function edges(t) {
+      if (!t.kids) return;
+      t.kids.forEach((k, j) => {
+        s.appendChild(SG.svg('line', { x1: X(t), y1: Y(t) + bh, x2: X(k), y2: Y(k), stroke: 'var(--muted)', 'stroke-width': 1.5 }));
+        s.appendChild(T((X(t) + X(k)) / 2 + (j ? 10 : -10), (Y(t) + bh + Y(k)) / 2 + 4, small ? (j ? 'F' : 'T') : (j ? 'FALSE' : 'TRUE'), { anchor: j ? 'start' : 'end', fill: 'var(--muted)', size: 11 }));
+        edges(k);
+      });
+    })(root);
+    (function nodes(t) {
+      if (t.kids) {
+        s.appendChild(SG.svg('rect', { x: X(t) - bw / 2, y: Y(t), width: bw, height: bh, rx: 14, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 1.2 }));
+        s.appendChild(T(X(t), Y(t) + bh / 2 + 4, t.q, { size: small ? 12 : 13, attrs: { 'font-weight': 600 } }));
+        t.kids.forEach(nodes);
+      } else {
+        s.appendChild(SG.svg('rect', { x: X(t) - bw / 2, y: Y(t), width: bw, height: bh, rx: 4, fill: SG.color(t.c + 1), 'fill-opacity': 0.25, stroke: 'var(--ink)' }));
+        s.appendChild(T(X(t), Y(t) + 15, (bw >= 80 ? 'class ' : '') + QCLS[t.c], { attrs: { 'font-weight': 700 } }));
+        s.appendChild(T(X(t), Y(t) + 30, t.n.join('/'), { size: 12 }));
+      }
+    })(root);
+  }
+  // Q: follow a drawn tree for a new observation (answer: leaf 2/9 → class B)
+  const QF_TREE = { q: 'x₁ < 3.5', kids: [
+    { q: 'x₂ < 6', kids: [{ c: 0, n: [8, 1] }, { c: 1, n: [1, 5] }] },
+    { q: 'x₂ < 2.5', kids: [{ c: 0, n: [4, 0] }, { q: 'x₁ < 7', kids: [{ c: 1, n: [2, 9] }, { c: 0, n: [6, 2] }] }] }] };
+  function figTreeClassify(el) {
+    return quizFig(el, (s, W, H) => {
+      const th = H - 58;
+      drawSpecTree(s, W, th, QF_TREE);
+      const w = words();
+      s.appendChild(SG.svg('line', { x1: 8, x2: W - 8, y1: th + 6, y2: th + 6, stroke: 'var(--grid)' }));
+      role(s, 'item', { x: 30, y: th + 30, size: 34, state: 'highlight' });
+      s.appendChild(T(56, th + 26, `new ${w.item}:`, { anchor: 'start', fill: 'var(--muted)' }));
+      s.appendChild(T(56, th + 44, 'x₁ = 5.2, x₂ = 4', { anchor: 'start', size: 14, attrs: { 'font-weight': 700 } }));
+      if (W >= 520) s.appendChild(T(W - 10, th + 44, 'leaf counts = A/B', { anchor: 'end', fill: 'var(--muted)' }));
+    }, 330, 'Decision tree and a new observation');
+  }
+  // Q: count the glyphs in a node → Gini (6 / 3 / 1 → 0.54)
+  function figNodeGlyphs(el) {
+    const ORD = [0, 1, 0, 0, 2, 1, 0, 0, 1, 0];
+    return quizFig(el, (s, W, H) => {
+      const w = words(), small = W < 520;
+      const bw = Math.min(W - 20, 420), bx = (W - bw) / 2, by = 30, bh = H - 80;
+      s.appendChild(T(W / 2, 18, `node t: one ${w.container} with ${ORD.length} ${w.items}`, { attrs: { 'font-weight': 600 } }));
+      s.appendChild(SG.svg('rect', { x: bx, y: by, width: bw, height: bh, rx: 14, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 1.5 }));
+      const cols = 5, cw = bw / cols, r = Math.min(14, cw * 0.28);
+      ORD.forEach((c, i) => dot(s, bx + cw * (i % cols + 0.5), by + bh * (Math.floor(i / cols) === 0 ? 0.3 : 0.7), c, r));
+      const ly = H - 26, items = [['class 1', 0], ['class 2', 1], ['class 3', 2]], step = small ? (W - 20) / 3 : 120, lx0 = W / 2 - step * 1.5;
+      items.forEach(([nm, c], j) => { dot(s, lx0 + j * step + 12, ly, c, 7); s.appendChild(T(lx0 + j * step + 24, ly + 4, nm, { anchor: 'start' })); });
+    }, 260, 'Node with ten observations of three classes');
+  }
+  // Q: bar chart of class counts → entropy (6 / 2 → 0.81)
+  function figCountBars(el) {
+    return quizFig(el, (s, W, H) => {
+      const m = { l: 40, r: 14, t: 26, b: 36 }, cnt = [6, 2], w = words();
+      const y = SG.scale([0, 8], [H - m.b, m.t]);
+      [2, 4, 6, 8].forEach(v => s.appendChild(SG.svg('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--grid)' })));
+      axes(s, v => v, y, W, H, m, null, null, null, [0, 2, 4, 6, 8], W < 520);
+      s.appendChild(T(m.l, 16, `class counts of the ${w.items} in node t`, { anchor: 'start', fill: 'var(--muted)' }));
+      const slot = (W - m.l - m.r) / 2, bw = Math.min(110, slot * 0.55);
+      cnt.forEach((v, i) => {
+        const cx = m.l + slot * (i + 0.5);
+        s.appendChild(SG.svg('rect', { x: cx - bw / 2, y: y(v), width: bw, height: y(0) - y(v), fill: SG.color(i + 1), 'fill-opacity': 0.8, rx: 3 }));
+        s.appendChild(T(cx, H - m.b + 18, 'class ' + (i + 1)));
+      });
+    }, 260, 'Bar chart of class counts in a node');
+  }
+  // Q: two candidate splits of the same 8/8 parent; Gini prefers B (Δi 0.17 vs 0.13), misclassification ties
+  function miniSplit(s, x0, y0, w, h, title, P, L, R) {
+    const bw = Math.min(130, w * 0.42), bar = (cx, cy, c) => {
+      const n = c[0] + c[1]; let xx = cx - bw / 2;
+      s.appendChild(SG.svg('rect', { x: cx - bw / 2, y: cy, width: bw, height: 16, fill: 'var(--panel)', stroke: 'var(--ink)' }));
+      c.forEach((v, i) => { const ww = bw * v / n; if (ww > 0) s.appendChild(SG.svg('rect', { x: xx, y: cy, width: ww, height: 16, fill: SG.color(i + 1), 'fill-opacity': 0.8 })); xx += ww; });
+      dot(s, cx - 22, cy + 30, 0, 5); s.appendChild(T(cx - 14, cy + 34, String(c[0]), { anchor: 'start' }));
+      dot(s, cx + 10, cy + 30, 1, 5); s.appendChild(T(cx + 18, cy + 34, String(c[1]), { anchor: 'start' }));
+    };
+    const cx = x0 + w / 2, lx = x0 + w * 0.25, rx = x0 + w * 0.75, cy = y0 + h - 46;
+    s.appendChild(SG.svg('rect', { x: x0 + 2, y: y0, width: w - 4, height: h - 4, rx: 10, fill: 'none', stroke: 'var(--grid)' }));
+    s.appendChild(T(cx, y0 + 18, title, { attrs: { 'font-weight': 700 } }));
+    bar(cx, y0 + 28, P);
+    s.appendChild(SG.svg('line', { x1: cx, y1: y0 + 72, x2: lx, y2: cy - 4, stroke: 'var(--muted)', 'stroke-width': 1.5 }));
+    s.appendChild(SG.svg('line', { x1: cx, y1: y0 + 72, x2: rx, y2: cy - 4, stroke: 'var(--muted)', 'stroke-width': 1.5 }));
+    s.appendChild(T((cx + lx) / 2 - 6, (y0 + 72 + cy) / 2, 'T', { anchor: 'end', fill: 'var(--muted)' }));
+    s.appendChild(T((cx + rx) / 2 + 6, (y0 + 72 + cy) / 2, 'F', { anchor: 'start', fill: 'var(--muted)' }));
+    bar(lx, cy, L); bar(rx, cy, R);
+  }
+  function figTwoSplits(el) {
+    return quizFig(el, (s, W, H) => {
+      miniSplit(s, 0, 4, W / 2, H - 4, 'Split A: x₁ < 5', [8, 8], [6, 2], [2, 6]);
+      miniSplit(s, W / 2, 4, W / 2, H - 4, 'Split B: x₂ < 3', [8, 8], [8, 4], [0, 4]);
+    }, 210, 'Two candidate splits of the same node', null);
+  }
+  // Q: axis-parallel partition → which tree? (x₁ < 4 → A; else x₂ < 6 → B, else C)
+  const QP_ROOT = { split: { f: 0, thr: 4 }, left: { cls: 0 }, right: { split: { f: 1, thr: 6 }, left: { cls: 1 }, right: { cls: 2 } } };
+  const QP_DATA = (() => { const r = SG.rng(404), X = [], y = []; for (let i = 0; i < 42; i++) { const a = 0.3 + 9.4 * r(), b = 0.3 + 9.4 * r(); X.push([a, b]); y.push(a < 4 ? 0 : b < 6 ? 1 : 2); } return { X, y }; })();
+  function figPartition(el) {
+    const leg = SG.h('div', { class: 'sg-readout', html: 'Legend: <span style="color:var(--c1)">●</span> class A &nbsp; <span style="color:var(--c2)">■</span> class B &nbsp; <span style="color:var(--c3)">◆</span> class C' });
+    return quizFig(el, (s, W, H) => drawPartition(s, W, H, { root: QP_ROOT, isLeaf: t => !t.split, X: QP_DATA.X, y: QP_DATA.y, dom: [[0, 10], [0, 10]], xlab: 'x₁', ylab: 'x₂', xt: [0, 2, 4, 6, 8, 10], yt: [0, 2, 4, 6, 8, 10] }), 300, 'Axis-parallel partition of the feature space', leg);
+  }
+  // Q: training / test error vs maxdepth → prune at the test-error minimum (depth 4)
+  const QD_TR = [0.45, 0.31, 0.22, 0.16, 0.12, 0.09, 0.06, 0.04, 0.02, 0.01, 0];
+  const QD_TE = [0.46, 0.34, 0.26, 0.21, 0.18, 0.2, 0.22, 0.24, 0.26, 0.27, 0.28];
+  function figDepthErrors(el) {
+    return quizFig(el, (s, W, H) => {
+      const m = { l: 46, r: 12, t: 14, b: 40 }, small = W < 520, d3 = window.d3;
+      const x = SG.scale([0, 10], [m.l, W - m.r]), y = SG.scale([0, 0.5], [H - m.b, m.t]);
+      [0.1, 0.2, 0.3, 0.4, 0.5].forEach(v => s.appendChild(SG.svg('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--grid)' })));
+      axes(s, x, y, W, H, m, 'maxdepth of the tree', 'error rate', [0, 2, 4, 6, 8, 10], [0, 0.1, 0.2, 0.3, 0.4, 0.5], small);
+      [[QD_TR, 1, 'training error'], [QD_TE, 2, small ? 'test error' : 'test error (new data)']].forEach(([arr, c, nm], j) => {
+        const pts = arr.map((v, i) => [x(i), y(v)]);
+        const d = d3 && d3.line ? d3.line().curve(d3.curveMonotoneX)(pts) : pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+        s.appendChild(SG.svg('path', { d, fill: 'none', stroke: SG.color(c), 'stroke-width': 2.5 }));
+        pts.forEach(p => s.appendChild(SG.svg('circle', { cx: p[0], cy: p[1], r: 3, fill: SG.color(c) })));
+        const lx = small ? W - m.r - 110 : W - m.r - 170;
+        s.appendChild(SG.svg('line', { x1: lx, x2: lx + 18, y1: m.t + 10 + j * 18, y2: m.t + 10 + j * 18, stroke: SG.color(c), 'stroke-width': 3 }));
+        s.appendChild(T(lx + 24, m.t + 14 + j * 18, nm, { anchor: 'start' }));
+      });
+    }, 300, 'Training and test error against tree depth');
+  }
+
   /* ================================================================= module content */
   SG.registerModule({
     id: 'decision-trees',
@@ -1023,7 +1160,7 @@
       {
         id: 'stopping', title: 'Stopping criteria',
         tldr: "Stop splitting when a node is pure, too small, too deep, or the impurity gain or significance is too low.",
-        check: { type: 'mc', q: "In rpart, what does minbucket control?", options: ["Minimum observations needed to attempt a split","Maximum tree depth","Minimum impurity decrease","Minimum observations in any leaf"], answer: 3, explain: "minbucket is the minimal leaf size (default round(minsplit/3) = 7); minsplit is the size needed to try a split." },
+        check: { type: 'mc', q: "In rpart, what does minbucket control?", code: "rpart.control()[c(\"minsplit\", \"minbucket\", \"cp\", \"maxdepth\")]", output: "$minsplit\n[1] 20\n\n$minbucket\n[1] 7\n\n$cp\n[1] 0.01\n\n$maxdepth\n[1] 30", options: ["Minimum observations needed to attempt a split","Maximum tree depth","Minimum impurity decrease","Minimum observations in any leaf"], answer: 3, explain: "minbucket is the minimal leaf size (default round(minsplit/3) = 7); minsplit is the size needed to try a split." },
         html: `<p>Several stopping criteria are possible:</p>
 <ul><li>a <b>pure node</b> (all observations belong to the same class) can not be split anymore</li>
 <li>the tree reaches a predefined <b>maximum tree depth</b> threshold</li>
@@ -1148,7 +1285,7 @@ split quality: SSR = Σ<sub>i: x<sub>i</sub>∈R<sub>1</sub></sub>(y<sub>i</sub>
       {
         id: 'overfitting', title: 'Overfitting',
         tldr: "Huge trees memorise training noise; near-zero training error says nothing about performance on new data.",
-        check: { type: 'tf', q: "A fully grown tree can reach training error 0 while predicting new data worse than a smaller tree.", answer: true, explain: "It has learned the data by heart, including noise, putting too little emphasis on general patterns." },
+        check: { type: 'tf', q: "A fully grown tree can reach training error 0 while predicting new data worse than a smaller tree.", figure: figDepthErrors, figureCaption: "Training and test error against tree depth (illustrative).", answer: true, explain: "It has learned the data by heart, including noise, putting too little emphasis on general patterns." },
         html: `<ul><li>Trees are usually <b>very complex</b> (step 2 grows a huge tree).</li>
 <li>Danger of <b>overfitting</b>: the model adapts perfectly to the training data (incl. potential <b>noise and random effects</b>) → the model is <b>learning the data by heart</b>.</li>
 <li>By focusing on all the details, the model puts <b>too little emphasis on the general patterns</b>.</li>
@@ -1319,7 +1456,68 @@ split quality: SSR = Σ<sub>i: x<sub>i</sub>∈R<sub>1</sub></sub>(y<sub>i</sub>
       { type: 'order', q: 'Put the tree construction steps in order.', items: ['Put all training data in the root node', 'For each feature, test each split position and compute Δi(s,t)', 'Choose the feature/split position with the biggest decrease of impurity', 'Repeat recursively in each child until stopping criteria apply', 'Assign each leaf its majority class', 'Prune weak branches and choose the best size/performance tradeoff'], explain: 'Grow (steps 1–3 of the slide), label leaves, then prune.' },
       { type: 'order', q: 'Order the steps of the Tutorial Ex. 1 pipeline.', items: ['all_splits(X): candidate midpoints per feature', 'all_losses(X, y, splits): SSR per candidate via partition() + loss_part()', 'get_var_split(splits, losses): pick minimal SSR', 'get_first_split(X, y) returns "wt", 2.26'], explain: 'get_first_split chains all_splits → all_losses → get_var_split.' },
       { type: 'mc', q: 'Which value does a regression tree leaf predict?', options: ['Median of the node', 'Mean of the target in the node', 'Majority class', 'Mean of the whole training data'], answer: 1, explain: 'The leaf predicts the average (yval). The featureless learner would predict the overall mean.' },
-      { type: 'num', q: 'Tutorial Ex. 3: rpart RMSE on mtcars is 3.02, featureless RMSE is 5.93. By what factor is the tree’s RMSE smaller? (2 decimals)', answer: 1.96, tolerance: 0.02, explain: '5.93 / 3.02 ≈ 1.96 — the tree roughly halves the error compared to always predicting the mean.' }
+      { type: 'num', q: 'Tutorial Ex. 3: rpart RMSE on mtcars is 3.02, featureless RMSE is 5.93. By what factor is the tree’s RMSE smaller? (2 decimals)', answer: 1.96, tolerance: 0.02, explain: '5.93 / 3.02 ≈ 1.96 — the tree roughly halves the error compared to always predicting the mean.' },
+      /* ---------- visual questions: R code / figures / slide recreations ---------- */
+      { type: 'multi', q: 'The lecture tree for the number of cylinders, grown with <code>rpart</code>. Select ALL nodes of the print-out that are <b>leaves</b>.',
+        code: 'library(rpart)\nmtcars$cyl <- factor(mtcars$cyl)\nfit <- rpart(cyl ~ mpg + disp, data = mtcars, method = "class",\n             control = rpart.control(minsplit = 2, minbucket = 1))\nfit',
+        output: 'n= 32 \n\nnode), split, n, loss, yval, (yprob)\n      * denotes terminal node\n\n 1) root 32 18 8 (0.3437500 0.2187500 0.4375000)  \n   2) disp< 266.9 18  7 4 (0.6111111 0.3888889 0.0000000)  \n     4) mpg>=21.45 10  0 4 (1.0000000 0.0000000 0.0000000) *\n     5) mpg< 21.45 8  1 6 (0.1250000 0.8750000 0.0000000)  \n      10) disp< 133 1  0 4 (1.0000000 0.0000000 0.0000000) *\n      11) disp>=133 7  0 6 (0.0000000 1.0000000 0.0000000) *\n   3) disp>=266.9 14  0 8 (0.0000000 0.0000000 1.0000000) *',
+        options: ['1) root', '2) disp&lt; 266.9', '3) disp&gt;=266.9', '4) mpg&gt;=21.45', '5) mpg&lt; 21.45', '10) disp&lt; 133', '11) disp&gt;=133'], answer: [2, 3, 5, 6],
+        explain: 'A line ending in <b>*</b> is a terminal node (leaf): nodes 3, 4, 10 and 11, i.e. four leaves = four rectangles in the mpg/disp plot. Nodes 1, 2 and 5 have children (node k has children 2k and 2k+1), so they are inner nodes. It is exactly the slide tree: disp &lt; 266.9, then mpg ≥ 21.45, then disp &lt; 133.',
+        lens: { football: 'The * marks the boxes of the play-call sheet where the coordinator stops reading and makes the call.', moto: 'The * marks the last station of the inspection line, where the bike gets its verdict.' } },
+      { type: 'mc', q: 'Read the print-out of this cp = 0.1 tree. A new car has mpg = 20 and disp = 150. What does the tree predict, and how many training cars in that leaf are misclassified?',
+        code: 'mtcars$cyl <- factor(mtcars$cyl)\ntask = as_task_classif(mtcars[, c("cyl", "mpg", "disp")], target = "cyl")\nlearner = lrn("classif.rpart", cp = 0.1, minsplit = 2, minbucket = 1)\nlearner$train(task)\nlearner$model',
+        output: 'n= 32 \n\nnode), split, n, loss, yval, (yprob)\n      * denotes terminal node\n\n1) root 32 18 8 (0.3437500 0.2187500 0.4375000)  \n  2) disp< 266.9 18  7 4 (0.6111111 0.3888889 0.0000000)  \n    4) mpg>=21.45 10  0 4 (1.0000000 0.0000000 0.0000000) *\n    5) mpg< 21.45 8  1 6 (0.1250000 0.8750000 0.0000000) *\n  3) disp>=266.9 14  0 8 (0.0000000 0.0000000 1.0000000) *',
+        options: ['4 cylinders; 0 misclassified', '6 cylinders; 1 misclassified', '6 cylinders; 8 misclassified', '8 cylinders; 0 misclassified'], answer: 1,
+        explain: 'disp = 150 &lt; 266.9 → node 2; mpg = 20 &lt; 21.45 → node 5, a leaf (*). Its line reads n = 8 cars, loss = 1 (cars not of the predicted class), yval = 6, class shares (0.13, 0.88, 0) for 4/6/8. So the prediction is 6 cylinders, with 1 of the 8 training cars misclassified. With cp = 0.1 the last split (disp &lt; 133) is not made, because it would only improve the fit by about 0.06 of the root error.',
+        lens: { food: 'Follow the menu card question by question until you hit a box with a dish name; the loss is how many past guests in that box ordered something else.', football: 'Run the read progression: first read sends you left, second read lands on a call; loss counts snaps in that bucket where the call was wrong.', moto: 'Two gauge checks route the bike into bay 5; the loss says one of the 8 bikes parked there had a different engine layout.' } },
+      { type: 'mc', q: 'With rpart’s <b>default</b> settings, the cylinder tree stops after one split. Why is node 2 (11/7/0 cars, clearly impure) not split further?',
+        code: 'fit0 <- rpart(cyl ~ mpg + disp, data = mtcars, method = "class")   # default rpart.control()\nfit0',
+        output: 'n= 32 \n\nnode), split, n, loss, yval, (yprob)\n      * denotes terminal node\n\n1) root 32 18 8 (0.3437500 0.2187500 0.4375000)  \n  2) disp< 266.9 18  7 4 (0.6111111 0.3888889 0.0000000) *\n  3) disp>=266.9 14  0 8 (0.0000000 0.0000000 1.0000000) *',
+        options: ['Node 2 is pure, so there is nothing left to split', 'The default cp = 0.01 is larger than any possible improvement', 'The default maxdepth = 30 has been reached', 'Node 2 holds only 18 cars, fewer than the default minsplit = 20'], answer: 3,
+        explain: 'rpart.control() defaults are minsplit = 20, minbucket = round(minsplit/3) = 7, cp = 0.01, maxdepth = 30. A node is only considered for splitting if it has at least minsplit observations: 18 &lt; 20, so node 2 becomes a leaf although its loss is 7. This is a <b>node-size stopping criterion</b> from the slide, the same reason <code>lrn("regr.rpart")</code> builds a smaller mtcars tree than <code>tree()</code> in Tutorial Ex. 3.' },
+      { type: 'num', q: 'Use the <code>printcp()</code> table: how many training cars does the tree with <b>2 splits</b> misclassify?',
+        code: 'fit <- rpart(cyl ~ mpg + disp, data = mtcars, method = "class",\n             control = rpart.control(minsplit = 2, minbucket = 1, xval = 0))\nprintcp(fit)',
+        output: 'Variables actually used in tree construction:\n[1] disp mpg \n\nRoot node error: 18/32 = 0.5625\n\nn= 32 \n\n        CP nsplit rel error\n1 0.611111      0  1.000000\n2 0.333333      1  0.388889\n3 0.055556      2  0.055556\n4 0.010000      3  0.000000',
+        answer: 1, tolerance: 0.005,
+        explain: '“rel error” is the training error relative to the root error (18 misclassified cars when predicting the majority class 8 for everyone). For nsplit = 2, rel error ≈ 0.06 = 1/18, so 1/18 × 18 = 1 misclassified car (absolute training error 1/32 ≈ 0.03). CP is the relative improvement a split brings; any cp above 0.06 prunes the third split away (e.g. cp = 0.1 gives the 3-leaf tree).' },
+      { type: 'mc', q: 'Classify the new observation shown below the tree (TRUE = left branch, as on the slides). Which leaf does it end in?',
+        figure: figTreeClassify, figureCaption: 'A classification tree; leaf boxes show the majority class and the training counts A/B.',
+        options: ['Class A, the leaf with counts 4/0', 'Class B, the leaf with counts 1/5', 'Class B, the leaf with counts 2/9', 'Class A, the leaf with counts 6/2'], answer: 2,
+        explain: 'Root: x₁ = 5.2 &lt; 3.5 is FALSE → right. x₂ = 4 &lt; 2.5 is FALSE → right. x₁ = 5.2 &lt; 7 is TRUE → left: the leaf with 2 A / 9 B, so the prediction is its majority class B. Each path from root to leaf is a conjunction of conditions: x₁ ≥ 3.5 ∧ x₂ ≥ 2.5 ∧ x₁ &lt; 7.',
+        lens: { food: 'Answer the questions on the recipe card one at a time; the first box you reach without a question is your dish.', football: 'Like a QB progression: each read sends you left (TRUE) or right (FALSE) until you reach the call.', moto: 'The bike rolls down the inspection line; each station sends it to one lane until it reaches a verdict bay.' } },
+      { type: 'num', q: 'Count the observations of each class in the node shown and compute its <b>Gini impurity</b> (round to 2 decimals).',
+        figure: figNodeGlyphs, figureCaption: 'One node t with ten observations; shape and colour mark the class.',
+        answer: 0.54, tolerance: 0.005,
+        explain: 'Counts: 6 circles (class 1), 3 squares (class 2), 1 diamond (class 3), n = 10. Gini = 1 − (0.6² + 0.3² + 0.1²) = 1 − (0.36 + 0.09 + 0.01) = 0.54. For comparison the maximum for G = 3 is 1 − 1/3 ≈ 0.67.',
+        lens: { football: 'A film group of 10 snaps: 6 runs, 3 passes, 1 screen. How mixed is it?', moto: 'A bay of 10 bikes: 6 singles, 3 twins, 1 four-cylinder.' } },
+      { type: 'num', q: 'Compute the <b>entropy</b> impurity (log₂) of the node whose class counts are shown in the bar chart (round to 2 decimals).',
+        figure: figCountBars, figureCaption: 'Class counts of the observations in node t.',
+        answer: 0.81, tolerance: 0.005,
+        explain: 'Bars: 6 of class 1 and 2 of class 2, n = 8, so p = 0.75 and 0.25. Entropy = −(0.75·log₂0.75 + 0.25·log₂0.25) = −(0.75·(−0.42) + 0.25·(−2)) ≈ 0.31 + 0.5 = 0.81 (max 1 for a 50/50 node). Gini of the same node would be 1 − 0.56 − 0.06 ≈ 0.38.' },
+      { type: 'mc', q: 'Both candidate splits act on the same parent (8 / 8). Which split does <b>Gini</b> impurity decrease Δi choose?',
+        figure: figTwoSplits, figureCaption: 'Two candidate splits; each bar is a node, the numbers are the class counts.',
+        options: ['Split A', 'Split B', 'Both are equally good under Gini', 'Neither: Gini cannot compare children of different sizes'], answer: 1,
+        explain: 'Parent Gini = 0.5. Split A: both children 6/2 → Gini 0.38 each → Δi = 0.5 − 0.38 = 0.13. Split B: left 8/4 (n = 12) → Gini 1 − 4/9 − 1/9 ≈ 0.44, weight 12/16; right 0/4 pure → Δi = 0.5 − 0.75·0.44 ≈ 0.17. B wins because it creates a pure child. Note: with <b>misclassification</b> impurity both splits give Δi = 0.5 − 4/16 = 0.25, a tie; this insensitivity is why Gini/entropy are preferred for growing.',
+        lens: { food: 'Split B fills one plate with only mains; split A leaves both plates mixed.', football: 'Split B produces one film group that is pure pass; split A leaves two mixed groups.', moto: 'Split B sends four bikes into a bay where every bike failed; split A leaves both bays mixed.' } },
+      { type: 'mc', q: 'The coloured rectangles are the leaves of a decision tree (axis-parallel splits). Which tree produces exactly this partition?',
+        figure: figPartition, figureCaption: 'Partition of the (x₁, x₂) plane; each rectangle is shaded by the class it predicts.',
+        options: ['Root x₂ &lt; 6: TRUE → (x₁ &lt; 4 ? A : B), FALSE → C', 'Root x₁ &lt; 4: TRUE → A, FALSE → (x₂ &lt; 6 ? C : B)', 'Root x₁ &lt; 6: TRUE → A, FALSE → (x₂ &lt; 4 ? B : C)', 'Root x₁ &lt; 4: TRUE → A, FALSE → (x₂ &lt; 6 ? B : C)'], answer: 3,
+        explain: 'The full-height vertical line at x₁ = 4 must be the root split (it cuts the whole plane), and the horizontal line at x₂ = 6 only exists for x₁ ≥ 4, so it is the second split in the FALSE (right) child. Left of 4 is A; right of 4, below 6 is B and above 6 is C. Option 1 would also put the area x₁ &lt; 4, x₂ ≥ 6 into C; option 2 swaps B and C; option 3 uses the wrong thresholds.' },
+      { type: 'mc', q: 'A tree was grown to depth 10 and then pruned step by step. Based on the curves, which maxdepth gives the best tree for new data?',
+        figure: figDepthErrors, figureCaption: 'Training error and test error against tree depth (illustrative).',
+        options: ['4', '2', '10 (the full tree, training error 0)', '0 (only the root)'], answer: 0,
+        explain: 'Choose the size with the lowest error on new data: test error is minimal (≈ 0.18) at depth 4. Deeper trees keep lowering the training (apparent) error down to 0 at depth 10 but the test error rises again: overfitting. Depths 0–2 underfit (both errors high). This is the slide’s “best trade-off between tree size and performance”.',
+        lens: { food: 'A menu with a rule for every past guest fits last month perfectly but serves new guests worse than a 4-level menu.', football: 'A playbook that scripts every quirk from last season’s film beats the old film but loses on Sunday.', moto: 'A diagnostic manual with an entry for every past job card is perfect on old cards and worse on new bikes.' } },
+      { type: 'mc', q: 'Following the rule on this slide, which branch should be cut <b>first</b>?<br>Branch X: removing it raises the training errors by 9. Branch Y: removing it raises the training errors by 1.',
+        slide: { ref: 'MDA_04 p. 21', title: 'Pruning', html: '<ul><li>use pruning to <em>avoid overfitting</em></li><li>idea: first grow the full (large and complex) tree; afterwards iteratively <em>“cut off” weak branches</em></li><li>always prune the branches that provide the <b>least additional predictive power</b></li><li>pruning increases the apparent (training) error rate, but the resulting model should generalize better to unseen data</li><li>once pruned to the root, select the tree with the best trade-off between tree size and performance</li><li>implementations of decision trees prune automatically</li></ul>' },
+        options: ['Branch X, because large branches are the most complex', 'Branch Y, because it adds the least predictive power', 'Both at once, because pruning always removes two branches', 'Neither: pruning starts at the root'], answer: 1,
+        explain: 'The weakest link goes first: branch Y only buys 1 correctly classified training observation, so removing it costs the least. Each cut increases the apparent error a little; the sequence continues to the root and the tree with the best size/performance trade-off is selected (in rpart via cp).',
+        lens: { football: 'Cut the trick play that converted one third down all season before the base run game.', moto: 'Drop the manual page that fixed one bike before the page that fixed nine.' } },
+      { type: 'num', q: 'Apply the tutorial’s loss to five toy cars: wt = 1.6, 1.9, 2.2, 3.4, 3.6 with mpg = 30, 32, 34, 15, 17. For the split <code>wt &lt; 2.8</code>, compute the total SSR.',
+        slide: { ref: 'Tutorial 03&04, Ex. 1', title: 'Implementing the first split (mtcars, target mpg)', html: '<p><code>partition(X, s_var, s_val)</code> returns two logical vectors:</p><ul><li>R1: observations with <code>X[[s_var]] &lt; s_val</code></li><li>R2: observations with <code>X[[s_var]] &gt;= s_val</code></li></ul><p>A split is evaluated by the total sum of squared residuals, where ŷ<sub>R1</sub>, ŷ<sub>R2</sub> are the mean targets in each region:</p><div class="formula" data-tex="\\mathrm{SSR} = \\sum_{i:\\,x_i \\in R_1} (y_i - \\hat y_{R_1})^2 + \\sum_{i:\\,x_i \\in R_2} (y_i - \\hat y_{R_2})^2">SSR = Σ<sub>i∈R1</sub>(y<sub>i</sub> − ŷ<sub>R1</sub>)² + Σ<sub>i∈R2</sub>(y<sub>i</sub> − ŷ<sub>R2</sub>)²</div><p><code>loss_part(y, idx)</code> → <code>all_splits(X)</code> → <code>all_losses()</code> → <code>get_var_split()</code> → <code>get_first_split(X, y)</code></p>' },
+        answer: 10, tolerance: 0.005,
+        explain: 'R1 (wt &lt; 2.8): mpg 30, 32, 34 → mean 32 → SSR = 4 + 0 + 4 = 8. R2 (wt ≥ 2.8): mpg 15, 17 → mean 16 → SSR = 1 + 1 = 2. Total SSR = 10. get_first_split() computes this for every candidate midpoint of every feature and keeps the minimum (on the real mtcars: wt &lt; 2.26).',
+        lens: { food: 'Each region predicts its average rating; SSR adds up how far every dish lands from its table’s average, squared.', football: 'Each group of drives is projected at its average yards; SSR sums the squared misses.' } }
     ],
     glossary: [
       { term: 'Decision tree', def: 'Model of nested binary decisions; each path root→leaf is a conjunction of feature tests, each leaf predicts a class (or mean).' },

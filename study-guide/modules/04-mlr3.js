@@ -884,6 +884,128 @@
   }
 
   /* =========================================================================
+     QUIZ FIGURES — static pictures for quiz questions (must not reveal answers)
+     ========================================================================= */
+  function quizFig(el, SG, height, label, draw) {
+    const wrap = SG.h('div', { style: { maxWidth: '640px' } });
+    el.appendChild(wrap);
+    const f = SG.fig(wrap, draw, { height, label });
+    const un = onWorld(SG, () => f.redraw());
+    return () => { un(); f.destroy(); if (wrap.parentNode) wrap.parentNode.removeChild(wrap); };
+  }
+  // Q: prediction table with prob.pos bars, current t = 0.5 and new t = 0.3 → how many responses flip?
+  const QF_ROWS = [[12, 'pos', 0.92], [27, 'neg', 0.71], [31, 'pos', 0.55], [45, 'pos', 0.46], [58, 'neg', 0.38], [63, 'pos', 0.33], [77, 'neg', 0.27], [90, 'neg', 0.08]];
+  function qfigThresholdRows(el, SG) {
+    return quizFig(el, SG, 300, 'prediction table with probability bars and two thresholds', (s, W, H) => {
+      const narrow = W < 520, top = 40, rh = (H - top - 34) / QF_ROWS.length;
+      const cId = 6, cTr = narrow ? 36 : 70, cP = narrow ? 76 : 130, L = narrow ? 108 : 190, R = W - (narrow ? 44 : 96), cRe = R + (narrow ? 8 : 16);
+      const x = lin(SG, [0, 1], [L, R]);
+      [['row_ids', 'id', cId], ['truth', 'truth', cTr], ['prob.pos', 'prob', cP], [narrow ? 'resp' : 'response', 'resp', cRe]].forEach(c => s.appendChild(T(SG, { x: c[2], y: top - 22, fill: 'var(--muted)', 'font-family': 'monospace' }, narrow ? c[1] : c[0])));
+      if (!narrow) s.appendChild(T(SG, { x: cRe, y: top - 8, fill: 'var(--muted)', 'font-size': 11 }, '(at t = 0.5)'));
+      QF_ROWS.forEach((r, i) => {
+        const y = top + i * rh, bh = Math.max(8, rh - 8);
+        s.appendChild(SG.svg('rect', { x: 2, y: y + 1, width: W - 4, height: rh - 2, fill: i % 2 ? 'var(--panel)' : 'none' }));
+        s.appendChild(T(SG, { x: cId, y: y + rh / 2 + 4, 'font-family': 'monospace' }, String(r[0])));
+        s.appendChild(T(SG, { x: cTr, y: y + rh / 2 + 4, 'font-family': 'monospace', fill: SG.color(r[1] === 'pos' ? 1 : 2), 'font-weight': 700 }, r[1]));
+        s.appendChild(SG.svg('rect', { x: L, y: y + (rh - bh) / 2, width: Math.max(0, x(r[2]) - L), height: bh, rx: 3, fill: SG.color(r[1] === 'pos' ? 1 : 2), 'fill-opacity': 0.55 }));
+        s.appendChild(T(SG, { x: cP, y: y + rh / 2 + 4, 'font-family': 'monospace' }, SG.fmt(r[2])));
+        s.appendChild(T(SG, { x: cRe, y: y + rh / 2 + 4, 'font-family': 'monospace' }, r[2] > 0.5 ? 'pos' : 'neg'));
+      });
+      const yb = top + QF_ROWS.length * rh;
+      s.appendChild(SG.svg('line', { x1: x(0.5), x2: x(0.5), y1: top - 4, y2: yb + 2, stroke: 'var(--accent)', 'stroke-width': 2.5 }));
+      s.appendChild(SG.svg('line', { x1: x(0.3), x2: x(0.3), y1: top - 4, y2: yb + 2, stroke: 'var(--bad)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
+      s.appendChild(T(SG, { x: x(0.5), y: yb + 16, 'text-anchor': 'middle', fill: 'var(--accent)', 'font-weight': 700 }, narrow ? 't 0.5' : 'now: t = 0.5'));
+      s.appendChild(T(SG, { x: x(0.3), y: yb + 30, 'text-anchor': 'middle', fill: 'var(--bad)', 'font-weight': 700 }, narrow ? 'new 0.3' : 'new: t = 0.3'));
+      [0, 1].forEach(v => s.appendChild(T(SG, { x: x(v), y: yb + 16, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 11 }, String(v))));
+    });
+  }
+  // Q: mirrored histogram of prob.pos per true class with t = 0.5 → read off FP + FN → classif.ce
+  const QF_HIST = { pos: [0, 1, 1, 2, 2, 3, 4, 5, 6, 6], neg: [7, 6, 5, 4, 3, 2, 1, 1, 1, 0] };
+  function qfigProbHist(el, SG) {
+    return quizFig(el, SG, 320, 'histogram of predicted prob.pos for each true class with threshold 0.5', (s, W, H) => {
+      const narrow = W < 520, L = narrow ? 34 : 64, R = W - 12, top = 26, half = (H - top - 52) / 2, mid = top + half;
+      const x = lin(SG, [0, 1], [L, R]), y = lin(SG, [0, 7], [0, half]);
+      const w = words(SG);
+      s.appendChild(SG.svg('rect', { x: x(0.5), y: top - 6, width: R - x(0.5), height: 2 * half + 12, fill: 'var(--accent)', 'fill-opacity': 0.06 }));
+      ['pos', 'neg'].forEach((cls, ci) => {
+        QF_HIST[cls].forEach((n, b) => {
+          if (!n) return;
+          const h = y(n), x0 = x(b / 10) + 1, bw = Math.max(1, x((b + 1) / 10) - x(b / 10) - 2);
+          s.appendChild(SG.svg('rect', { x: x0, width: bw, y: cls === 'pos' ? mid - h : mid, height: h, fill: SG.color(ci + 1), 'fill-opacity': 0.7 }));
+          s.appendChild(T(SG, { x: x0 + bw / 2, y: cls === 'pos' ? mid - h - 4 : mid + h + 13, 'text-anchor': 'middle', 'font-size': narrow ? 11 : 12, 'font-weight': 700 }, String(n)));
+        });
+        s.appendChild(T(SG, { x: 4, y: cls === 'pos' ? mid - half / 2 : mid + half / 2 + 4, fill: SG.color(ci + 1), 'font-weight': 700, 'font-size': narrow ? 11 : 12 }, narrow ? cls : 'truth ' + cls));
+      });
+      s.appendChild(SG.svg('line', { x1: L, x2: R, y1: mid, y2: mid, stroke: 'var(--muted)' }));
+      const ya = mid + half + 18;
+      s.appendChild(SG.svg('line', { x1: L, x2: R, y1: ya, y2: ya, stroke: 'var(--grid)' }));
+      (narrow ? [0, 0.5, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1]).forEach(v => {
+        s.appendChild(SG.svg('line', { x1: x(v), x2: x(v), y1: ya, y2: ya + 4, stroke: 'var(--muted)' }));
+        s.appendChild(T(SG, { x: x(v), y: ya + 16, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 11 }, SG.fmt(v)));
+      });
+      s.appendChild(T(SG, { x: (L + R) / 2, y: H - 4, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': narrow ? 11 : 12 }, narrow ? 'prob.pos (bins of 0.1)' : `predicted prob.pos per ${w.item} (bins of width 0.1)`));
+      s.appendChild(SG.svg('line', { x1: x(0.5), x2: x(0.5), y1: top - 8, y2: ya, stroke: 'var(--accent)', 'stroke-width': 2.5 }));
+      s.appendChild(T(SG, { x: x(0.5) + 4, y: top - 10 + 12, fill: 'var(--accent)', 'font-weight': 700 }, 't = 0.5'));
+    });
+  }
+  // Q: workflow diagram with one missing step (step 4 = ?)
+  const QF_FLOW = [
+    { w: 'task = tsk("sonar")', n: 'tsk("sonar")', r: 'container' },
+    { w: 'lrn("classif.rpart")', n: 'lrn(...)', r: 'learner' },
+    { w: 'splits = partition(task)', n: 'partition()', r: 'split' },
+    { w: '?', n: '?', r: 'gap' },
+    { w: '$predict(task, splits$test)', n: '$predict()', r: 'item' },
+    { w: '$score(msr("classif.ce"))', n: '$score()', r: 'measure' }
+  ];
+  function qfigWorkflowGap(el, SG) {
+    return quizFig(el, SG, 320, 'mlr3 workflow with one missing step', (s, W, H) => {
+      const narrow = W < 520, mk = arrowMarker(SG, s), gx = narrow ? 10 : 22, bw = (W - 8 - 2 * gx) / 3, bh = (H - 50) / 2;
+      const box = i => ({ x: 4 + (i % 3) * (bw + gx), y: 8 + Math.floor(i / 3) * (bh + 34), cx: 4 + (i % 3) * (bw + gx) + bw / 2 });
+      QF_FLOW.forEach((st, i) => {
+        const b = box(i), gap = st.r === 'gap';
+        s.appendChild(SG.svg('rect', { x: b.x, y: b.y, width: bw, height: bh, rx: 10, fill: gap ? 'none' : 'var(--panel)', stroke: gap ? 'var(--accent)' : 'var(--grid)', 'stroke-width': gap ? 2.5 : 1.5, 'stroke-dasharray': gap ? '7 5' : null }));
+        s.appendChild(T(SG, { x: b.x + 8, y: b.y + 18, fill: 'var(--muted)', 'font-weight': 700 }, String(i + 1)));
+        const iy = b.y + bh * 0.42, sz = Math.min(52, bh * 0.45);
+        if (gap) s.appendChild(T(SG, { x: b.cx, y: iy + 14, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 700, fill: 'var(--accent)' }, '?'));
+        else if (st.r === 'split') {
+          role(SG, s, 'item', { x: b.cx - sz * 0.45, y: iy, size: sz * 0.8, cls: 1 });
+          role(SG, s, 'item', { x: b.cx + sz * 0.45, y: iy, size: sz * 0.8, cls: 2 });
+        } else role(SG, s, st.r, { x: b.cx, y: iy, size: sz, state: st.r === 'item' ? 'highlight' : 'neutral' });
+        if (!gap) s.appendChild(T(SG, { x: b.cx, y: b.y + bh - 10, 'text-anchor': 'middle', 'font-family': 'monospace', 'font-size': narrow ? 11 : 12 }, narrow ? st.n : st.w));
+      });
+      [0, 1, 3, 4].forEach(i => { const a = box(i), b = box(i + 1); s.appendChild(SG.svg('line', { x1: a.x + bw + 1, x2: b.x - 2, y1: a.y + bh / 2, y2: b.y + bh / 2, stroke: 'var(--muted)', 'stroke-width': 1.6, 'marker-end': mk })); });
+      const a = box(2), b = box(3), my = a.y + bh + 17;
+      s.appendChild(SG.svg('path', { d: `M${a.cx},${a.y + bh + 1} L${a.cx},${my} L${b.cx},${my} L${b.cx},${b.y - 2}`, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.6, 'marker-end': mk }));
+    });
+  }
+  // Q: memory picture — names l1, l2, l3 pointing at R6 objects → which code produced it?
+  function qfigReferences(el, SG) {
+    return quizFig(el, SG, 280, 'three variable names pointing to learner objects', (s, W, H) => {
+      const narrow = W < 520, mk = arrowMarker(SG, s, 'var(--accent)');
+      const nx = narrow ? 8 : 30, nw = narrow ? 44 : 64, nh = 34, ox = W * (narrow ? 0.5 : 0.55), ow = W - ox - 8, oh = (H - 60) / 2;
+      const names = [['l1', 0.2], ['l2', 0.5], ['l3', 0.8]].map(([n, f]) => ({ n, cy: 20 + f * (H - 40) }));
+      const objs = [{ lab: 'object #1', cy: 14 + oh / 2 }, { lab: 'object #2', cy: H - 14 - oh / 2 }];
+      const target = { l1: 0, l2: 0, l3: 1 };
+      s.appendChild(T(SG, { x: nx, y: 14, fill: 'var(--muted)' }, 'names'));
+      s.appendChild(T(SG, { x: ox, y: 10, fill: 'var(--muted)' }, narrow ? 'R6 objects' : 'R6 learner objects in memory'));
+      objs.forEach((o, i) => {
+        const y0 = o.cy - oh / 2 + 6;
+        s.appendChild(SG.svg('rect', { x: ox, y: y0, width: ow, height: oh - 6, rx: 10, fill: 'var(--panel)', stroke: SG.color(i + 3), 'stroke-width': 2 }));
+        role(SG, s, 'learner', { x: ox + Math.min(40, ow * 0.2), y: o.cy + 2, size: Math.min(54, oh * 0.62), cls: i + 3 });
+        const tx = ox + Math.min(80, ow * 0.4);
+        s.appendChild(T(SG, { x: tx, y: o.cy - 6, 'font-weight': 700 }, o.lab));
+        s.appendChild(T(SG, { x: tx, y: o.cy + 12, 'font-family': 'monospace', 'font-size': narrow ? 11 : 12 }, narrow ? 'k = 7' : 'classif.kknn, k = 7'));
+      });
+      names.forEach(nm => {
+        s.appendChild(SG.svg('rect', { x: nx, y: nm.cy - nh / 2, width: nw, height: nh, rx: 6, fill: 'var(--bg)', stroke: 'var(--ink)', 'stroke-width': 1.5 }));
+        s.appendChild(T(SG, { x: nx + nw / 2, y: nm.cy + 5, 'text-anchor': 'middle', 'font-family': 'monospace', 'font-size': 14, 'font-weight': 700 }, nm.n));
+        const o = objs[target[nm.n]];
+        s.appendChild(SG.svg('line', { x1: nx + nw + 2, y1: nm.cy, x2: ox - 3, y2: o.cy + (nm.n === 'l2' ? 8 : 0), stroke: 'var(--accent)', 'stroke-width': 2, 'marker-end': mk }));
+      });
+    });
+  }
+
+  /* =========================================================================
      MODULE
      ========================================================================= */
   SG.registerModule({
@@ -975,7 +1097,7 @@
         id: 'version3',
         title: 'Version 3: R6, $-methods, reference semantics, mlr3verse',
         tldr: "mlr3 uses R6 objects: methods are called with $ and modify objects in place, so copying needs $clone().",
-        check: { type: 'mc', q: "After l2 = l1 (two R6 learners), you call l2$train(task). What happens to l1?", options: ["Nothing, l1 is an independent copy","l1 is trained too, it is the same object","l1 throws an error","l1 is reset to defaults"], answer: 1, explain: "R6 has reference semantics: l2 = l1 points to the same object. Use l1$clone(deep = TRUE) for an independent copy." },
+        check: { type: 'mc', q: "After l2 = l1 (two R6 learners), you call l2$train(task). What happens to l1?", code: 'l1 = lrn("classif.rpart")\nl2 = l1\nl2$train(task)\nl1$model     # ?', options: ["Nothing, l1 is an independent copy","l1 is trained too, it is the same object","l1 throws an error","l1 is reset to defaults"], answer: 1, explain: "R6 has reference semantics: l2 = l1 points to the same object. Use l1$clone(deep = TRUE) for an independent copy." },
         html: `<p>Remarks on version 3 compared to its predecessor <code>mlr</code>:</p>
 <ul><li><b>Better structure</b>: numerous <b>separate packages</b> (the <em>mlr3verse</em>), enabling <b>workflow pipelines</b> (<code>mlr3pipelines</code>).</li>
 <li><b>Switched from S3 to R6</b>: object-oriented, i.e. <b>data and methods are part of the same object</b>; enables <b>inheritance</b> (e.g. <code>LearnerClassifRpart</code> inherits from <code>LearnerClassif</code> ← <code>Learner</code>).</li>
@@ -1170,7 +1292,7 @@
         id: 'predict',
         title: 'Building block: Predict (known vs unknown targets)',
         tldr: "$predict(task) gives predictions with known truth; $predict_newdata(df) predicts unknown data, so truth is NA.",
-        check: { type: 'mc', q: "Why can't you score predictions from $predict_newdata() on data without the target?", options: ["The truth column is NA","The model is not trained","Hyperparameters are reset","It only returns probabilities"], answer: 0, explain: "Without true target values, no performance measure can be computed." },
+        check: { type: 'mc', q: "Why can't you score predictions from $predict_newdata() on data without the target?", code: 'pred = lrn.rpart$predict_newdata(newdata = df.veh[, -ncol(df.veh)])\npred', options: ["The truth column is NA","The model is not trained","Hyperparameters are reset","It only returns probabilities"], answer: 0, explain: "Without true target values, no performance measure can be computed." },
         html: `<p>At this stage <b>all parameters and hyperparameters of the model are fixed</b>. The model is applied to (usually unknown) test data to predict the target from the features:</p>
 <ul><li>classification: predict <b>class labels</b> or <b>class probabilities</b>;</li><li>regression: predict a <b>numeric</b> target.</li></ul>
 <p>Two ways:</p>
@@ -1408,7 +1530,67 @@
       { type: 'mc', q: 'What does <code>lrn("regr.featureless")</code> predict by default?', options: ['The median of each feature', 'The mean of the target in the training data', 'Zero', 'A random training target'], answer: 1, explain: 'Featureless learners predict a statistic of the target; for regression the mean by default (20.09 for mpg).', lens: { food: 'The chef who always serves the house average.', football: 'Always predicting the league-average gain.', moto: 'The tuner who ignores every sensor and quotes the fleet-average.' } },
       { type: 'mc', q: 'Why does <code>lrn("regr.rpart")</code> grow a different mtcars tree than <code>tree::tree()</code>?', options: ['mlr3 shuffles the data', 'Different implementations use different defaults (e.g. minsplit, minbucket)', 'rpart uses classification', 'tree() ignores cyl'], answer: 1, explain: 'Tutorial solution: different default settings such as minsplit/minbucket lead to different structures.' },
       { type: 'tf', q: 'In mlr3, <code>learner$train(task)</code> returns the trained model, which you must assign: <code>model = learner$train(task)</code>.', answer: false, explain: 'R6 methods modify the learner in place; the model is stored in <code>learner$model</code>.' },
-      { type: 'multi', q: 'Select ALL valid ways to set k = 5 for a kNN learner.', options: ['lrn("classif.kknn", k = 5)', 'learner$param_set$values$k = 5', 'learner$param_set$values = list(k = 5)', 'learner$k(5)'], answer: [0, 1, 2], explain: 'All three first options work (the list version overwrites other settings). There is no $k() method.' }
+      { type: 'multi', q: 'Select ALL valid ways to set k = 5 for a kNN learner.', options: ['lrn("classif.kknn", k = 5)', 'learner$param_set$values$k = 5', 'learner$param_set$values = list(k = 5)', 'learner$k(5)'], answer: [0, 1, 2], explain: 'All three first options work (the list version overwrites other settings). There is no $k() method.' },
+      /* ---- visual / code / slide questions (v4) ---- */
+      { type: 'tf', q: 'After running this code, <code>task$nrow</code> still prints <code>[1] 32</code>, because only <code>task2</code> was filtered.',
+        code: 'task = tsk("mtcars")      # 32 rows\ntask2 = task\ntask2$filter(1:10)\ntask$nrow',
+        answer: false,
+        explain: 'Tasks are R6 objects too. <code>task2 = task</code> copies only the reference, so <code>$filter()</code> shrinks the one shared task in place: <code>task$nrow</code> prints <code>[1] 10</code>. For an independent copy use <code>task2 = task$clone(deep = TRUE)</code>.',
+        lens: { food: 'Two names on one cutting board: whoever trims it trims it for both.', football: 'Two coaches, one film reel: cut it in the booth and it is cut for everyone.', moto: 'Two mechanics, one logbook: tear out pages and both lose them.' } },
+      { type: 'mc', q: 'What does the last line print?',
+        code: 'l1 = lrn("classif.rpart", cp = 0.1)\nl2 = l1$clone(deep = TRUE)\nl3 = l1\nl3$param_set$values$cp = 0.05\nl2$param_set$values$cp',
+        options: ['[1] 0.05', 'NULL', '[1] 0.1', 'Error: l2 is locked'], answer: 2,
+        explain: '<code>l2</code> was cloned <em>before</em> the change, so it is an independent object that keeps cp = 0.1. <code>l3 = l1</code> is only a second name for <code>l1</code>, so <code>l1</code> now has cp = 0.05 while <code>l2</code> does not.',
+        lens: { food: 'The photocopied recipe card does not see later scribbles on the original.', football: 'The photocopied playbook keeps the old call; the shared binder gets the edit.', moto: 'The second toolbox keeps its 0.1 setting; the shared one was changed.' } },
+      { type: 'num', q: 'Cheat-sheet split by hand. How many row ids end up in <code>test_set</code>?',
+        code: 'task = tsk("sonar")     # task$nrow is 208\ntrain_set = sample(task$nrow, 0.75 * task$nrow)\ntest_set  = setdiff(seq_len(task$nrow), train_set)\nlength(test_set)',
+        answer: 52, tolerance: 0,
+        explain: '<code>sample(208, 156)</code> draws 0.75 · 208 = 156 distinct row ids for training. <code>setdiff()</code> keeps the other 208 − 156 = 52 ids. Which ids land in each set is random; the sizes are fixed. Like <code>partition()</code>, this is a plain random split with no stratification.' },
+      { type: 'mc', q: 'You run these lines one after another. Which line stops with an error?',
+        code: 'task = tsk("sonar")                   # line 1\nlearner = lrn("classif.rpart")        # line 2\nlearner$model                         # line 3\npred = learner$predict(task)          # line 4\nlearner$train(task)                   # line 5',
+        options: ['Line 3: an untrained learner has no $model field', 'Line 4: you cannot predict with a learner that has not been trained', 'Line 5: $train() needs row_ids', 'None: mlr3 trains automatically when you predict'], answer: 1,
+        explain: 'Line 3 simply prints <code>NULL</code>, the empty model slot before training. Line 4 fails because there is no model yet: mlr3 stops with an error that the learner has not been trained. <code>row_ids</code> is optional in <code>$train()</code>, and mlr3 never trains silently. Swap lines 4 and 5 to fix it.' },
+      { type: 'num', q: 'Positive class is <code>"M"</code>. After the printed table you run <code>pred$set_threshold(0.7)</code> and then <code>pred$score(msr("classif.ce"))</code>. Which value is printed? (2 decimals)',
+        code: 'pred = learner$predict(task, row_ids = c(3, 17, 105, 150, 201))\nas.data.table(pred)',
+        output: '   row_ids  truth response prob.M prob.R\n     <int> <fctr>   <fctr>  <num>  <num>\n1:       3      R        M   0.62   0.38\n2:      17      R        R   0.20   0.80\n3:     105      M        M   0.91   0.09\n4:     150      M        M   0.66   0.34\n5:     201      M        M   0.68   0.32',
+        answer: 0.4, tolerance: 0.01,
+        explain: 'With t = 0.7 the response is M only if prob.M &gt; 0.7. Row 3 (0.62) becomes R, which is now correct. Rows 150 (0.66) and 201 (0.68) become R, but both are truly M, so they are now wrong. Rows 17 and 105 are unchanged and correct. That gives 2 errors out of 5, so ce = 0.4 (at t = 0.5 it was 1/5 = 0.2). No re-training is needed.',
+        lens: { food: 'Raising the bar for "contains nuts" to 70 % sure clears one false alarm but misses two real nut dishes.', football: 'Requiring 70 % confidence before calling the blitz: one fewer bad blitz, two missed ones.', moto: 'The inspector pulls a bike only above 0.7 fail-probability: one good bike saved, two faulty ones let through.' } },
+      { type: 'mc', q: 'Vehicle data: 846 rows, 18 numeric features plus the target <code>Class</code>. The code below prints <code>[1] 846</code>. What does <code>task$ncol</code> print next?',
+        code: 'task = as_task_classif(df.veh, target = "Class", id = "vehicle")\ntask$nrow',
+        output: '[1] 846',
+        options: ['[1] 18', '[1] 846', '[1] 20', '[1] 19'], answer: 3,
+        explain: '<code>$ncol</code> counts the target column plus all feature columns: 18 + 1 = 19. <code>length(task$feature_names)</code> would give 18, and <code>$nrow</code> counts observations (846).' },
+      { type: 'num', q: 'The figure shows the current prediction (<code>t = 0.5</code>, solid line). After <code>prediction$set_threshold(0.3)</code> (dashed line), how many of the 8 responses change?',
+        figure: qfigThresholdRows, figureCaption: 'Eight test rows: truth, predicted prob.pos (bar) and the response at the current threshold.',
+        answer: 3, tolerance: 0,
+        explain: 'A response flips when 0.3 &lt; prob.pos ≤ 0.5. That holds for rows 45 (0.46), 58 (0.38) and 63 (0.33), which all switch from neg to pos, so 3 responses change. Rows 45 and 63 become correct and row 58 becomes a false positive, so ce goes from 3/8 ≈ 0.38 to 2/8 = 0.25. The model and probabilities stay unchanged, so no re-training is needed.',
+        lens: { food: 'Lowering the "contains nuts" bar to 30 % flags three more dishes.', football: 'Dropping the blitz bar to 30 % turns three more snaps into blitz calls.', moto: 'At 0.3 the inspector pulls three more bikes from the grid.' } },
+      { type: 'num', q: 'Read the histogram: 60 test observations (30 per true class), response = pos if prob.pos &gt; 0.5. No probability lies exactly on a bin edge. Compute <code>classif.ce</code> (round to 2 decimals).',
+        figure: qfigProbHist, figureCaption: 'Counts of predicted prob.pos per true class (pos up, neg down); the line marks t = 0.5.',
+        answer: 0.18, tolerance: 0.01,
+        explain: 'False positives are neg bars right of 0.5: 2 + 1 + 1 + 1 + 0 = 5. False negatives are pos bars left of 0.5: 0 + 1 + 1 + 2 + 2 = 6. ce = (FP + FN)/n = 11/60 ≈ 0.18, so acc ≈ 0.82.',
+        lens: { food: 'Spoiled dishes the critic passed plus fresh ones he binned, divided by all 60 plates.', football: 'Count the blown calls on both sides of the line, then divide by 60 snaps.', moto: 'Faulty bikes passed plus good bikes failed, divided by 60 inspections.' } },
+      { type: 'mc', q: 'Which call belongs in the empty step 4 of this workflow?',
+        figure: qfigWorkflowGap, figureCaption: 'The canonical train/test workflow with one step missing.',
+        options: ['learner$train(task, row_ids = splits$test)', 'prediction$set_threshold(0.5)', 'learner$clone(deep = TRUE)', 'learner$train(task, row_ids = splits$train)'], answer: 3,
+        explain: 'Between splitting and predicting, the learner must be trained, and only on the <b>train</b> rows. Training on <code>splits$test</code> would leak the test data and make the score in step 6 optimistic. A threshold needs a Prediction object, which does not exist yet, and cloning does not train anything.',
+        lens: { food: 'Practise on the practice tickets, never on the blind-tasting ones.', football: 'Camp uses install reps; the scrimmage tape stays locked.', moto: 'Dyno runs come from the training laps; race-day laps stay sealed.' } },
+      { type: 'mc', q: 'Which code produces exactly this picture of names and objects?',
+        figure: qfigReferences, figureCaption: 'Arrows show which R6 object each name refers to.',
+        options: ['l1 = lrn("classif.kknn", k = 7)\nl2 = l1$clone(deep = TRUE)\nl3 = l1', 'l1 = lrn("classif.kknn", k = 7)\nl2 = l1\nl3 = l2', 'l1 = lrn("classif.kknn", k = 7)\nl2 = l1\nl3 = l1$clone(deep = TRUE)', 'l1 = lrn("classif.kknn", k = 7)\nl2 = l1$clone(deep = TRUE)\nl3 = l2$clone(deep = TRUE)'].map(o => '<code>' + o.replace(/\n/g, '; ') + '</code>'), answer: 2,
+        explain: 'l1 and l2 point to the <em>same</em> object, so l2 was made with <code>l2 = l1</code>. l3 points to a second object with the same settings, which is what <code>$clone(deep = TRUE)</code> creates. The first option would swap the roles of l2 and l3, the second gives one object, and the last gives three objects.',
+        lens: { food: 'Two cooks share one recipe card; the third got a photocopy.', football: 'Two coaches share the binder; the third has a photocopy.', moto: 'Two mechanics share a toolbox; the third bought his own.' } },
+      { type: 'multi', q: 'Based on this slide (and the next one), select ALL correct statements.',
+        slide: { ref: 'MDA_05 p. 27–28', title: 'Predicting Class Probabilities',
+          html: '<ul><li>class probabilities need to be declared when constructing the learner (!)</li><li>set <code>$predict_type</code> to <code>"prob"</code></li></ul><pre><code>&gt; lrn.rpart$predict_type\n[1] "response"\n&gt; lrn.rpart$predict_type = "prob"\n&gt; lrn.rpart$predict_type\n[1] "prob"</code></pre><ul><li>note that changes to the learner require re-training the model</li></ul><pre><code>&gt; lrn.rpart$train(task = task)\n&gt; pred.task = lrn.rpart$predict(task)\n row_ids truth response   prob.bus  prob.opel  prob.saab  prob.van\n       3  saab     opel 0.00000000 0.57727273 0.42272727 0.0000000</code></pre>' },
+        options: ['The default predict_type of lrn("classif.rpart") is "response"', 'After switching to "prob", the lecture re-trains with lrn.rpart$train(task = task)', 'predict_type is set on the Prediction object, not on the learner', 'The new predictions contain one prob.&lt;class&gt; column per class'], answer: [0, 1, 3],
+        explain: 'The slide prints <code>"response"</code> as the default, then sets <code>"prob"</code> on the <b>learner</b> and re-trains. The following predictions get columns prob.bus, prob.opel, prob.saab and prob.van, which sum to 1 per row (e.g. 0.58 + 0.42 for row 3). The threshold, by contrast, is changed on the Prediction with <code>$set_threshold()</code>.' },
+      { type: 'mc', q: 'Tutorial Ex. 3 compares a tree with the featureless baseline. What is the main caveat about the RMSE values 3.02 and 5.93?',
+        slide: { ref: 'Tutorial 03&04, Ex. 3', title: 'mlr3 on mtcars: rpart vs featureless',
+          html: '<ol type="a"><li>task: <code>task_mtcars &lt;- TaskRegr$new("mtcars_mpg", mtcars, "mpg")</code></li><li>learner: <code>learner_rpart &lt;- lrn("regr.rpart")</code>; <code>learner_rpart$train(task_mtcars)</code></li><li>tree: <code>learner_rpart$model</code> (root 32 obs, splits on cyl and hp)</li><li>evaluate <b>on the training data</b>:<pre><code>pred_rpart &lt;- learner_rpart$predict(task_mtcars)\npred_rpart$score(msr("regr.rmse"))\n#> regr.rmse\n#> 3.021207</code></pre></li><li><code>lrn("regr.featureless")</code> predicts the training mean of mpg (20.09):<pre><code>#> regr.rmse\n#> 5.93203</code></pre></li></ol><div class="formula" data-label="Root mean squared error" data-tex="\\mathrm{RMSE} = \\sqrt{\\frac{1}{n}\\sum_{i=1}^{n}\\left(y^{(i)} - \\hat{y}^{(i)}\\right)^2}">RMSE = √( (1/n) Σ (y⁽ⁱ⁾ − ŷ⁽ⁱ⁾)² )</div>' },
+        options: ['RMSE is not a valid measure for regression tasks in mlr3', 'Both learners are scored on the same rows they were trained on, so 3.02 is an optimistic training error, not a test error', 'The featureless learner should have been trained on fewer rows', 'TaskRegr$new() treats mpg as a feature, so the tree cheats'], answer: 1,
+        explain: 'Exercise (d) asks explicitly for performance <em>on the training data</em>: <code>$predict(task_mtcars)</code> predicts the same 32 cars used in <code>$train()</code>. That training error is optimistically biased. An honest estimate needs a train/test split (<code>partition()</code>, <code>row_ids</code>) or resampling (MDA_06). The comparison still shows the tree captures patterns, because its error is about half the baseline\'s.' }
     ],
 
     glossary: [

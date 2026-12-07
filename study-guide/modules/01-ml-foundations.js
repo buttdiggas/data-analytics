@@ -346,15 +346,20 @@
   }
 
   /* 6) Model complexity: polynomial degree under/overfit */
-  function vizComplexity(el, SG) {
+  /* shared data for the complexity viz and its quiz figure: 12 train / 40 test points, polynomial fits of degree 0..11 */
+  function complexityData(SG) {
     const r = SG.rng(21), g = t => Math.sin(2.2 * t) + 0.3 * t;
     const train = [], test = [];
     for (let i = 0; i < 12; i++) { const t = -1 + 2 * (i + 0.15 + 0.7 * r()) / 12; train.push({ x: t, y: g(t) + 0.28 * SG.randn(r) }); }
     for (let i = 0; i < 40; i++) { const t = -1 + 2 * r(); test.push({ x: t, y: g(t) + 0.28 * SG.randn(r) }); }
-    let deg = 1, showTest = false;
     const fits = []; for (let d = 0; d <= 11; d++) fits.push(lsq(train.map(p => Array.from({ length: d + 1 }, (_, k) => p.x ** k)), train.map(p => p.y)));
     const ev = (c, t) => c.reduce((s, ck, k) => s + ck * t ** k, 0);
     const errs = fits.map(c => ({ tr: mse(train, t => ev(c, t)), te: mse(test, t => ev(c, t)) }));
+    return { g, train, test, fits, ev, errs };
+  }
+  function vizComplexity(el, SG) {
+    const { g, train, test, fits, ev, errs } = complexityData(SG);
+    let deg = 1, showTest = false;
     const info = infoBox(SG);
     const f = SG.fig(el, (s, W, H) => {
       const L = lensPick(SG, { plain: ['x', 'y'], food: ['oven temperature (scaled)', 'rating'], football: ['snap count (scaled)', 'yards'], moto: ['throttle opening (scaled)', 'power gain'] });
@@ -442,11 +447,12 @@
   }
 
   /* 8) Loss-function shapes: L2 vs L1 vs 0-1 with a draggable residual */
+  const LOSS_XL = { plain: 'residual  y − ŷ', food: 'rating miss y − ŷ (stars)', football: 'yardage miss y − ŷ (yards)', moto: 'lap-time miss y − ŷ (seconds)' };
   function vizLossShapes(el, SG) {
     let res = 1.5, sc = null, dragging = false;
     const show = { l2: true, l1: true, l01: true };
     const info = infoBox(SG);
-    const XL = { plain: 'residual  y − ŷ', food: 'rating miss y − ŷ (stars)', football: 'yardage miss y − ŷ (yards)', moto: 'lap-time miss y − ŷ (seconds)' };
+    const XL = LOSS_XL;
     const f = SG.fig(el, (s, W, H) => {
       const fr = frame(SG, s, W, H, [-3, 3], [0, 5], { xl: lensPick(SG, XL), yl: 'loss L(y, ŷ)' }); sc = fr;
       const { x, y, m } = fr; const cp = clip(SG, s, m.l, m.t, W - m.l - m.r, H - m.t - m.b);
@@ -535,15 +541,16 @@
     { k: 'knn15', label: 'kNN, k = 15', short: 'kNN k=15' },
     { k: 'tree', label: 'Decision tree (depth 3)', short: 'tree' }
   ];
+  const ZOO_LAB = {
+    plain: ['x₁', 'x₂', 'class 1', 'class 0'],
+    food: ['spice level', 'cooking time', 'dish succeeded', 'dish failed'],
+    football: ['40-yd dash (scaled)', 'vertical jump (scaled)', 'starter', 'bust'],
+    moto: ['brake-pad wear', 'tyre-tread wear', 'passes inspection', 'fails inspection']
+  };
   function vizLearnerZoo(el, SG) {
     let data = 'circle', learner = 'logreg', cache = {};
     const info = infoBox(SG);
-    const LAB = {
-      plain: ['x₁', 'x₂', 'class 1', 'class 0'],
-      food: ['spice level', 'cooking time', 'dish succeeded', 'dish failed'],
-      football: ['40-yd dash (scaled)', 'vertical jump (scaled)', 'starter', 'bust'],
-      moto: ['brake-pad wear', 'tyre-tread wear', 'passes inspection', 'fails inspection']
-    };
+    const LAB = ZOO_LAB;
     const get = () => {
       const key = data;
       if (!cache[key]) { const train = makeZooData(data, data === 'linear' ? 31 : 41, 120), test = makeZooData(data, data === 'linear' ? 77 : 99, 200); cache[key] = { train, test, models: {} }; }
@@ -766,6 +773,120 @@
       SG.button('Next step ▶', () => { step = (step + 1) % 7; SG.sfx && SG.sfx.play('next'); f.redraw(); }, { kind: 'primary' })));
     const un = sOnWorld(SG, () => f.redraw());
     return () => { un(); f.destroy(); };
+  }
+
+  /* ================= v4: QUIZ FIGURES (read-the-plot questions; labels never give the answer away) ================= */
+  function quizFig(el, SG, draw, o) {
+    const f = SG.fig(el, draw, { height: o.height || 300, label: o.label });
+    const un = SG.onLens(() => f.redraw());
+    return () => { un(); f.destroy(); };
+  }
+  const legendRow = (SG, s, x, y, shape, fill, txt) => {
+    s.appendChild(shape === 'sq' ? SG.svg('rect', { x: x - 4.5, y: y - 8.5, width: 9, height: 9, fill }) : shape === 'tri' ? SG.svg('path', { d: `M${x},${y - 9} L${x + 5},${y} L${x - 5},${y} Z`, fill }) : SG.svg('circle', { cx: x, cy: y - 4, r: 4.5, fill }));
+    s.appendChild(SG.svg('text', { x: x + 9, y, 'font-size': 12, fill: 'var(--ink)' }, txt));
+  };
+
+  /* Q1) decision regions of an (unnamed) learner: kNN with k = 1 on the round-region zoo data */
+  let qZoo = null;
+  function figMysteryBoundary(el, SG) {
+    if (!qZoo) { const train = makeZooData('circle', 41, 120); qZoo = { train, fm: trainZoo('knn1', train) }; }
+    return quizFig(el, SG, (s, W, H) => {
+      const L = lensPick(SG, ZOO_LAB), small = W < 520, sqW = Math.min(W, H * 1.35), ox = (W - sqW) / 2;
+      const g = SG.svg('g', { transform: `translate(${ox},0)` }); s.appendChild(g);
+      const { x, y } = frame(SG, g, sqW, H, [0, 10], [0, 10], { xl: L[0] + ' (feature)', yl: L[1] + ' (feature)', t: 28 });
+      const nx = small ? 26 : 44, ny = small ? 24 : 34, dx = 10 / nx, dy = 10 / ny;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+        const c = qZoo.fm((i + 0.5) * dx, (j + 0.5) * dy);
+        g.appendChild(SG.svg('rect', { x: x(i * dx), y: y((j + 1) * dy), width: x(dx) - x(0) + 0.6, height: y(0) - y(dy) + 0.6, fill: c ? 'var(--c2)' : 'var(--c1)', 'fill-opacity': 0.16 }));
+      }
+      qZoo.train.forEach(p => g.appendChild(p.c ? SG.svg('rect', { x: x(p.a) - 4, y: y(p.b) - 4, width: 8, height: 8, fill: 'var(--c2)', stroke: 'var(--bg)' }) : SG.svg('circle', { cx: x(p.a), cy: y(p.b), r: 4.2, fill: 'var(--c1)', stroke: 'var(--bg)' })));
+      const lx0 = ox + (small ? 40 : 54); legendRow(SG, s, lx0, 16, 'sq', 'var(--c2)', L[2]); legendRow(SG, s, lx0 + (small ? 120 : 150), 16, 'ci', 'var(--c1)', L[3]);
+    }, { height: 300, label: 'Decision regions of an unnamed learner on training data' });
+  }
+
+  /* Q2) two panels: A = two features + class shapes + boundary, B = one feature vs numeric target + fitted line */
+  let qCR = null;
+  function figPanelsAB(el, SG) {
+    if (!qCR) {
+      const r = SG.rng(13), A = [], B = [];
+      for (let i = 0; i < 40; i++) { const a = 0.4 + 9.2 * r(), b = 0.4 + 9.2 * r(); A.push({ a, b, c: (b + 0.8 * a + 0.9 * SG.randn(r)) > 9 ? 1 : 0 }); }
+      for (let i = 0; i < 25; i++) { const xx = 0.4 + 9.2 * r(); B.push({ x: xx, y: 1 + 0.7 * xx + 0.8 * SG.randn(r) }); }
+      qCR = { A, B, fit: fitL2(B) };
+    }
+    return quizFig(el, SG, (s, W, H) => {
+      const pw = (W - 12) / 2;
+      const gA = SG.svg('g', {}), gB = SG.svg('g', { transform: `translate(${pw + 12},0)` }); s.appendChild(gA); s.appendChild(gB);
+      const fa = frame(SG, gA, pw, H, [0, 10], [0, 10], { xl: 'x₁', yl: 'x₂', t: 26 });
+      qCR.A.forEach(p => gA.appendChild(p.c ? SG.svg('rect', { x: fa.x(p.a) - 4, y: fa.y(p.b) - 4, width: 8, height: 8, fill: 'var(--c2)', stroke: 'var(--bg)' }) : SG.svg('circle', { cx: fa.x(p.a), cy: fa.y(p.b), r: 4.2, fill: 'var(--c1)', stroke: 'var(--bg)' })));
+      gA.appendChild(SG.svg('line', { x1: fa.x(0), y1: fa.y(9), x2: fa.x(10), y2: fa.y(1), stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
+      const fb = frame(SG, gB, pw, H, [0, 10], [-2, 12], { xl: 'x₁', yl: 'y', t: 26 });
+      const lf = t => qCR.fit.a + qCR.fit.b * t;
+      qCR.B.forEach(p => gB.appendChild(SG.svg('line', { x1: fb.x(p.x), x2: fb.x(p.x), y1: fb.y(p.y), y2: fb.y(lf(p.x)), stroke: 'var(--muted)', 'stroke-opacity': 0.7 })));
+      gB.appendChild(SG.svg('line', { x1: fb.x(0), y1: fb.y(lf(0)), x2: fb.x(10), y2: fb.y(lf(10)), stroke: 'var(--c4)', 'stroke-width': 2.5 }));
+      qCR.B.forEach(p => gB.appendChild(SG.svg('circle', { cx: fb.x(p.x), cy: fb.y(p.y), r: 4, fill: 'var(--c3)', stroke: 'var(--bg)' })));
+      gA.appendChild(SG.svg('text', { x: pw / 2, y: 16, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: 'var(--ink)' }, 'Panel A'));
+      gB.appendChild(SG.svg('text', { x: pw / 2, y: 16, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: 'var(--ink)' }, 'Panel B'));
+    }, { height: 290, label: 'Two panels A and B with learned models' });
+  }
+
+  /* Q3) three loss curves, numbered only: 1 = absolute, 2 = 0-1, 3 = squared */
+  function figLossCurves(el, SG) {
+    return quizFig(el, SG, (s, W, H) => {
+      const { x, y, m } = frame(SG, s, W, H, [-3, 3], [0, 5], { xl: lensPick(SG, LOSS_XL), yl: 'loss' });
+      const cp = clip(SG, s, m.l, m.t, W - m.l - m.r, H - m.t - m.b);
+      const grid = []; for (let i = 0; i <= 120; i++) grid.push(-3 + 6 * i / 120);
+      s.appendChild(SG.svg('path', { d: linePath(grid.map(t => [x(t), y(Math.abs(t))])), stroke: 'var(--c1)', 'stroke-width': 3, fill: 'none', 'clip-path': cp }));
+      s.appendChild(SG.svg('line', { x1: x(-3), x2: x(-0.05), y1: y(1), y2: y(1), stroke: 'var(--c2)', 'stroke-width': 3, 'stroke-dasharray': '7 4' }));
+      s.appendChild(SG.svg('line', { x1: x(0.05), x2: x(3), y1: y(1), y2: y(1), stroke: 'var(--c2)', 'stroke-width': 3, 'stroke-dasharray': '7 4' }));
+      s.appendChild(SG.svg('circle', { cx: x(0), cy: y(1), r: 4, fill: 'var(--bg)', stroke: 'var(--c2)', 'stroke-width': 2 }));
+      s.appendChild(SG.svg('circle', { cx: x(0), cy: y(0), r: 4, fill: 'var(--c2)' }));
+      s.appendChild(SG.svg('path', { d: linePath(grid.map(t => [x(t), y(Math.min(5.5, t * t))])), stroke: 'var(--c3)', 'stroke-width': 3, 'stroke-dasharray': '2 3', fill: 'none', 'clip-path': cp }));
+      const tag = (t, v, lbl, c) => { s.appendChild(SG.svg('circle', { cx: x(t), cy: y(v), r: 10, fill: 'var(--panel)', stroke: c, 'stroke-width': 2 })); s.appendChild(SG.svg('text', { x: x(t), y: y(v) + 4.5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: 'var(--ink)' }, lbl)); };
+      tag(-2.5, 2.5, '1', 'var(--c1)'); tag(-2.2, 1, '2', 'var(--c2)'); tag(1.9, 3.61, '3', 'var(--c3)');
+    }, { height: 280, label: 'Three numbered loss curves over the residual' });
+  }
+
+  /* Q4) two error curves vs polynomial degree (log scale), named only A and B */
+  function figErrorCurves(el, SG) {
+    const { errs } = complexityData(SG);
+    const lg = v => Math.max(-3, Math.min(3.4, Math.log10(Math.max(1e-9, v))));
+    return quizFig(el, SG, (s, W, H) => {
+      const { x, y } = frame(SG, s, W, H, [0, 11], [-3, 3.5], { xl: 'polynomial degree (model complexity)', yl: 'log₁₀(MSE)' });
+      [['tr', 'var(--ink)', '', 'A'], ['te', 'var(--c2)', '7 4', 'B']].forEach(([k, c, d, lbl]) => {
+        const xy = errs.map((e, i) => [x(i), y(lg(e[k]))]);
+        s.appendChild(SG.svg('path', { d: linePath(xy), stroke: c, 'stroke-width': 2.5, 'stroke-dasharray': d, fill: 'none' }));
+        xy.forEach(p => s.appendChild(k === 'tr' ? SG.svg('circle', { cx: p[0], cy: p[1], r: 3.5, fill: c }) : SG.svg('rect', { x: p[0] - 3.5, y: p[1] - 3.5, width: 7, height: 7, fill: c })));
+        const p0 = xy[10];
+        s.appendChild(SG.svg('text', { x: p0[0], y: p0[1] + (k === 'tr' ? 20 : -10), 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: c }, 'curve ' + lbl));
+      });
+    }, { height: 290, label: 'Two error curves A and B versus polynomial degree' });
+  }
+
+  /* Q5) kNN vote: hand-placed points, query ✚, dashed circle = neighbourhood of the 5 nearest */
+  const KNN_Q = { q: { x: 5, y: 5 }, pts: [
+    [5.5, 5.3, 0], [4.2, 5.4, 1], [5.2, 4.0, 1], [4.1, 4.4, 1], [6.2, 5.6, 0],
+    [6.6, 6.4, 0], [7, 7, 0], [7.5, 6, 0], [8, 8, 0], [6.8, 8.2, 0], [8.6, 6.8, 0],
+    [2, 2, 1], [3, 3, 1], [2.5, 4, 1], [3.5, 1.5, 1], [1.4, 3.2, 1],
+    [1.5, 8, 2], [2.5, 8.5, 2], [3, 7, 2], [1, 6.5, 2], [2, 9.2, 2], [3.6, 9, 2]] };
+  function knnVote(k) {
+    const d = KNN_Q.pts.map(p => ({ p, d: Math.hypot(p[0] - KNN_Q.q.x, p[1] - KNN_Q.q.y) })).sort((a, b) => a.d - b.d).slice(0, k);
+    const votes = [0, 0, 0]; d.forEach(o => votes[o.p[2]]++);
+    return { nn: d, votes, radius: d[d.length - 1].d };
+  }
+  function figKnnVote(el, SG) {
+    const SH = ['ci', 'sq', 'tri'], NM = ['class A', 'class B', 'class C'];
+    return quizFig(el, SG, (s, W, H) => {
+      const small = W < 520, sqW = Math.min(W, H * 1.3), ox = (W - sqW) / 2;
+      const g = SG.svg('g', { transform: `translate(${ox},0)` }); s.appendChild(g);
+      const { x, y } = frame(SG, g, sqW, H, [0, 10], [0, 10], { xl: 'x₁ (feature)', yl: 'x₂ (feature)', t: 28 });
+      const res = knnVote(5), rx = x(KNN_Q.q.x + res.radius) - x(KNN_Q.q.x), ry = y(KNN_Q.q.y) - y(KNN_Q.q.y + res.radius);
+      g.appendChild(SG.svg('ellipse', { cx: x(KNN_Q.q.x), cy: y(KNN_Q.q.y), rx: rx + 7, ry: ry + 7, fill: 'var(--accent)', 'fill-opacity': 0.07, stroke: 'var(--accent)', 'stroke-width': 1.8, 'stroke-dasharray': '6 4' }));
+      g.appendChild(SG.svg('text', { x: x(KNN_Q.q.x) + rx + 10, y: y(KNN_Q.q.y) - ry, 'font-size': 12, fill: 'var(--ink)' }, 'k = 5'));
+      KNN_Q.pts.forEach(p => { const cx = x(p[0]), cy = y(p[1]), c = SG.color(p[2] + 1); g.appendChild(p[2] === 1 ? SG.svg('rect', { x: cx - 5, y: cy - 5, width: 10, height: 10, fill: c, stroke: 'var(--bg)' }) : p[2] === 2 ? SG.svg('path', { d: `M${cx},${cy - 6.5} L${cx + 6},${cy + 4.5} L${cx - 6},${cy + 4.5} Z`, fill: c, stroke: 'var(--bg)' }) : SG.svg('circle', { cx, cy, r: 5.2, fill: c, stroke: 'var(--bg)' })); });
+      const qx = x(KNN_Q.q.x), qy = y(KNN_Q.q.y);
+      g.appendChild(SG.svg('path', { d: `M${qx - 8},${qy} L${qx + 8},${qy} M${qx},${qy - 8} L${qx},${qy + 8}`, stroke: 'var(--ink)', 'stroke-width': 3 }));
+      NM.forEach((nm, c) => legendRow(SG, s, ox + (small ? 40 : 54) + c * (small ? 92 : 100), 16, SH[c], SG.color(c + 1), nm));
+    }, { height: 300, label: 'k nearest neighbour vote for a query point' });
   }
 
   /* ================= MODULE ================= */
@@ -1040,7 +1161,7 @@
         id: 'tutorial-knn',
         title: 'Tutorial 01 · Exercise 1: kNN by hand on iris',
         tldr: "kNN by hand: compute Euclidean distances to training rows, take the k nearest, predict their majority class.",
-        check: { type: 'mc', q: "How does kNN predict the class of a new flower?", options: ["Class of the single farthest training point","Mean of all training targets","Majority class among its k nearest training points","Class with the largest feature values"], answer: 2, explain: "After computing distances to all training rows, the k nearest neighbours vote and the most frequent class wins." },
+        check: { type: 'mc', q: "How does kNN predict the class of a new flower (✚ in the figure)?", figure: figKnnVote, figureCaption: 'Dashed ring = the 5 nearest training points to the new observation ✚.', options: ["Class of the single farthest training point","Mean of all training targets","Majority class among its k nearest training points","Class with the largest feature values"], answer: 2, explain: "After computing distances to all training rows, the k nearest neighbours vote and the most frequent class wins." },
         html: `<p>Implement the <b>k-nearest-neighbor</b> classifier on R's <code>iris</code> data (150 flowers, 4 numeric features, target <code>Species</code> with 3 classes).</p>
 <ol><li><b>(a)</b> <code>df &lt;- iris</code>; visualise (ggplot of Sepal proportion = Sepal.Length/Sepal.Width vs Petal proportion = Petal.Length/Petal.Width, coloured by Species): setosa separates clearly (high petal proportion), versicolor/virginica overlap a bit.</li>
 <li><b>(b)</b> random 4:1 split → 120 training, 30 test rows; separate features (columns 1–4) from target (column 5) into <code>X_train, y_train, X_test, y_test</code>. <code>set.seed(10L)</code> makes it reproducible; <code>sample()</code> + <code>setdiff()</code>.</li>
@@ -1077,7 +1198,7 @@
         id: 'tutorial-ggplot',
         title: 'Tutorial 01 · Exercise 2: ggplot with nycflights13',
         tldr: "Use geom_boxplot for distributions and geom_col for pre-computed means; drop missing delays before averaging.",
-        check: { type: 'mc', q: "You computed mean arrival delay per carrier and want bars of exactly those heights. Which geom?", options: ["geom_bar()","geom_col()","geom_boxplot()","geom_point()"], answer: 1, explain: "geom_bar() counts rows; geom_col() uses pre-computed heights." },
+        check: { type: 'mc', q: "You computed mean arrival delay per carrier (code above) and want bars of exactly those heights. Which geom fills the blank?", code: 'delay <- flights %>%\n  drop_na(carrier, arr_delay) %>%\n  group_by(carrier) %>%\n  summarise(mean_delay = mean(arr_delay)) %>%\n  ungroup()\n\nggplot(delay, aes(x = carrier, y = mean_delay)) +\n  ____', options: ["geom_bar()","geom_col()","geom_boxplot()","geom_point()"], answer: 1, explain: "geom_bar() counts rows; geom_col() uses pre-computed heights." },
         html: `<ol><li><b>(a)</b> install/load <code>nycflights13</code>, inspect <code>flights</code> (<code>help(flights)</code>, <code>head()</code>, <code>summary()</code>) — all flights departing NYC in 2013; <code>arr_delay</code> = arrival delay in minutes (negative = early), <code>carrier</code> = two-letter airline code.</li>
 <li><b>(b)</b> boxplot of <code>arr_delay</code> per carrier: <code>ggplot(flights, aes(x = carrier, y = arr_delay)) + geom_boxplot()</code>. Delays are heavily right-skewed: boxes sit near 0, with extreme outliers up to ~1000+ minutes.</li>
 <li><b>(c)</b> mean arrival delay per carrier with dplyr, then <code>geom_col()</code>: <code>drop_na(carrier, arr_delay) %&gt;% group_by(carrier) %&gt;% summarise(mean_delay = mean(arr_delay)) %&gt;% ungroup()</code>. Means range from about −10 to 20+ minutes; some carriers (e.g. AS, HA) are early on average.</li></ol>
@@ -1160,7 +1281,68 @@
       { type: 'multi', q: 'Select ALL items of best practice 6 (assess plausibility and quality).', options: ['Which features are used by the model?', 'Are predicted values feasible?', 'How do the features interact?', 'Always use the most complex learner', 'Communicate the model to a domain expert', 'Visualize results'], answer: [0, 1, 2, 4, 5], explain: 'All except “most complex learner” — that contradicts best practice 3 (no sledgehammer for a nut).' },
       { type: 'mc', q: 'Raising a polynomial\'s degree from 3 to 11 on 12 training points typically…', options: ['raises training error, lowers test error', 'lowers training error towards 0, raises test error (overfit)', 'changes nothing', 'turns the task into classification'], answer: 1, explain: 'More flexible models reduce training risk (degree 11 interpolates 12 points) but generalise worse → why hyperparameters are tuned with resampling.', lens: { food: 'A recipe card with a rule for every single past order fails on tonight\'s guests.', football: 'A playbook built around last season\'s exact opponents fails against new ones.', moto: 'A setup tuned to every bump of one circuit is slow on the next one.' } },
       { type: 'mc', q: 'Feature selection belongs to which part of the pipeline according to best practice 5?', options: ['Data collection only', 'The tuning part of the evaluation loop', 'The performance measure', 'Prediction step'], answer: 1, explain: 'Slide: “feature selection (included in tuning part of the loop)”.' },
-      { type: 'tf', q: 'In the explanation intention, models may be arbitrarily complex as long as predictions are good.', answer: false, explain: 'That describes the prediction intention. Explanation needs interpretable structure.' }
+      { type: 'tf', q: 'In the explanation intention, models may be arbitrarily complex as long as predictions are good.', answer: false, explain: 'That describes the prediction intention. Explanation needs interpretable structure.' },
+      /* ---- v4: visual questions (figures, R code, slide recreations) ---- */
+      { type: 'mc', q: 'The shading shows what a trained model predicts everywhere in feature space; the markers are its training data. Which learner most likely produced these decision regions?',
+        figure: figMysteryBoundary, figureCaption: 'Squares and circles = the two classes of the training data; shading = predicted class.',
+        options: ['Logistic regression', 'Decision tree of depth 3', 'kNN with k = 1', 'Majority vote (featureless learner)'], answer: 2,
+        explain: 'Small islands of colour around single training points, a jagged border and every training point sitting in its own colour (100% training accuracy) are the signature of <b>kNN with k = 1</b>: each location takes the class of its single nearest neighbour, so noise is memorised. Logistic regression would give one straight border, a depth-3 tree at most 8 axis-parallel rectangles, the majority vote one colour everywhere.',
+        lens: { food: 'An apprentice who copies the single most similar past order, quirks included.', football: 'A scout who projects every prospect from his one closest comp, even if that comp was a fluke.', moto: 'A mechanic who copies the setup of the single most similar logbook bike, faults and all.' } },
+      { type: 'mc', q: 'Both panels show a supervised learning problem and its learned model. Which reading is correct?',
+        figure: figPanelsAB, figureCaption: 'Panel A: marker shape/colour shows the observed target. Panel B: grey segments connect each point to the line.',
+        options: ['A is classification (both axes are features, the target is the marker shape, the dashed line is a decision boundary); B is regression (the vertical axis is the numeric target, the line is ŷ = f̂(x₁))', 'Both are classification: each has a line that separates points', 'A is regression (the dashed line is a fitted trend), B is classification (two groups above and below the line)', 'Both are regression, because all axes are numeric'], answer: 0,
+        explain: 'The task type is decided by the target space 𝒴. In A the target is a category (two marker shapes), both axes are features and the learned model is a <b>decision boundary</b> → classification. In B the vertical axis <em>is</em> the target y ∈ ℝ, the model is a fitted line and the grey segments are residuals y − ŷ → regression. Numeric axes alone say nothing about the task type.',
+        lens: { food: 'A: dishes plotted by spice and cooking time, marked “succeeded/failed”. B: the guest rating itself is the height.', football: 'A: prospects by 40-yard dash and vertical, marked “starter/bust”. B: rookie yards are the height.', moto: 'A: bikes by pad wear and tread wear, marked “passed/failed”. B: lap time is the height.' } },
+      { type: 'mc', q: 'The figure plots three loss functions L(y, ŷ) against the residual y − ŷ. Which curve is the squared (L2) loss?',
+        figure: figLossCurves, figureCaption: 'Curves are numbered only. The open circle at residual 0 means the curve jumps there.',
+        options: ['Curve 2', 'Curve 3', 'Curve 1', 'None of them: squared loss is a straight line'], answer: 1,
+        explain: 'Curve 3 is the parabola r²: below the V-shaped absolute loss (curve 1, |r|) for |r| < 1, equal at |r| = 1, and far above it for |r| > 1, which is why squared loss is so sensitive to outliers. Curve 2 is the 0-1 loss of classification: 0 if right, 1 if wrong, whatever the size of the miss.' },
+      { type: 'mc', q: 'For one data set, polynomials of degree 0 to 11 were fitted to 12 training points. Curves A and B show two error measurements of these fits. Which reading is correct?',
+        figure: figErrorCurves, figureCaption: 'Vertical axis on a log scale: −1 means MSE 0.1, 1 means MSE 10.',
+        options: ['A is the test error and B the training error; high degrees underfit', 'A is the training error (it only ever falls as the degree grows); B is the error on unseen test data, lowest at a medium degree and exploding at high degrees (overfitting)', 'A and B are both training errors, for two different losses', 'B is the training error; it grows because high-degree polynomials cannot pass through the points'], answer: 1,
+        explain: 'Training (empirical) risk can only fall when the hypothesis space grows. Degree 11 has 12 parameters and interpolates the 12 points, so A drops to about 0. The test error B is U-shaped: degrees 0 to 2 underfit, degree 4 is best (test MSE about 0.09), degrees 9 to 11 chase noise and their test MSE explodes (above 30). The degree is a hyperparameter; training error alone cannot choose it.',
+        lens: { food: 'A recipe card with one rule per past order scores perfectly on the order book (A) and fails on tonight\'s guests (B).', football: 'A playbook tailored to every snap of last season looks perfect on film (A) and fails against a new opponent (B).', moto: 'A setup tuned to every bump of one circuit is perfect on the logged laps (A) and slow on the next track (B).' } },
+      { type: 'mc', q: 'kNN classifies the query ✚ using Euclidean distance and k = 5 (the dashed ring contains its 5 nearest neighbours). What is the prediction?',
+        figure: figKnnVote, figureCaption: 'Three classes: circles (A), squares (B), triangles (C).',
+        options: ['Class A, because the single closest point is a circle', 'Class C', 'A tie, so kNN cannot predict', 'Class B, by majority vote of the 5 neighbours'], answer: 3,
+        explain: 'Inside the ring are 2 circles (A) and 3 squares (B), so the majority vote gives <b>class B</b>. The nearest point (distance ≈ 0.58) is a circle, so k = 1 would predict A: k is a hyperparameter that changes the prediction. Class C has no point among the 5 nearest.',
+        lens: { food: 'Five most similar past orders: three were “spoiled”, two “fresh” → predict spoiled.', football: 'Five closest comps: three busts, two starters → project bust, even though the very closest comp started.', moto: 'Five most similar logbook bikes: three failed, two passed → predict fail.' } },
+      { type: 'mc', q: 'What does the last line print?',
+        code: 'library(mlr3)\ntask = tsk("iris")\nc(task$nrow, length(task$feature_names))',
+        options: ['[1] 150   5', '[1]   4 150', '[1] 120   4', '[1] 150   4'], answer: 3,
+        explain: 'The built-in iris task has 150 rows (observations). <code>$feature_names</code> lists only the 4 features (Sepal/Petal Length/Width); the target <code>Species</code> is stored separately in <code>$target_names</code>. So the result is n = 150, p = 4. (<code>task$ncol</code> would be 5, because it counts the target too.)' },
+      { type: 'mc', q: 'This script stops with an error. Which line contains the mistake?',
+        code: 'library(mlr3)\ntask    = tsk("iris")                         # line 1\nlearner = lrn("regr.rpart")                   # line 2\nsplit   = partition(task, ratio = 0.8)        # line 3\nlearner$train(task, row_ids = split$train)    # line 4\npred    = learner$predict(task, row_ids = split$test)  # line 5',
+        options: ['Line 1: tsk("iris") is not a built-in task', 'Line 2: a regression learner is used on a classification task', 'Line 3: partition() needs ratio = 4', 'Line 5: $predict() needs the test data as a data.frame'], answer: 1,
+        explain: 'iris has a categorical target (Species), so <code>tsk("iris")</code> is a <b>classification</b> task. Learner keys start with the task type: <code>lrn("classif.rpart")</code> fits it, <code>lrn("regr.rpart")</code> does not. The error appears when <code>$train()</code> runs (line 4), but the mistake is the learner choice in line 2. <code>partition(task, ratio = 0.8)</code> returns row ids for an 80/20 split (120/30 for iris), and <code>$predict(task, row_ids = …)</code> is valid.',
+        lens: { food: 'Ordering a star-rating chef for a yes/no “will it sell?” ticket.', football: 'Asking the yardage analyst to call first down yes/no.', moto: 'Handing a pass/fail inspection to the lap-time engineer.' } },
+      { type: 'num', q: 'Suppose the last line prints the output shown. What is the test accuracy (classif.acc)? Round to 2 decimals.',
+        code: 'library(mlr3)\nlibrary(mlr3learners)\nset.seed(10L)\ntask    = tsk("iris")\nlearner = lrn("classif.kknn", k = 5)\nsplit   = partition(task, ratio = 0.8)   # 120 train / 30 test rows\nlearner$train(task, row_ids = split$train)\npred = learner$predict(task, row_ids = split$test)\npred$score(msr("classif.ce"))',
+        output: 'classif.ce \n0.03333333 ',
+        answer: 0.97, tolerance: 0.01,
+        explain: '<code>classif.ce</code> is the classification error = share of wrong predictions, here 1/30. Accuracy = 1 − ce = 1 − 0.03 = <b>0.97</b> (29 of 30 test flowers right), the same as the hand-made kNN in Tutorial 01. In mlr3, <code>pred$score(msr("classif.acc"))</code> would print it directly.' },
+      { type: 'tf', q: 'The console prints <code>NULL</code> because the learner is not yet trained: k = 5 is a hyperparameter stored in the learner, while the model (with its parameters) only exists after <code>$train()</code>.',
+        code: 'library(mlr3learners)\nlearner = lrn("classif.kknn", k = 5)\nlearner$model',
+        output: 'NULL',
+        answer: true,
+        explain: 'Learner ≠ model. The learner is the data-independent construct (algorithm + hyperparameters such as k). The fitted model is stored in <code>learner$model</code>, which is <code>NULL</code> before training (MDA_05) and filled after <code>learner$train(task)</code>.',
+        lens: { food: 'A hired apprentice with his rule “compare 5 similar orders” has not written a recipe card yet.', football: 'A scout with his method has no grading sheet before he watches any film.', moto: 'A mechanic with his method has no setup sheet before the first dyno session.' } },
+      { type: 'num', q: 'What number does the last line print? (Tutorial 01 distance function.)',
+        code: 'library(tidyverse)\ndist = function(p, q) {\n  (p - q)**2 %>% sum %>% sqrt\n}\ndist(c(1, 2), c(4, 6))',
+        answer: 5, tolerance: 0.01,
+        explain: 'Differences (1 − 4, 2 − 6) = (−3, −4); squared (9, 16); sum 25; square root <b>5</b>. R prints <code>[1] 5</code>. This is the Euclidean distance that kNN uses to find the nearest training rows.' },
+      { type: 'num', q: 'Use the empirical risk from the slide with the <b>absolute loss</b> L(y, ŷ) = |y − ŷ|. Training targets y = (3, 5, 8), predictions ŷ = (4, 5, 5). Compute R(θ) (round to 2 decimals).',
+        slide: { ref: 'MDA_02 p. 25', title: 'How the Performance Measure Affects the Model',
+          html: '<ul><li>loss quantifies the deviation between true and predicted target</li><li>empirical risk = aggregation of all losses across the (training) data:</li></ul><div class="formula" data-tex="\\mathcal{R}(\\theta) = \\frac{1}{n}\\sum_{i=1}^{n} L(y_i, \\hat{y}_i) \\quad\\text{with}\\quad \\hat{y}_i := f_\\theta(x_{i1}, \\dots, x_{ip})">R(θ) = (1/n) Σ L(yᵢ, ŷᵢ) with ŷᵢ := f<sub>θ</sub>(xᵢ₁, …, xᵢₚ)</div><ul><li>training = looking for the best parametrization of the learner → <b>risk minimization</b>: the model parameters θ with the lowest risk (on the training data)</li><li>the choice of the loss function affects the model\'s parametrization</li></ul>' },
+        answer: 1.33, tolerance: 0.01,
+        explain: 'Losses |3 − 4| = 1, |5 − 5| = 0, |8 − 5| = 3. Sum 4, n = 3 → R(θ) = 4/3 ≈ <b>1.33</b>. With squared loss it would be (1 + 0 + 9)/3 = 3.33: the large miss counts much more, which is why the loss changes which θ is optimal.',
+        lens: { food: 'Average how far each guessed rating was off: 1, 0 and 3 stars.', football: 'Average yardage miss over three plays: 1, 0 and 3 yards.', moto: 'Average lap-time miss over three laps: 1, 0 and 3 seconds.' } },
+      { type: 'multi', q: 'Based on this slide, select ALL correct statements.',
+        slide: { ref: 'MDA_02 p. 21', title: 'ML Building Blocks: Learner',
+          html: '<ul><li>a learner encapsulates the actual supervised learning model: the algorithm that trains the (classification / regression) model on training data</li><li>it also lets you specify its (default) hyperparameters</li><li><b>learner vs. model</b><ul><li>learner: a (data-independent) general construct defining which ML algorithm (and hyperparameters) will be used</li><li>model: an instantiation of the learner on the data, with model parameters that are optimal for that data</li></ul></li></ul>' },
+        options: ['The learner exists before any data is seen: it fixes the algorithm and its hyperparameters', 'The model is the learner fitted to data, with the parameters that are optimal for that data', 'The learner already contains the optimal model parameters before training', 'In mlr3, lrn("classif.rpart") creates a learner, and after $train() the fitted model is stored in its $model field', 'Two models trained from the same learner on different data sets always have identical parameters'],
+        answer: [0, 1, 3],
+        explain: 'Learner = recipe for learning (data-independent, carries the hyperparameters); model = what training produces on a specific data set (data-dependent parameters, e.g. tree splits or regression coefficients). So different training data give different models from the same learner, and the learner holds no fitted parameters before <code>$train()</code>.' }
     ],
     glossary: [
       { term: 'Machine learning', def: 'Computer-aided, automated learning of models relating features X₁…Xₚ to a potentially associated target Y.' },

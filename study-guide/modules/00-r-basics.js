@@ -743,6 +743,131 @@
     return () => { un(); f.destroy(); };
   }
 
+  /* ================= v4: QUIZ FIGURES (read-the-plot questions; plain SVG, no answer in labels) ================= */
+  const Q4 = ['compact', 'midsize', 'subcompact', 'suv'];   // the 4 classes of the sample that have BOTH years
+  const MPG4 = MPG.filter(r => Q4.includes(r.class));
+  // y grid + tick labels + axis titles, ggplot-style
+  function qFrame(s, SG, W, H, o) {
+    const m = o.m;
+    o.yTicks.forEach(t => {
+      s.appendChild(SG.svg('line', { x1: m.l, x2: W - m.r, y1: o.y(t), y2: o.y(t), stroke: 'var(--grid)' }));
+      s.appendChild(SG.svg('text', { x: m.l - 5, y: o.y(t) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--muted)' }, SG.fmt(t, 2)));
+    });
+    const cy = (m.t + H - m.b) / 2;
+    s.appendChild(SG.svg('text', { x: 12, y: cy, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink)', transform: 'rotate(-90 12 ' + cy + ')' }, o.yLab));
+    s.appendChild(SG.svg('text', { x: m.l + (W - m.l - m.r) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink)' }, o.xLab));
+  }
+  function qLegend(s, SG, x, y, title, levels, shape) {
+    s.appendChild(SG.svg('text', { x, y, 'font-size': 12, fill: 'var(--ink)', 'font-weight': 700 }, title));
+    levels.forEach((lv, i) => {
+      const yy = y + 10 + i * 17;
+      s.appendChild(shape === 'point' ? SG.svg('circle', { cx: x + 6, cy: yy + 5, r: 4.5, fill: SG.color(i + 1) }) : SG.svg('rect', { x, y: yy, width: 11, height: 11, fill: SG.color(i + 1) }));
+      s.appendChild(SG.svg('text', { x: x + 16, y: yy + 10, 'font-size': 12, fill: 'var(--ink)' }, String(lv).slice(0, 10)));
+    });
+  }
+  // Q-F1 / Q-F3: displ vs hwy scatter, optional colour = class, optional facet_wrap(~ year)
+  function qScatter(el, SG, o) {
+    const clsLv = sortLv(MPG.map(r => r.class));
+    const f = SG.fig(el, (s, W, H) => {
+      const small = W < 520, legW = o.colour ? (small ? 84 : 100) : 0;
+      const m = { l: 44, r: 8 + legW, t: o.facet ? 26 : 12, b: 40 };
+      const panels = o.facet ? sortLv(MPG.map(r => r[o.facet])) : [null];
+      const pw = (W - m.l - m.r) / panels.length;
+      const y = SG.scale([14, 46], [H - m.b, m.t]);
+      qFrame(s, SG, W, H, { m, xLab: 'displ', yLab: 'hwy', y, yTicks: [20, 30, 40] });
+      panels.forEach((p, pi) => {
+        const x0 = m.l + pi * pw + (pi ? 4 : 0), x1 = m.l + (pi + 1) * pw - (pi < panels.length - 1 ? 4 : 0);
+        const x = SG.scale([1.3, 6.5], [x0 + 6, x1 - 6]);
+        s.appendChild(SG.svg('rect', { x: x0, y: m.t, width: x1 - x0, height: H - m.b - m.t, fill: 'none', stroke: 'var(--grid)' }));
+        if (p !== null) {
+          s.appendChild(SG.svg('rect', { x: x0, y: m.t - 18, width: x1 - x0, height: 17, fill: 'var(--panel)', stroke: 'var(--grid)' }));
+          s.appendChild(SG.svg('text', { x: (x0 + x1) / 2, y: m.t - 5, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink)' }, String(p)));
+        }
+        ((small && panels.length > 1) ? [2, 4, 6] : [2, 3, 4, 5, 6]).forEach(t => s.appendChild(SG.svg('text', { x: x(t), y: H - m.b + 15, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }, String(t))));
+        MPG.filter(r => p === null || r[o.facet] === p).forEach(r => s.appendChild(SG.svg('circle', { cx: x(r.displ), cy: y(r.hwy), r: small ? 3.5 : 4.5, fill: o.colour ? SG.color(clsLv.indexOf(r.class) + 1) : 'var(--ink)', opacity: 0.85 })));
+      });
+      if (o.colour) qLegend(s, SG, W - legW + 2, m.t + 8, 'class', clsLv, 'point');
+    }, { height: 300, label: 'scatter plot for a quiz question' });
+    return () => f.destroy();
+  }
+  // Q-F2 (and the ggplot-geoms quick check): bar chart of class, fill = factor(year), position = pos
+  function qBars(el, SG, pos) {
+    const yrs = [1999, 2008];
+    const cnt = Q4.map(c => yrs.map(yr => MPG4.filter(r => r.class === c && r.year === yr).length));
+    const f = SG.fig(el, (s, W, H) => {
+      const small = W < 520, legW = small ? 84 : 104;
+      const m = { l: 44, r: 8 + legW, t: 12, b: 40 };
+      const yMax = pos === 'fill' ? 1 : pos === 'dodge' ? Math.max(...cnt.flat()) + 1 : Math.max(...cnt.map(a => a[0] + a[1])) + 1;
+      const y = SG.scale([0, yMax], [H - m.b, m.t]);
+      const ticks = pos === 'fill' ? [0, 0.25, 0.5, 0.75, 1] : Array.from({ length: Math.floor(yMax / 2) + 1 }, (_, i) => i * 2);
+      qFrame(s, SG, W, H, { m, xLab: 'class', yLab: 'count', y, yTicks: ticks });
+      const band = (W - m.l - m.r) / Q4.length;
+      Q4.forEach((c, i) => {
+        const cx = m.l + (i + 0.5) * band, bw = band * 0.9, tot = cnt[i][0] + cnt[i][1];
+        let acc = 0;
+        // ggplot stacks the LAST level at the bottom; draw 2008 first (bottom), then 1999 on top
+        [1, 0].forEach(j => {
+          const n = cnt[i][j];
+          if (pos === 'dodge') s.appendChild(SG.svg('rect', { x: cx - bw / 2 + j * bw / 2, y: y(n), width: bw / 2, height: y(0) - y(n), fill: SG.color(j + 1) }));
+          else {
+            const v0 = pos === 'fill' ? acc / tot : acc, v1 = pos === 'fill' ? (acc + n) / tot : acc + n;
+            s.appendChild(SG.svg('rect', { x: cx - bw / 2, y: y(v1), width: bw, height: y(v0) - y(v1), fill: SG.color(j + 1), stroke: 'var(--bg)' }));
+            acc += n;
+          }
+        });
+        s.appendChild(SG.svg('text', { x: cx, y: H - m.b + 15, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }, small ? c.slice(0, 5) : c));
+      });
+      qLegend(s, SG, W - legW + 2, m.t + 8, 'factor(year)', yrs, 'bar');
+    }, { height: 290, label: 'bar chart for a quiz question' });
+    return () => f.destroy();
+  }
+  // Q-F4: boxplot of hwy by class (ggplot rules: box = IQR (type-7 quantiles), whiskers to 1.5 IQR, dots = outliers)
+  function qBox(el, SG) {
+    const f = SG.fig(el, (s, W, H) => {
+      const small = W < 520, m = { l: 44, r: 10, t: 12, b: 40 };
+      const y = SG.scale([14, 46], [H - m.b, m.t]);
+      qFrame(s, SG, W, H, { m, xLab: 'class', yLab: 'hwy', y, yTicks: [20, 30, 40] });
+      const band = (W - m.l - m.r) / Q4.length;
+      Q4.forEach((c, i) => {
+        const v = MPG4.filter(r => r.class === c).map(r => r.hwy).sort((a, b) => a - b);
+        const cx = m.l + (i + 0.5) * band, w = band * 0.6;
+        const q1 = quant(v, 0.25), q2 = quant(v, 0.5), q3 = quant(v, 0.75), iqr = q3 - q1;
+        const lo = Math.min(...v.filter(t => t >= q1 - 1.5 * iqr)), hi = Math.max(...v.filter(t => t <= q3 + 1.5 * iqr));
+        s.appendChild(SG.svg('line', { x1: cx, x2: cx, y1: y(lo), y2: y(hi), stroke: 'var(--ink)' }));
+        s.appendChild(SG.svg('rect', { x: cx - w / 2, y: y(q3), width: w, height: Math.max(1, y(q1) - y(q3)), fill: 'var(--panel)', stroke: 'var(--ink)' }));
+        s.appendChild(SG.svg('line', { x1: cx - w / 2, x2: cx + w / 2, y1: y(q2), y2: y(q2), stroke: 'var(--ink)', 'stroke-width': 2.5 }));
+        v.filter(t => t < lo || t > hi).forEach(t => s.appendChild(SG.svg('circle', { cx, cy: y(t), r: 3, fill: 'var(--ink)' })));
+        s.appendChild(SG.svg('text', { x: cx, y: H - m.b + 15, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }, small ? c.slice(0, 5) : c));
+      });
+    }, { height: 290, label: 'box plot for a quiz question' });
+    return () => f.destroy();
+  }
+  // Q-F5: lens scene — 8 rows before/after an unknown filter(); kept rows solid, dropped rows faded
+  function qShelf(el, SG) {
+    const rows = [0, 2, 4, 6, 10, 13, 20, 23].map(i => MPG[i]);
+    const keep = r => r.hwy >= 26;   // the hidden condition (answer of the question)
+    const f = SG.fig(el, (s, W, H) => {
+      const small = W < 520, world = SG.scene ? SG.scene.world() : 'plain';
+      const wd = SG.scene ? SG.scene.words(world) : { items: 'rows', good: 'kept', bad: 'dropped' };
+      const per = small ? 4 : 8, nRow = Math.ceil(rows.length / per);
+      const cw = (W - 20) / per, rh = (H - 26) / nRow, size = Math.min(cw * 0.6, rh * 0.42, 58);
+      s.appendChild(SG.svg('text', { x: 10, y: 16, 'font-size': 12, fill: 'var(--muted)' }, small ? 'solid = kept, faded = dropped' : rows.length + ' ' + wd.items + ' in · solid = kept (' + wd.good + '), faded = dropped (' + wd.bad + ')'));
+      rows.forEach((r, i) => {
+        const pass = keep(r), cx = 10 + (i % per) * cw + cw / 2, ry = 26 + Math.floor(i / per) * rh, cy = ry + size / 2 + 4;
+        let g = null;
+        if (SG.scene) g = SG.scene.role(s, 'item', { x: cx, y: cy, size, state: pass ? 'good' : 'bad', world, cls: r.cyl / 2 });
+        else { g = SG.svg('circle', { cx, cy, r: size / 3, fill: pass ? 'var(--good)' : 'var(--bad)' }); s.appendChild(g); }
+        if (!pass && g) g.setAttribute('opacity', '0.35');
+        const col = pass ? 'var(--ink)' : 'var(--muted)';
+        s.appendChild(SG.svg('text', { x: cx, y: ry + size + 20, 'text-anchor': 'middle', 'font-size': 11, fill: col }, 'displ ' + cellFmt(r.displ)));
+        s.appendChild(SG.svg('text', { x: cx, y: ry + size + 34, 'text-anchor': 'middle', 'font-size': 11, fill: col, 'font-weight': pass ? 700 : 400 }, 'hwy ' + r.hwy));
+        s.appendChild(SG.svg('text', { x: cx, y: ry + size + 48, 'text-anchor': 'middle', 'font-size': 10, fill: pass ? 'var(--good)' : 'var(--bad)' }, pass ? 'kept' : 'dropped'));
+      });
+    }, { height: 300, label: 'rows kept and dropped by a filter' });
+    const un = SG.scene ? SG.scene.onWorld(() => f.redraw()) : () => {};
+    return () => { un(); f.destroy(); };
+  }
+
   /* ================= MODULE ================= */
   SG.registerModule({
     id: 'r-basics',
@@ -849,7 +974,7 @@
         id: 'vectors',
         title: 'Vectors: c(), sequences and indexing',
         tldr: "Everything is a vector: build with c(), :, seq(), rep(); index from 1 by position, negative index or mask.",
-        check: {"type": "mc", "q": "<code>v &lt;- seq(10, 100, by = 10)</code>. What is <code>v[4]</code>?", "options": ["30", "4", "50", "40"], "answer": 3, "explain": "R indexes from 1: v = 10, 20, 30, 40, … so the 4th element is 40."},
+        check: {"type": "mc", "q": "What does the last line return?", "code": "v <- seq(10, 100, by = 10)\nv[4]", "options": ["30", "4", "50", "40"], "answer": 3, "explain": "R indexes from 1: v = 10, 20, 30, 40, … so the 4th element is 40."},
         html: `<p>In essence <b>all R variables are vectors</b> (a single number is a vector of length 1). Combine values with <code>c()</code> (<em>combine</em>): <code>c(1, 1, 2, 3, 5, 8)</code>.</p>
 <p>Generators: <code>1:6</code> (integer sequence), <code>seq(0, 2, by = 0.5)</code> → <code>0.0 0.5 1.0 1.5 2.0</code>, <code>rep(1:3, times = 2)</code> → <code>1 2 3 1 2 3</code>, <code>rep(1:3, each = 2)</code> → <code>1 1 2 2 3 3</code>.</p>
 <p><b>Indexing</b> with numeric or logical vectors, for <code>v &lt;- seq(10, 100, by = 10)</code>:</p>
@@ -984,7 +1109,7 @@
         id: 'summarise-group',
         title: 'summarise() and group_by()',
         tldr: "summarise() collapses data to one row, or one row per group after group_by(), which alone only tags rows.",
-        check: {"type": "mc", "q": "How many rows does <code>mpg %&gt;% group_by(class) %&gt;% summarise(n = n())</code> return?", "options": ["7 (one per class)", "234", "1", "11"], "answer": 0, "explain": "summarise() returns one row per group; mpg has 7 classes (2seater, compact, midsize, minivan, pickup, subcompact, suv)."},
+        check: {"type": "mc", "q": "How many rows does this pipeline return (full mpg data)?", "code": "mpg %>%\n  group_by(class) %>%\n  summarise(n = n())", "options": ["7 (one per class)", "234", "1", "11"], "answer": 0, "explain": "summarise() returns one row per group; mpg has 7 classes (2seater, compact, midsize, minivan, pickup, subcompact, suv)."},
         html: `<p><code>summarise()</code> (or <code>summarize()</code>) builds a user-specified aggregation: one row for the whole data, or <b>one row per group</b> if preceded by <code>group_by()</code>. Helper functions:</p>
 <ul><li><code>n()</code>, <code>n_distinct()</code>: number of (distinct) observations</li><li><code>mean()</code>, <code>median()</code>: location</li><li><code>sd()</code>, <code>IQR()</code>, <code>mad()</code>: spread</li><li><code>first()</code>, <code>last()</code>, <code>nth()</code>: first, last, n-th element</li><li><code>any()</code>, <code>all()</code>: logical aggregation</li><li>also <code>min()</code>, <code>max()</code>, <code>sum()</code></li></ul>
 <p>Whole data: <code>mtcars %>% summarize(no.of.cars = n(), avg.hp = mean(hp), min.wt = min(wt))</code> → 1 row: 32, 147, 1.51. By group <code>group_by(cyl)</code> → 3 rows: cyl 4 → 11 cars, avg.hp 82.6; cyl 6 → 7, 122; cyl 8 → 14, 209.</p>
@@ -1041,7 +1166,7 @@
         id: 'ggplot-geoms',
         title: 'Geoms and facets: bars, histograms, boxplots, violins, jitter',
         tldr: "Pick the geom by data type: bars count categories, histograms bin continuous x, boxplots/violins compare y across groups.",
-        check: {"type": "mc", "q": "Which <code>geom_bar()</code> position makes every bar the same height (1) so you compare proportions?", "options": ["\"stack\"", "\"dodge\"", "\"fill\"", "\"identity\""], "answer": 2, "explain": "position = \"fill\" stacks and rescales every bar to 1; \"dodge\" puts groups side by side, \"stack\" (default) piles up counts."},
+        check: {"type": "mc", "q": "Which <code>geom_bar()</code> position makes every bar the same height (1) so you compare proportions, as in this chart?", figure: (el, SG) => qBars(el, SG, 'fill'), figureCaption: "Bars of class counts split by year.", "options": ["\"stack\"", "\"dodge\"", "\"fill\"", "\"identity\""], "answer": 2, "explain": "position = \"fill\" stacks and rescales every bar to 1; \"dodge\" puts groups side by side, \"stack\" (default) piles up counts."},
         html: `<ul><li><b>Bar plot</b> (counts of a categorical x): <code>aes(x = cut) + geom_bar()</code>. With <code>fill = color</code> → <b>stacked</b> bars; <code>geom_bar(position = "dodge")</code> → side by side; <code>position = "fill"</code> → <b>proportions</b> (each bar height 1).</li>
 <li><b>Histogram</b> (distribution of a continuous x): <code>geom_histogram()</code>; message <code>stat_bin() using bins = 30. Pick better value binwidth.</code></li>
 <li><b>Boxplot</b> of continuous y per category x: <code>aes(x = cut, y = carat) + geom_boxplot()</code>; <b>violin</b>: <code>geom_violin()</code> (density shape); add <code>fill = cut</code> for colour.</li>
@@ -1165,7 +1290,53 @@
       { type: 'mc', q: 'Tut 00 (g) — which call counts the cars per class?', options: ['summarise(n_cars = count())', 'summarise(n_cars = n())', 'mutate(n_cars = length())', 'summarise(n_cars = nrow())'], answer: 1, explain: 'n() counts rows in the current group.' },
       { type: 'mc', q: 'What does <code>l[[2]]</code> return for <code>l &lt;- list(coin = c("Heads","Tails"), dice = 1:6)</code>?', options: ['list(dice = 1:6)', '1 2 3 4 5 6', '"Tails"', 'An error'], answer: 1, explain: 'Double brackets extract the element itself; l[2] would return a sub-list.' },
       { type: 'mc', q: 'Which theme call moves the legend to the top?', options: ['theme_bw(legend = "top")', 'labs(legend = "top")', 'theme(legend.position = "top")', 'ggsave(legend = "top")'], answer: 2, explain: 'theme() changes specific non-data elements, such as legend.position.' },
-      { type: 'mc', q: 'What does <code>ggsave("figure.png")</code> save?', options: ['Nothing — plot argument is mandatory', 'The last generated plot, as PNG', 'All plots of the session', 'The data as a PNG table'], answer: 1, explain: 'Only the file name is required; default plot = last_plot(); extension chooses the device.' }
+      { type: 'mc', q: 'What does <code>ggsave("figure.png")</code> save?', options: ['Nothing — plot argument is mandatory', 'The last generated plot, as PNG', 'All plots of the session', 'The data as a PNG table'], answer: 1, explain: 'Only the file name is required; default plot = last_plot(); extension chooses the device.' },
+      /* ---- v4: visual questions (figures, R code, slide recreations) ---- */
+      { type: 'mc', q: 'Which call produced this plot?', figure: (el, SG) => qScatter(el, SG, { colour: true }), figureCaption: 'Drawn from the 26-row mpg sample used in this module.',
+        options: ['ggplot(mpg, aes(x = hwy, y = displ, colour = class)) + geom_point()', 'ggplot(mpg, aes(x = displ, y = hwy)) + geom_point(colour = "class")', 'ggplot(mpg, aes(x = displ, y = hwy, colour = class)) + geom_point()', 'ggplot(mpg, aes(x = displ, y = hwy, colour = class)) + geom_line()'], answer: 2,
+        explain: 'Read the axis titles: displ is on x and hwy on y, so option 1 (axes swapped) is out. The points are coloured with a legend titled "class", so <code>colour = class</code> is a mapping <em>inside</em> aes(). Writing <code>colour = "class"</code> outside aes() is a fixed setting, and here R fails with "Unknown colour name: class". geom_line() would join the points with lines.' },
+      { type: 'mc', q: 'This bar chart was made with <code>ggplot(mpg4, aes(x = class, fill = factor(year))) + geom_bar(position = ___)</code>. Which value fills the blank?', figure: (el, SG) => qBars(el, SG, 'dodge'), figureCaption: 'mpg4 = the four classes of the sample that have cars from both years.',
+        options: ['"stack"', '"dodge"', '"fill"', '"jitter"'], answer: 1,
+        explain: 'The two year bars stand <b>side by side</b> inside each class and the y axis shows raw counts, so the position is "dodge". "stack" (the default) would pile 1999 on top of 2008, and "fill" would stack them and stretch every bar to height 1. "jitter" is for points, not bars.',
+        lens: { food: 'Two plates per dish type set next to each other on the pass, not stacked.', football: 'Two seasons of the same position group lined up shoulder to shoulder, not stacked on the depth chart.', moto: 'Two model years of each bike class parked side by side in the garage.' } },
+      { type: 'mc', q: 'Which extra layer creates the two panels in this plot (base: <code>ggplot(mpg, aes(displ, hwy)) + geom_point()</code>)?', figure: (el, SG) => qScatter(el, SG, { facet: 'year' }), figureCaption: 'Look at the strips above the panels and how the panels are arranged.',
+        options: ['+ facet_grid(rows = vars(year))', '+ aes(colour = factor(year))', '+ group_by(year)', '+ facet_wrap(~ year)'], answer: 3,
+        explain: 'One panel per value of year, placed next to each other with a strip label on top: that is <code>facet_wrap(~ year)</code>. <code>facet_grid(rows = vars(year))</code> would stack the panels vertically. A colour mapping keeps a single panel, and group_by() is a dplyr verb, not a ggplot layer (you cannot add it with +).' },
+      { type: 'mc', q: 'Which code draws this figure?', figure: (el, SG) => qBox(el, SG), figureCaption: 'Sample rows of four classes.',
+        options: ['ggplot(mpg4, aes(x = class, y = hwy)) + geom_boxplot()', 'ggplot(mpg4, aes(x = hwy, y = class)) + geom_boxplot()', 'ggplot(mpg4, aes(x = class, y = hwy)) + geom_violin()', 'ggplot(mpg4, aes(x = class)) + geom_bar()'], answer: 0,
+        explain: 'Boxes with a thick median line and whiskers are <code>geom_boxplot()</code>; the categorical variable class sits on x and hwy on y (swapping them would make the boxes horizontal). A violin shows a mirrored density shape instead of a box, and geom_bar() would show counts.' },
+      { type: 'mc', q: 'The figure shows 8 rows of mpg before and after one <code>filter()</code> call. Which call was it?', figure: (el, SG) => qShelf(el, SG), figureCaption: 'Each row is labelled with its displ and hwy values.',
+        options: ['filter(hwy &gt; 26)', 'filter(displ &lt; 3)', 'filter(hwy &gt;= 26)', 'filter(displ &gt; 3, hwy &gt;= 25)'], answer: 2,
+        explain: 'Six rows survive: all with hwy of 26 or more, including two cars with exactly 26 (one has displ 6.2). <code>hwy &gt; 26</code> would also drop the two 26s (4 rows), <code>displ &lt; 3</code> would drop the 6.2 L car (5 rows), and <code>displ &gt; 3, hwy &gt;= 25</code> keeps only that 6.2 L car (1 row).',
+        lens: { food: 'Only plates whose freshness score is 26 or more leave the pass.', football: 'Only players who ran 26 yards or more stay on the depth chart.', moto: 'Only bikes that reach 26 or more on the economy test pass inspection.' } },
+      { type: 'mc', q: 'What does the second line print?', code: 'x <- 1:6\nx + c(10, 20)',
+        options: ['[1] 11 12 13 14 15 16', 'Error: vectors must have the same length', '[1] 11 22', '[1] 11 22 13 24 15 26'], answer: 3,
+        explain: 'Recycling: the shorter vector is repeated to length 6, giving 10, 20, 10, 20, 10, 20. Then the addition goes element by element: 1+10, 2+20, 3+10, … = 11 22 13 24 15 26. There is no warning because 6 is a multiple of 2.',
+        lens: { food: 'Two spice shakers used in turn along six plates: salt, pepper, salt, pepper…', football: 'Two play calls alternated over six downs.', moto: 'Two tyre pressures applied alternately to six bikes on the line.' } },
+      { type: 'mc', q: 'This pipeline stops with an error. Which line has the bug (lines numbered 1–4 from the top)?', code: 'library(tidyverse)\nmpg %>%\n  filter(manufacturer = "audi") %>%\n  select(model, hwy)',
+        options: ['Line 1', 'Line 2', 'Line 3', 'Line 4'], answer: 2,
+        explain: 'Inside filter() a comparison needs <code>==</code>. A single <code>=</code> looks like a named argument, so dplyr stops with "We detected a named input … Did you mean <code>manufacturer == "audi"</code>?". Line 1 loads dplyr and ggplot2 (which provides mpg), and lines 2 and 4 are fine.' },
+      { type: 'multi', q: 'Select ALL calls that print exactly this output (full mpg data, 234 rows).', code: 'library(tidyverse)   # dplyr + ggplot2 (provides mpg)\n# ???   <- one of the calls below printed:', output: '# A tibble: 2 × 2\n   year     n\n  <int> <int>\n1  1999   117\n2  2008   117',
+        options: ['mpg %&gt;% count(year)', 'mpg %&gt;% group_by(year) %&gt;% summarise(n = n())', 'mpg %&gt;% summarise(n = n())', 'mpg %&gt;% group_by(year)', 'mpg %&gt;% select(year) %&gt;% slice_head(n = 2)'], answer: [0, 1],
+        explain: 'Two rows with a count per year means one summary row per group. <code>count(year)</code> is a shortcut for <code>group_by(year) %&gt;% summarise(n = n())</code>, so both print this table. Without group_by(), summarise() returns 1 row (n = 234). group_by() alone still prints all 234 rows (only tagged). select + slice_head gives the year of the first two cars and no n column.' },
+      { type: 'num', q: 'How many rows does the result of this pipeline have?', code: 'df <- tibble(team = c("A", "B", "A", "C", "B", "A"),\n             pts  = c(3, 7, 2, 5, 1, 4))\ndf %>%\n  filter(pts > 2) %>%\n  group_by(team) %>%\n  summarise(total = sum(pts))', answer: 3, tolerance: 0,
+        explain: 'filter(pts &gt; 2) keeps A 3, B 7, C 5 and A 4 (4 rows). group_by(team) finds 3 teams among them, and summarise() returns one row per group: A 7, B 7, C 5, so 3 rows.',
+        lens: { food: 'Keep the plates that scored above 2, then one total line per chef: three chefs are left.', football: 'Keep the drives worth more than 2 points, then one row per team in the standings: A, B and C.', moto: 'Keep laps scoring above 2, then one summary line per rider: three riders.' } },
+      { type: 'num', q: 'What number does the last line print?', code: 'f <- function(n) {\n  s <- 0\n  for (i in 1:n) {\n    if (i %% 2 == 0) s <- s + i\n  }\n  s\n}\nf(6)', answer: 12, tolerance: 0,
+        explain: '<code>i %% 2 == 0</code> is TRUE for the even numbers 2, 4 and 6, so s = 2 + 4 + 6 = 12. With no return(), the function returns its last expression <code>s</code>, which prints as <code>[1] 12</code>.' },
+      { type: 'num', q: 'Use the slide: how many cars with <code>vs == 0</code> does mtcars contain in total (both <code>am</code> groups together)?', answer: 18, tolerance: 0,
+        slide: { ref: 'R Tutorial Part 1&2 · slide 35', title: 'Introducing the Pipe Operator %>%',
+          html: '<ul><li>makes code that is a sequence of steps easier to read</li><li>the output of the i-th command is automatically used as the input of the next command</li><li><b>Important:</b> if you use <code>group_by()</code>, you must use <code>ungroup()</code> afterwards</li></ul>' +
+            '<div class="formula" data-tex="x \\;\\texttt{\\%>\\%}\\; f(y) \\;=\\; f(x,\\, y)" data-label="pipe rule">x %&gt;% f(y) = f(x, y)</div>' +
+            '<pre>mtcars %&gt;%\n  as_tibble() %&gt;%\n  filter(vs == 0) %&gt;%\n  group_by(am) %&gt;%\n  summarize(no.of.cars = n(), avg.hp = mean(hp), min.wt = min(wt)) %&gt;%\n  ungroup()\n#&gt; # A tibble: 2 × 4\n#&gt;      am no.of.cars avg.hp min.wt\n#&gt;   &lt;dbl&gt;      &lt;int&gt;  &lt;dbl&gt;  &lt;dbl&gt;\n#&gt; 1     0         12   194.   3.44\n#&gt; 2     1          6   181.   2.14</pre>' },
+        explain: 'filter(vs == 0) keeps the cars with a V-shaped engine. group_by(am) splits them into automatic (am = 0) and manual (am = 1), and summarize() returns one row per group with no.of.cars = 12 and 6. So 12 + 6 = 18 cars (of 32). The final ungroup() removes the grouping, as the slide requires.',
+        lens: { food: 'Sort the kitchen orders by station, count each station\'s tickets, then add the counts back up.', football: 'Split the roster into offense and defense, count each unit, then add the two unit counts for the team total.', moto: 'Count the V-engine bikes in each gearbox bay, then add both bays together.' } },
+      { type: 'tf', q: 'According to this slide, ggplot2 draws a histogram with a named standalone function such as <code>hist()</code>, just like base R does.', answer: false,
+        slide: { ref: 'R Tutorial Part 3 · slides 5–6', title: 'Grammar of Graphics & terminology',
+          html: '<ul><li>ggplot2 is based on the (layered) <b>Grammar of Graphics</b> (Leland Wilkinson)</li><li>a graphic is built by combining components: <b>data</b>, <b>aesthetic mappings</b> (e.g. colour, position), <b>geometric objects</b> (e.g. points, lines)</li><li>each layer adds information or changes how the data are shown</li><li>layers are combined with the <code>+</code> operator. There are no named standalone methods like plot, hist or scatterplot</li></ul>' +
+            '<table><tr><td><b>data</b></td><td>the actual data (always a data frame)</td></tr><tr><td><b>aesthetics</b></td><td>visual properties mapped to columns (e.g. sex to colour)</td></tr><tr><td><b>geoms</b></td><td>type of object drawn (point, boxplot, …)</td></tr><tr><td><b>facets</b></td><td>several panels, one per subset of the data</td></tr></table>' },
+        explain: 'The slide says the opposite: there are no standalone methods like plot or hist. You start with <code>ggplot(data, aes(x = carat))</code> and <em>add</em> a geom layer with <code>+ geom_histogram()</code>. The same base plot becomes a bar chart, boxplot or violin plot only by changing the geom.',
+        lens: { food: 'No ready-made "lasagne machine": you stack pasta, sauce and cheese layer by layer.', football: 'No single canned play: you build the call from formation, personnel and route layers.', moto: 'No one-piece bike: frame, engine and fairing are bolted on in layers.' } }
     ],
     glossary: [
       { term: 'Vector', def: 'Basic R object: ordered elements of one type; all R variables are vectors. Created with c().' },

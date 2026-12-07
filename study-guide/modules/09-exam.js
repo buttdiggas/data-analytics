@@ -530,6 +530,179 @@
   }
 
   /* =========================================================
+     QUIZ FIGURES (v7 visual quiz questions) — figure(el, SG) mounts; each returns its cleanup.
+     Labels never name the correct option.
+     ========================================================= */
+  const qWords = (S) => (S.scene && S.scene.words ? S.scene.words() : { good: 'positive', bad: 'negative', items: 'observations', item: 'observation' });
+  function qfig(el, S, height, label, draw) {
+    const wrap = S.h('div', { style: { maxWidth: '640px' } });
+    el.appendChild(wrap);
+    const f = S.fig(wrap, draw, { height, label });
+    const un = S.scene && S.scene.onWorld ? S.scene.onWorld(() => f.redraw()) : S.onLens(() => f.redraw());
+    return () => { un(); f.destroy(); if (wrap.parentNode) wrap.parentNode.removeChild(wrap); };
+  }
+  function qAxes(S, s, x0, y0, x1, y1, ticks, narrow) {
+    L(S, s, x0, y1, x1, y1, { stroke: 'var(--ink)', sw: 1 }); L(S, s, x0, y0, x0, y1, { stroke: 'var(--ink)', sw: 1 });
+    ticks.forEach(t => {
+      if (narrow && t !== 0 && t !== 0.5 && t !== 1) return;
+      const x = x0 + t * (x1 - x0), y = y1 - t * (y1 - y0);
+      L(S, s, x, y0, x, y1, { stroke: 'var(--grid)', sw: 1 }); L(S, s, x0, y, x1, y, { stroke: 'var(--grid)', sw: 1 });
+      T(S, s, x, y1 + 16, S.fmt(t), { anchor: 'middle', size: 12, fill: 'var(--muted)' });
+      T(S, s, x0 - 6, y + 4, S.fmt(t), { anchor: 'end', size: 12, fill: 'var(--muted)' });
+    });
+  }
+
+  /* Q-FIG 1 — ROC step curve of a scorer on 4 positives / 4 negatives */
+  const ROC_PTS = [[0, 0], [0, 0.5], [0.25, 0.5], [0.25, 0.75], [0.5, 0.75], [0.5, 1], [1, 1]];
+  function qfigROC(el, S) {
+    return qfig(el, S, 300, 'ROC curve with marked threshold points', (s, W, H) => {
+      const w = qWords(S), narrow = W < 420;
+      const side = Math.min(W - 70, H - 70), x0 = narrow ? 44 : 56, y0 = 26, x1 = x0 + side, y1 = y0 + side;
+      T(S, s, x0, 16, (narrow ? 'positive = ' : 'ROC curve · positive class = ') + w.good, { size: 12, fill: 'var(--muted)' });
+      qAxes(S, s, x0, y0, x1, y1, [0, 0.25, 0.5, 0.75, 1], narrow);
+      L(S, s, x0, y1, x1, y0, { dash: '5 4', sw: 1 });
+      const X = v => x0 + v * side, Y = v => y1 - v * side;
+      s.appendChild(S.svg('path', { d: ROC_PTS.map((p, i) => (i ? 'L' : 'M') + X(p[0]) + ',' + Y(p[1])).join(' '), fill: 'none', stroke: 'var(--c1)', 'stroke-width': 3 }));
+      ROC_PTS.forEach(p => s.appendChild(S.svg('circle', { cx: X(p[0]), cy: Y(p[1]), r: 4.5, fill: 'var(--c1)', stroke: 'var(--bg)', 'stroke-width': 1.5 })));
+      T(S, s, (x0 + x1) / 2, y1 + 34, 'FPR', { anchor: 'middle', size: 13 });
+      T(S, s, x1 + 10, y0 + 10, 'TPR', { size: 13 });
+    });
+  }
+
+  /* Q-FIG 2 — confusion matrix in the slide layout (rows = predicted, columns = true) */
+  const QCM = { TP: 18, FP: 6, FN: 12, TN: 64 };
+  function qfigCM(el, S) {
+    return qfig(el, S, 270, 'confusion matrix with counts', (s, W, H) => {
+      const w = qWords(S), narrow = W < 440;
+      const lab = narrow ? 70 : 120, cw = Math.min(150, (W - lab - 20) / 2), ch = 72, x0 = lab, y0 = narrow ? 72 : 84;
+      T(S, s, x0 + cw, 16, 'true class', { anchor: 'middle', weight: 600 });
+      [[w.good, 'good'], [w.bad, 'bad']].forEach((c, j) => {
+        const cx = x0 + j * cw + cw / 2;
+        if (!narrow && S.scene && S.scene.role) { try { S.scene.role(s, 'item', { x: cx - 40, y: 52, size: 30, state: c[1] }); } catch (e) { /* decorative only */ } }
+        T(S, s, cx + (narrow ? 0 : 6), narrow ? 48 : 60, c[0], { anchor: 'middle', size: 13 });
+      });
+      T(S, s, 8, y0 - 10, 'predicted', { size: 12, fill: 'var(--muted)', weight: 600 });
+      [w.good, w.bad].forEach((r, i) => T(S, s, x0 - 8, y0 + i * ch + ch / 2 + 5, narrow && r.length > 8 ? r.slice(0, 7) + '.' : r, { anchor: 'end', size: 13 }));
+      const cells = [[QCM.TP, QCM.FP], [QCM.FN, QCM.TN]], max = 64;
+      cells.forEach((row, i) => row.forEach((v, j) => {
+        R(S, s, x0 + j * cw + 2, y0 + i * ch + 2, cw - 4, ch - 4, { fill: i === j ? 'var(--c1)' : 'var(--c4)', rx: 6 });
+        R(S, s, x0 + j * cw + 2, y0 + i * ch + 2, cw - 4, ch - 4, { fill: 'var(--bg)', rx: 6 }).setAttribute('fill-opacity', String(1 - 0.25 - 0.55 * v / max));
+        T(S, s, x0 + j * cw + cw / 2, y0 + i * ch + ch / 2 + 7, String(v), { anchor: 'middle', size: 20, weight: 700 });
+      }));
+      T(S, s, x0, y0 + 2 * ch + 22, 'n = ' + (QCM.TP + QCM.FP + QCM.FN + QCM.TN) + ' ' + w.items, { size: 12, fill: 'var(--muted)' });
+    });
+  }
+
+  /* Q-FIG 3 — a fitted classification tree with leaf counts */
+  function qfigTree(el, S) {
+    return qfig(el, S, 290, 'classification tree with leaf counts', (s, W, H) => {
+      const w = qWords(S), narrow = W < 460;
+      const bw = narrow ? 96 : 130, bh = 40;
+      const node = (cx, cy, txt, sub, leaf) => {
+        R(S, s, cx - bw / 2, cy - bh / 2, bw, bh, { fill: leaf ? 'var(--panel)' : 'var(--bg)', stroke: leaf ? 'var(--c2)' : 'var(--ink)', sw: leaf ? 2 : 1.5, rx: leaf ? 10 : 4 });
+        T(S, s, cx, cy + (sub ? -3 : 5), txt, { anchor: 'middle', size: 13, weight: 600 });
+        if (sub) T(S, s, cx, cy + 13, sub, { anchor: 'middle', size: 12, fill: 'var(--muted)' });
+      };
+      const edge = (ax, ay, bx, by, t) => { L(S, s, ax, ay + bh / 2, bx, by - bh / 2, { stroke: 'var(--muted)', sw: 1.5 }); T(S, s, (ax + bx) / 2 + (bx < ax ? -8 : 8), (ay + by) / 2 + 4, t, { anchor: bx < ax ? 'end' : 'start', size: 12, fill: 'var(--muted)' }); };
+      T(S, s, 8, 16, '● = ' + w.good + '   ○ = ' + w.bad, { size: 12, fill: 'var(--muted)' });
+      const cx = W / 2, r1 = 56, r2 = 146, r3 = 236;
+      const lx = Math.max(bw / 2 + 6, W * 0.3), rx = Math.min(W - bw / 2 - 6, W * 0.78), llx = Math.max(bw / 2 + 4, lx - (narrow ? 58 : 90)), lrx = lx + (narrow ? 58 : 90);
+      edge(cx, r1, lx, r2, 'yes'); edge(cx, r1, rx, r2, 'no'); edge(lx, r2, llx, r3, 'yes'); edge(lx, r2, lrx, r3, 'no');
+      node(cx, r1, 'x₁ < 4 ?', null, false);
+      node(lx, r2, 'x₂ < 6 ?', null, false);
+      node(rx, r2, 'leaf 3', '4 ● · 22 ○', true);
+      node(llx, r3, 'leaf 1', '20 ● · 2 ○', true);
+      node(lrx, r3, 'leaf 2', '3 ● · 9 ○', true);
+    });
+  }
+
+  /* Q-FIG 4 — resampling design: rows = iterations, columns = observations (real fold assignment) */
+  function qCVDesign() {
+    const r = SG.rng(20261208), rows = [];
+    for (let rep = 0; rep < 2; rep++) {
+      const idx = shuffle(Array.from({ length: 12 }, (_, i) => i), r);
+      for (let f = 0; f < 3; f++) { const test = new Set(idx.slice(f * 4, f * 4 + 4)); rows.push(Array.from({ length: 12 }, (_, i) => test.has(i))); }
+    }
+    return rows;
+  }
+  function qfigCV(el, S) {
+    const rows = qCVDesign();
+    return qfig(el, S, 300, 'resampling design grid', (s, W, H) => {
+      const narrow = W < 460, lab = narrow ? 34 : 70, top = 34, cw = (W - lab - 12) / 12, ch = 30;
+      T(S, s, lab, 16, narrow ? 'columns = observations 1–12' : 'columns = observations 1–12 · rows = resampling iterations', { size: 12, fill: 'var(--muted)' });
+      rows.forEach((row, i) => {
+        T(S, s, lab - 6, top + i * ch + ch / 2 + 5, (narrow ? '' : 'iter ') + (i + 1), { anchor: 'end', size: 12 });
+        row.forEach((test, j) => R(S, s, lab + j * cw + 1, top + i * ch + 2, cw - 2, ch - 4, { fill: test ? 'var(--c4)' : 'var(--c1)', rx: 3 }));
+      });
+      const ly = top + rows.length * ch + 24;
+      R(S, s, lab, ly - 11, 14, 14, { fill: 'var(--c1)', rx: 3 }); T(S, s, lab + 20, ly, 'train', { size: 12 });
+      R(S, s, lab + 80, ly - 11, 14, 14, { fill: 'var(--c4)', rx: 3 }); T(S, s, lab + 100, ly, 'test', { size: 12 });
+    });
+  }
+
+  /* Q-FIG 5 — recombination on bitstrings: two parents, two offspring (origin hidden) */
+  const XO_P1 = [1, 1, 0, 1, 0, 0, 1, 0], XO_P2 = XO_P1.map(b => 1 - b), XO_FROM = [1, 2, 1, 1, 2, 1, 2, 2];
+  const XO_O1 = XO_FROM.map((p, i) => (p === 1 ? XO_P1 : XO_P2)[i]), XO_O2 = XO_FROM.map((p, i) => (p === 1 ? XO_P2 : XO_P1)[i]);
+  function qfigXover(el, S) {
+    return qfig(el, S, 260, 'parent and offspring bitstrings', (s, W, H) => {
+      const narrow = W < 460, lab = narrow ? 70 : 110, cell = Math.min(40, (W - lab - 16) / 8 - 4);
+      const rowsD = [['parent 1', XO_P1, 'var(--c1)'], ['parent 2', XO_P2, 'var(--c3)'], null, ['offspring 1', XO_O1, null], ['offspring 2', XO_O2, null]];
+      let y = 16;
+      rowsD.forEach(rw => {
+        if (!rw) { L(S, s, lab, y + 4, lab + 8 * (cell + 4), y + 4, { dash: '4 4', sw: 1 }); y += 14; return; }
+        T(S, s, lab - 10, y + cell / 2 + 5, narrow ? rw[0].replace('parent ', 'P').replace('offspring ', 'O') : rw[0], { anchor: 'end', size: 13, weight: 600 });
+        rw[1].forEach((b, j) => {
+          R(S, s, lab + j * (cell + 4), y, cell, cell, { fill: rw[2] || 'var(--panel)', stroke: 'var(--muted)', rx: 4 });
+          if (rw[2]) R(S, s, lab + j * (cell + 4), y, cell, cell, { fill: 'var(--bg)', rx: 4 }).setAttribute('fill-opacity', '0.55');
+          T(S, s, lab + j * (cell + 4) + cell / 2, y + cell / 2 + 5, String(b), { anchor: 'middle', size: 14, weight: 600 });
+        });
+        y += cell + 10;
+      });
+      if (!narrow) for (let j = 0; j < 8; j++) T(S, s, lab + j * (cell + 4) + cell / 2, y + 8, 'bit ' + (j + 1), { anchor: 'middle', size: 12, fill: 'var(--muted)' });
+    });
+  }
+
+  /* Q-FIG 6 — Bayesian optimisation: GP surrogate (real posterior) with ±2σ band, candidates A, B, C */
+  const BO_X = [0.05, 0.3, 0.5, 0.62, 0.95], BO_Y = [0.7, 0.42, 0.55, 0.38, 0.75], BO_C = [['A', 0.66], ['B', 0.4], ['C', 0.8]];
+  function qGP(X, Y, l, sf, sn) {
+    const n = X.length, m = Y.reduce((a, b) => a + b, 0) / n;
+    const k = (a, b) => sf * sf * Math.exp(-((a - b) ** 2) / (2 * l * l));
+    const A = X.map((a, i) => X.map((b, j) => k(a, b) + (i === j ? sn : 0))), inv = X.map((_, i) => X.map((_, j) => (i === j ? 1 : 0)));
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      [A[c], A[p]] = [A[p], A[c]]; [inv[c], inv[p]] = [inv[p], inv[c]];
+      const d = A[c][c]; for (let j = 0; j < n; j++) { A[c][j] /= d; inv[c][j] /= d; }
+      for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; for (let j = 0; j < n; j++) { A[r][j] -= f * A[c][j]; inv[r][j] -= f * inv[c][j]; } }
+    }
+    const alpha = inv.map(row => row.reduce((acc, v, j) => acc + v * (Y[j] - m), 0));
+    return x => {
+      const ks = X.map(a => k(a, x));
+      const mu = m + ks.reduce((acc, v, i) => acc + v * alpha[i], 0);
+      const v = sf * sf - ks.reduce((acc, ki, i) => acc + ki * inv[i].reduce((t, wv, j) => t + wv * ks[j], 0), 0);
+      return [mu, Math.sqrt(Math.max(v, 1e-12))];
+    };
+  }
+  function qfigBO(el, S) {
+    const gp = qGP(BO_X, BO_Y, 0.12, 0.2, 1e-6), fmin = Math.min(...BO_Y);
+    return qfig(el, S, 320, 'surrogate model with uncertainty band', (s, W, H) => {
+      const narrow = W < 460, x0 = narrow ? 40 : 52, x1 = W - 14, y0 = 26, y1 = H - 44;
+      const X = S.scale([0, 1], [x0, x1]), Y = S.scale([0.1, 1], [y1, y0]);
+      L(S, s, x0, y1, x1, y1, { stroke: 'var(--ink)', sw: 1 }); L(S, s, x0, y0, x0, y1, { stroke: 'var(--ink)', sw: 1 });
+      [0.2, 0.4, 0.6, 0.8, 1].forEach(t => { L(S, s, x0, Y(t), x1, Y(t), { stroke: 'var(--grid)', sw: 1 }); T(S, s, x0 - 6, Y(t) + 4, S.fmt(t), { anchor: 'end', size: 12, fill: 'var(--muted)' }); });
+      const xs = Array.from({ length: 121 }, (_, i) => i / 120), ps = xs.map(x => gp(x));
+      const clampY = v => Y(Math.max(0.1, Math.min(1, v)));
+      const up = xs.map((x, i) => X(x) + ',' + clampY(ps[i][0] + 2 * ps[i][1])), lo = xs.map((x, i) => X(x) + ',' + clampY(ps[i][0] - 2 * ps[i][1])).reverse();
+      s.appendChild(S.svg('path', { d: 'M' + up.join(' L') + ' L' + lo.join(' L') + ' Z', fill: 'var(--c2)', 'fill-opacity': 0.22, stroke: 'none' }));
+      s.appendChild(S.svg('path', { d: 'M' + xs.map((x, i) => X(x) + ',' + clampY(ps[i][0])).join(' L'), fill: 'none', stroke: 'var(--c2)', 'stroke-width': 2.5 }));
+      L(S, s, x0, Y(fmin), x1, Y(fmin), { stroke: 'var(--good)', dash: '6 4', sw: 1.5 });
+      T(S, s, x1 - 4, Y(fmin) + 16, 'f_min (best so far)', { anchor: 'end', size: 12, fill: 'var(--good)' });
+      BO_C.forEach(c => { L(S, s, X(c[1]), y0, X(c[1]), y1, { stroke: 'var(--c4)', dash: '3 3', sw: 1.5 }); T(S, s, X(c[1]), y0 - 8, c[0], { anchor: 'middle', size: 14, weight: 700, fill: 'var(--c4)' }); });
+      BO_X.forEach((x, i) => s.appendChild(S.svg('circle', { cx: X(x), cy: Y(BO_Y[i]), r: 5, fill: 'var(--ink)', stroke: 'var(--bg)', 'stroke-width': 1.5 })));
+      T(S, s, (x0 + x1) / 2, H - 12, narrow ? 'hyperparameter λ' : 'hyperparameter λ (dots = evaluated configurations)', { anchor: 'middle', size: 12, fill: 'var(--muted)' });
+    });
+  }
+
+  /* =========================================================
      MODULE
      ========================================================= */
   SG.registerModule({
@@ -1076,7 +1249,23 @@
       { type: 'mc', q: '[HPO] irace — which statement is correct?', options: ['It discards the worst half at fixed budget points like SH', 'It uses rank-based (Friedman) statistical tests to stop significantly worse configurations and needs a notion of problem instance (in HPO: a resampling fold)', 'Its race budget is known in advance like Hyperband brackets', 'It requires a Gaussian process'], answer: 1, explain: 'MDA_09: racing + EDA sampling; budget of one race not known in advance.' },
       { type: 'tf', q: '[HPO] Simulated annealing (tnr("gensa")) in mlr3tuning can directly tune a p_int parameter like minsplit.', answer: false, explain: 'The mlr3tuning implementation requires numeric parameters — use p_dbl with trafo = function(x) as.integer(round(x)).' },
       { type: 'order', q: '[HPO] Order the steps of one Bayesian-optimisation iteration.', items: ['fit the surrogate model on all evaluated configurations', 'optimise the acquisition function (e.g. EI) on the surrogate', 'evaluate the proposed configuration on the true (expensive) objective', 'add the result to the archive and repeat until the budget is depleted'], explain: 'MDA_09: surrogate → acquisition → evaluate → repeat.' },
-      { type: 'order', q: '[HPO] Order the mlr3 steps for tuning with a tuning instance (MDA_08).', items: ['define the search space with ps(...) / to_tune()', 'define the terminator with trm(...)', 'construct the tuning instance with ti(task, learner, resampling, measure, search_space, terminator)', 'choose a tuner with tnr(...) and call $optimize(instance)', 'read instance$result_learner_param_vals and instance$result_y'], explain: 'Search space + terminator → instance → tuner$optimize → results.' }
+      { type: 'order', q: '[HPO] Order the mlr3 steps for tuning with a tuning instance (MDA_08).', items: ['define the search space with ps(...) / to_tune()', 'define the terminator with trm(...)', 'construct the tuning instance with ti(task, learner, resampling, measure, search_space, terminator)', 'choose a tuner with tnr(...) and call $optimize(instance)', 'read instance$result_learner_param_vals and instance$result_y'], explain: 'Search space + terminator → instance → tuner$optimize → results.' },
+      /* ---- v7 visual questions: R code, figures, slide recreations ---- */
+      { type: 'mc', q: '[R] What does the last line return?', code: 'library(dplyr)\nplays <- data.frame(\n  team = c("KC", "BUF", "KC", "PHI", "BUF"),\n  yds  = c(12, 5, NA, 8, 9)\n)\nplays %>% group_by(team) %>% summarise(avg = mean(yds))', options: ['5 rows, one per play, with a new column avg', '3 rows: BUF 7, KC NA, PHI 8', '3 rows: BUF 7, KC 12, PHI 8', 'An error, because yds contains NA'], answer: 1, explain: '<code>summarise()</code> collapses each group to one row: 3 teams, sorted alphabetically. <code>mean()</code> returns NA as soon as one value is NA, so KC gets NA. <code>mean(yds, na.rm = TRUE)</code> would give KC 12. BUF = (5 + 9)/2 = 7. No error is thrown.', lens: { food: 'Average tasting score per cook: one missing score card makes that cook\'s average unknown until you tell R to skip it (na.rm = TRUE).', football: 'Yards per team: one KC play with no recorded yardage makes the KC average NA until you drop it with na.rm = TRUE.', moto: 'Average lap time per rider: one lap with a dead timer (NA) makes that rider\'s average NA unless na.rm = TRUE.' } },
+      { type: 'mc', q: '[mlr3] Which line stops with an error?', code: 'task = tsk("penguins")                                # line 1 (344 rows)\nlearner = lrn("classif.rpart", predict_type = "prob")  # line 2\nids = sample(task$nrow, 250)                          # line 3\npred = learner$predict(task, row_ids = setdiff(seq_len(task$nrow), ids))  # line 4\nlearner$train(task, row_ids = ids)                    # line 5\npred$score(msr("classif.acc"))                        # line 6', options: ['line 2: rpart cannot return probabilities', 'line 3: sample() needs a vector, not a single number', 'line 4: the learner has not been trained yet', 'line 6: classif.acc needs predict_type = "prob"'], answer: 2, explain: 'Order matters: <code>$predict()</code> needs the fitted model in <code>learner$model</code>, so line 4 errors because the learner is not trained yet. Swap lines 4 and 5. rpart supports "prob", <code>sample(344, 250)</code> draws 250 row ids from 1…344, and classif.acc only needs response predictions.' },
+      { type: 'num', q: '[Resampling] The console shows <code>rr$score()</code> for 4-fold CV on sonar. What does <code>rr$aggregate()</code> return? (2 decimals)', code: 'rr = resample(tsk("sonar"), lrn("classif.rpart"), rsmp("cv", folds = 4))\nrr$score(msr("classif.ce"))', output: '   task_id    learner_id resampling_id iteration classif.ce\n    <char>        <char>        <char>     <int>      <num>\n1:   sonar classif.rpart            cv         1  0.2500000\n2:   sonar classif.rpart            cv         2  0.3076923\n3:   sonar classif.rpart            cv         3  0.1923077\n4:   sonar classif.rpart            cv         4  0.2884615\nHidden columns: task, learner, resampling, prediction_test', answer: 0.26, tolerance: 0.005, explain: '<code>$aggregate()</code> averages the per-fold scores: (0.25 + 0.31 + 0.19 + 0.29)/4 = 1.04/4 ≈ 0.26. Each fold has 52 of the 208 rows, so this is also 54/208. <code>$score()</code> gives one row per iteration; <code>$aggregate()</code> gives one number per measure.' },
+      { type: 'num', q: '[Resampling] What does the last line print?', code: 'task = tsk("iris")                 # 150 observations\nr = rsmp("holdout", ratio = 0.8)\nr$is_instantiated\nr$instantiate(task)\nr$iters\nlength(r$test_set(1))', answer: 30, tolerance: 0, explain: 'Holdout puts ratio = 0.8 of the 150 rows into training (120) and the rest into the test set: 150 − 120 = 30. <code>r$iters</code> is 1 because there is a single split. <code>r$is_instantiated</code> is FALSE before <code>$instantiate()</code>, because <code>rsmp()</code> only describes the strategy.' },
+      { type: 'num', q: '[HPO] How many times is an rpart model trained during <code>$optimize()</code>?', code: 'search_space = ps(\n  cp       = p_dbl(lower = 0.001, upper = 0.1),\n  minsplit = p_int(lower = 2, upper = 4)\n)\ninstance = ti(\n  task = tsk("sonar"), learner = lrn("classif.rpart"),\n  resampling = rsmp("cv", folds = 3), measure = msr("classif.ce"),\n  search_space = search_space, terminator = trm("evals", n_evals = 100)\n)\ntnr("grid_search", resolution = 5)$optimize(instance)', answer: 45, tolerance: 0, explain: 'Grid: cp gets 5 values, but minsplit has only 3 distinct integers (2, 3, 4), so the grid has 5 · 3 = 15 configurations. That is below 100, so the terminator never stops the search. Each configuration is evaluated with 3-fold CV: 15 · 3 = 45 fits. A tuning instance does not refit a final model; an AutoTuner would add that refit.', lens: { food: '15 oven settings × 3 blind tastings each = 45 test batches.', football: '15 call sheets, each graded in 3 scrimmages = 45 scrimmages.', moto: '15 fuel maps × 3 dyno runs each = 45 runs.' } },
+      { type: 'mc', q: '[HPO] Which call lists the cp value selected in each of the 5 outer iterations?', code: 'at = auto_tuner(\n  tuner = tnr("random_search"),\n  learner = lrn("classif.rpart", cp = to_tune(0.001, 0.1)),\n  resampling = rsmp("cv", folds = 3),\n  measure = msr("classif.ce"),\n  terminator = trm("evals", n_evals = 20)\n)\nrr = resample(tsk("sonar"), at, rsmp("cv", folds = 5), store_models = TRUE)', options: ['rr$aggregate()', 'at$tuning_result', 'rr$score()', 'extract_inner_tuning_results(rr)'], answer: 3, explain: '<code>extract_inner_tuning_results(rr)</code> returns one row per outer iteration with the chosen cp and its inner CV estimate. It needs <code>store_models = TRUE</code> (MDA_08). <code>rr$score()</code> and <code>rr$aggregate()</code> report the outer test performance only. <code>at$tuning_result</code> stays empty because <code>resample()</code> trains clones of <code>at</code>, not <code>at</code> itself.' },
+      { type: 'num', q: '[Classif] The ROC curve of a scorer is the step curve through the marked points. Compute its AUC (2 decimals).', figure: qfigROC, figureCaption: 'Each dot is one threshold. Dashed line: random classifier.', answer: 0.81, tolerance: 0.005, explain: 'Add up the rectangles under the steps. FPR 0–0.25 at TPR 0.5 gives 1/8; FPR 0.25–0.5 at TPR 0.75 gives 3/16; FPR 0.5–1 at TPR 1 gives 1/2. AUC = 2/16 + 3/16 + 8/16 = 13/16 ≈ 0.81, well above the 0.5 of the diagonal. As a check, with 4 positives and 4 negatives this is the share of the 16 (positive, negative) pairs ranked correctly: 13/16.', lens: { food: 'Each step is one strictness setting of the allergy checker. AUC = how often a truly allergenic plate scores higher than a safe one.', football: 'Each step is one blitz-read threshold. AUC = how often a real blitz gets a higher read score than a fake one.', moto: 'Each step is one inspection strictness. AUC = how often an unsafe bike scores riskier than a safe one.' } },
+      { type: 'num', q: '[Classif] Rows = predicted, columns = true; the first class is the positive one. Compute the specificity (TNR, 2 decimals).', figure: qfigCM, figureCaption: 'Confusion matrix in the slide layout.', answer: 0.91, tolerance: 0.005, explain: 'TNR = TN/(TN + FP) = 64/(64 + 6) = 64/70 ≈ 0.91. TN and FP both sit in the right-hand column (truly negative). For comparison, TPR = 18/(18 + 12) = 0.6 and precision = 18/(18 + 6) = 0.75.' },
+      { type: 'mc', q: '[Trees] What does this tree predict for a new observation with x₁ = 2.5 and x₂ = 7.1?', figure: qfigTree, figureCaption: 'A fitted classification tree; leaves show the training counts per class.', options: ['○, with p̂(●) = 0.25', '●, with p̂(●) = 0.91', '○, with p̂(●) = 0.15', '●, because the root holds more ● overall'], answer: 0, explain: 'x₁ = 2.5 < 4, so go left (yes). x₂ = 7.1 is not < 6, so go right (no), into leaf 2 with 3 ● and 9 ○. A leaf predicts its majority class (○) with class share p̂(●) = 3/12 = 0.25. The value 0.91 = 20/22 belongs to leaf 1 and 0.15 = 4/26 to leaf 3. The root holds 27 ● and 33 ○, but only the leaf you land in matters.', lens: { food: 'Follow the recipe card\'s yes/no questions down to one shelf, then serve what most dishes on that shelf were.', football: 'Follow the scouting flowchart (yes/no reads) to one bucket of past players, then predict what most of them became.', moto: 'Follow the diagnostic flowchart to one bin of past bikes, then predict the majority verdict of that bin.' } },
+      { type: 'mc', q: '[Resampling] Which mlr3 call produces this resampling design? Each observation is in a test set exactly once in iterations 1–3 and exactly once in iterations 4–6.', figure: qfigCV, figureCaption: '12 observations, 6 resampling iterations.', options: ['rsmp("cv", folds = 6)', 'rsmp("bootstrap", repeats = 6)', 'rsmp("subsampling", repeats = 6, ratio = 2/3)', 'rsmp("repeated_cv", repeats = 2, folds = 3)'], answer: 3, explain: 'Test sets of 4 = 12/3 mean 3 folds. The partition is drawn again with a new shuffle in iterations 4–6, so there are 2 repetitions: 2 · 3 = 6 iterations. 6-fold CV would have test sets of 2 and test each observation only once. The bootstrap draws with replacement, so its out-of-bag test sets vary in size. Subsampling draws each split independently, so it cannot guarantee a partition.', lens: { food: 'Twice over, the tasting panel splits the 12 dishes into 3 tables; every dish gets judged once per round.', football: 'Two preseasons; each time the 12 prospects are split into 3 scrimmage groups and every one is graded once.', moto: 'Two test weekends; each splits the 12 bikes into 3 sessions and every bike is timed once per weekend.' } },
+      { type: 'mc', q: '[EA] Which recombination operator from MDA_07 can produce exactly these two offspring from parents 1 and 2?', figure: qfigXover, figureCaption: 'Bitstring parents (top) and their two offspring (bottom).', options: ['1-point crossover', '2-point crossover', 'uniform crossover', 'intermediate recombination'], answer: 2, explain: 'Parent 2 is the complement of parent 1, so every offspring bit shows which parent it came from. Offspring 1 takes its bits from P1, P2, P1, P1, P2, P1, P2, P2: the origin switches 5 times, which needs more than 1 or 2 cut points. Uniform crossover picks the parent at random for each bit, and the second offspring is the complement of the first, as on the MDA_07 crossover slide. Intermediate recombination averages real-valued vectors, so it does not apply to bitstrings.', lens: { food: 'Two recipes written as 8 yes/no choices; each new dish takes every single choice from a randomly picked parent recipe.', football: 'Two playbooks as 8 yes/no calls; the rookie playbook copies each call from a randomly chosen veteran playbook, not one contiguous block.', moto: 'Two setups as 8 on/off options; the new build takes each option from a randomly chosen parent bike.' } },
+      { type: 'multi', q: '[HPO] Bayesian optimisation (minimisation). The line is the GP surrogate mean, the band is ±2σ, dots are evaluated configurations and A, B, C are candidates. Select ALL true statements.', figure: qfigBO, figureCaption: 'Gaussian-process surrogate after 5 evaluations. The dashed line marks the best value found so far.', options: ['At evaluated configurations the band pinches to the dots: the surrogate is (almost) certain there.', 'Among A, B and C, the surrogate mean is lowest at A.', 'B has the largest uncertainty of the three candidates.', 'EI(C) = 0, because the surrogate mean at C lies above f_min.', 'Minimising the surrogate mean (pure exploitation) would choose A over B and C.'], answer: [0, 1, 4], explain: 'A noise-free GP passes through the data, so σ ≈ 0 at the dots. μ(A) ≈ 0.36 < μ(B) ≈ 0.52 < μ(C) ≈ 0.56, so pure exploitation picks A. σ is largest at C (≈ 0.16, far from any dot), not at B (≈ 0.08). EI(x) = E[max(f_min − f̂(x), 0)] is positive wherever σ > 0, because part of the predictive distribution lies below f_min. That is how EI balances exploitation (low mean) against exploration (high σ).', lens: { food: 'Dots = oven settings already tasted. A = next to the best batch (safe bet); C = an untried region where the critic could be surprised either way.', football: 'Dots = game plans already tested. A = a small tweak of the best plan; C = an untested scheme with a wide range of outcomes.', moto: 'Dots = fuel maps already run on the dyno. A = a tweak of the best map; C = an unexplored map with big uncertainty.' } },
+      { type: 'num', q: '[Classif] Exam task on the recreated tutorial table: use threshold θ = 0.6 (predict "late" if prob ≥ θ; late is the positive class). Compute the F1 score (2 decimals).', slide: { ref: 'Tutorial 02, Ex. 2', title: 'Late flights: true class and predicted probability', html: '<p>Binary classifier: will a flight arrive <b>late</b>? (actual = 1 is the positive class)</p><table><tr><th>flight</th><th>actual</th><th>prob</th><th>flight</th><th>actual</th><th>prob</th></tr><tr><td>1</td><td>1</td><td>0.92</td><td>7</td><td>1</td><td>0.80</td></tr><tr><td>2</td><td>0</td><td>0.45</td><td>8</td><td>0</td><td>0.42</td></tr><tr><td>3</td><td>1</td><td>0.78</td><td>9</td><td>1</td><td>0.55</td></tr><tr><td>4</td><td>1</td><td>0.68</td><td>10</td><td>0</td><td>0.28</td></tr><tr><td>5</td><td>0</td><td>0.57</td><td>11</td><td>1</td><td>0.68</td></tr><tr><td>6</td><td>0</td><td>0.55</td><td>12</td><td>0</td><td>0.08</td></tr></table><div class="formula" data-tex="\\hat y = 1 \\iff \\mathrm{prob} \\ge \\theta">ŷ = 1 if prob ≥ θ</div>' }, answer: 0.91, tolerance: 0.005, explain: 'At θ = 0.6, flights 1, 3, 4, 7 and 11 are predicted late, and all of them are truly late: TP = 5, FP = 0. Flight 9 (late, prob 0.55) is missed: FN = 1, and TN = 6. F1 = 2·5/(2·5 + 0 + 1) = 10/11 ≈ 0.91 (precision 1, recall 5/6 ≈ 0.83). This is the tutorial\'s ROC point FPR 0, TPR 5/6.', lens: { food: 'Raising the bar to 0.6 means the kitchen only flags dishes it is fairly sure are late. No false alarms, but one late order slips through.', football: 'A stricter 0.6 read: every flagged blitz is real, but one real blitz goes unread.', moto: 'A stricter 0.6 inspection: every failed bike really is faulty, but one faulty bike passes.' } },
+      { type: 'multi', q: '[mlr3] Exam task on the recreated slide: select ALL conclusions the table supports.', slide: { ref: 'MDA_06 p. 36', title: 'Aggregating the Benchmark Results', html: '<p><code>&gt; bmr$aggregate()</code> (bootstrap, 50 iterations per row; values rounded)</p><table><tr><th>nr</th><th>task_id</th><th>learner_id</th><th>iters</th><th>classif.ce</th></tr><tr><td>1</td><td>vehicle</td><td>classif.rpart</td><td>50</td><td>0.33</td></tr><tr><td>2</td><td>vehicle</td><td>classif.ranger</td><td>50</td><td>0.25</td></tr><tr><td>3</td><td>vehicle</td><td>classif.kknn</td><td>50</td><td>0.30</td></tr><tr><td>4</td><td>sonar</td><td>classif.rpart</td><td>50</td><td>0.29</td></tr><tr><td>5</td><td>sonar</td><td>classif.ranger</td><td>50</td><td>0.20</td></tr><tr><td>6</td><td>sonar</td><td>classif.kknn</td><td>50</td><td>0.15</td></tr></table>' }, options: ['On vehicle, classif.ranger has the lowest mean classification error.', 'On sonar, classif.kknn reaches a mean accuracy of about 0.85.', 'classif.rpart is the best learner on at least one task.', 'Each classif.ce value is the mean over 50 bootstrap iterations.', 'ranger beats kknn on both tasks.'], answer: [0, 1, 3], explain: 'The lowest ce wins per task: ranger on vehicle (0.25), kknn on sonar (0.15), so accuracy = 1 − 0.15 = 0.85. rpart is worst on both tasks. Each row aggregates 50 bootstrap iterations: 6 rows × 50 = 300 iterations in total. The best learner differs by task, so ranger does not win everywhere. Also check the spread with <code>autoplot(bmr)</code> before calling a winner.' },
+      { type: 'tf', q: '[HPO] Exam task on the recreated slide: the mean of the classif.ce column (≈ 0.30) is the nested-resampling estimate of the AutoTuner\'s generalisation error.', slide: { ref: 'MDA_08 p. 35', title: 'Extracting the Inner Tuning Results', html: '<p><code>rr = resample(task, auto.rpart, rsmp.cv, store_models = TRUE)</code>: outer 5-fold CV; the AutoTuner tunes cp and minsplit with an inner 3-fold CV.</p><p><code>&gt; extract_inner_tuning_results(rr)</code> (values rounded)</p><table><tr><th>iteration</th><th>cp</th><th>minsplit</th><th>classif.ce</th></tr><tr><td>1</td><td>0.001</td><td>4</td><td>0.31</td></tr><tr><td>2</td><td>0.001</td><td>4</td><td>0.29</td></tr><tr><td>3</td><td>0.001</td><td>10</td><td>0.32</td></tr><tr><td>4</td><td>0.001</td><td>4</td><td>0.31</td></tr><tr><td>5</td><td>0.001</td><td>6</td><td>0.29</td></tr></table>' }, answer: false, explain: 'These are the <b>inner</b> 3-fold CV estimates of the winning configuration in each outer iteration, i.e. the values tuning minimised. They are optimistically biased. The honest estimate is <code>rr$aggregate()</code>, computed on the 5 outer test folds that tuning never saw. The slide uses this table for stability instead: cp = 0.001 is chosen every time, while minsplit varies (4, 4, 10, 4, 6), so its ideal value stays unclear.', lens: { food: 'These are the scores of each round\'s winning recipe from its own test tastings. Only the outside critic\'s scores (outer folds) are an honest review.', football: 'These are practice grades of the plan each staff picked. Only the Sunday games (outer folds) show how good the plans really are.', moto: 'These are the dyno numbers of the map each crew picked. Only the race on an unseen track (outer folds) is the honest lap time.' } } // 2dp exception: cp = 0.001 is an R/mlr3 hyperparameter value
     ],
 
     glossary: [

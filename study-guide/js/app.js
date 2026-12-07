@@ -418,8 +418,9 @@
   }
   /* ---------- formula cards: KaTeX when available, the authored HTML stays as fallback ---------- */
   let formulaIO = null;
-  function enhanceFormulas(rootEl) {
+  function enhanceFormulas(rootEl, opt) {
     if (!rootEl || !rootEl.querySelectorAll) return rootEl;
+    const bare = !!(opt && opt.bare);   // bare: KaTeX only, no formula card / Copy LaTeX (slide recreations)
     const kx = window.katex && typeof window.katex.render === 'function' ? window.katex : null;
     rootEl.querySelectorAll('.formula, .tex[data-tex]').forEach(el => {
       if (el.dataset.fx) return; el.dataset.fx = '1';
@@ -430,7 +431,7 @@
         try { kx.render(tex, el, { throwOnError: true, displayMode: display, output: 'htmlAndMathml', strict: 'ignore' }); el.classList.add('is-tex'); }
         catch (e) { el.innerHTML = fallback; console.warn('[app] KaTeX could not render', tex, e); }
       }
-      if (!display || el.closest('.formula-card')) return;
+      if (!display || bare || el.closest('.formula-card, .qv-slide')) return;
       const inInteractive = !!el.closest('button, label, a, summary');
       const card = h('div', { class: 'formula-card' });
       el.parentNode.insertBefore(card, el);
@@ -510,6 +511,116 @@
   }
   const UNDO_LINES = ['Rewind! Take another look.', 'Strike used. Read it once more, then go again.', 'Second chance. Slow down on this one.'];
 
+  /* ---------- visual quiz media (v7): slide recreation, figure mount, R code + console output ----------
+     Optional on any quiz question and on section `check`s (see CONTRACT.md "v7 visual quiz questions").
+     quizMedia(q, {mode, qid}) -> null | {el, lab, start(), remount(), answered(bool), destroy()} */
+  const hasVisual = q => !!(q && ((typeof q.code === 'string' && q.code.trim()) || typeof q.figure === 'function' || (q.slide && typeof q.slide === 'object')));
+  function quizMedia(q, o) {
+    if (!hasVisual(q)) return null;
+    const wrap = h('div', { class: 'qv-media' });
+    let alive = true;
+    // 1. slide recreation (16:9 card; KaTeX rendered bare, without formula cards)
+    if (q.slide && typeof q.slide === 'object') {
+      const s = q.slide;
+      const body = h('div', { class: 'qv-slide-body', html: String(s.html || '') });
+      enhanceFormulas(body, { bare: true });
+      wrap.appendChild(h('figure', { class: 'qv-slide', role: 'group', 'aria-label': 'Slide recreation: ' + stripTags(s.title || '') + (s.ref ? ' (' + stripTags(s.ref) + ')' : '') },
+        h('div', { class: 'qv-slide-frame' },
+          h('div', { class: 'qv-slide-bar', html: String(s.title || '') }),
+          body,
+          h('figcaption', { class: 'qv-slide-foot' }, s.ref ? 'Recreated from ' + String(s.ref) : 'Slide recreation'))));
+    }
+    // 2. figure: mounted exactly like a section viz, mount(el, SG) -> optional cleanup
+    let fig = null;
+    if (typeof q.figure === 'function') {
+      const capHtml = q.figureCaption ? String(q.figureCaption) : '';
+      const capText = stripTags(capHtml);
+      const mountEl = h('div', { class: 'qv-fig-mount' });
+      wrap.appendChild(h('figure', { class: 'qv-fig' }, mountEl, capHtml ? html('figcaption', 'qv-fig-cap', capHtml) : null));
+      let cleanup = null, tok = 0;
+      const unmount = () => { const c = cleanup; cleanup = null; if (c) { try { c(); } catch (e) { console.error('[app] quiz figure cleanup failed', e); } } };
+      const a11y = () => {
+        if (mountEl.hasAttribute('aria-label')) return;   // the figure labelled itself
+        const interactive = mountEl.querySelector('input, button, select, textarea, a[href], [tabindex]:not([tabindex="-1"])');
+        const ownImg = [...mountEl.querySelectorAll('[role=img][aria-label]')].some(n => n.getAttribute('aria-label') !== 'interactive figure');
+        mountEl.setAttribute('role', interactive || ownImg ? 'group' : 'img');
+        mountEl.setAttribute('aria-label', capText || 'Figure for this question');
+      };
+      const mountNow = () => {
+        if (!alive) return;
+        unmount();
+        mountEl.textContent = ''; mountEl.removeAttribute('role'); mountEl.removeAttribute('aria-label');
+        stats.figMounted++;
+        try {
+          SG._current = (o.qid || 'quiz') + '/figure';
+          const c = q.figure(mountEl, SG);
+          cleanup = typeof c === 'function' ? c : (c && typeof c.destroy === 'function') ? () => c.destroy() : null;
+        } catch (e) {
+          stats.figErrors++;
+          console.error('[quiz figure] ' + (o.qid || '') + ' failed:', e);
+          mountEl.textContent = '';
+          mountEl.appendChild(errorBox('This figure could not be drawn.', e));
+        } finally { SG._current = null; }
+        a11y();
+      };
+      // mount once the question is in the document (sizes are known), at most once per frame
+      const schedule = () => {
+        if (!alive) return;
+        const my = ++tok; let tries = 0;
+        const tick = () => { if (!alive || my !== tok) return; if (mountEl.isConnected || ++tries > 120) mountNow(); else raf(tick); };
+        raf(tick);
+      };
+      // lens change: remount after the figure's own listeners ran; a question that left the page is destroyed
+      const offLens = SG.onLens(() => setTimeout(() => { if (!alive) return; if (!wrap.isConnected) { api.destroy(); return; } schedule(); }, 0));
+      fig = { schedule, destroy() { tok++; unmount(); offLens(); } };
+    }
+    // 3. R code (highlighted, line numbers when > 3 lines) + 4. console output
+    let lab = null, labBtn = null, labHost = null, labOpen = null;
+    const closeLab = () => {
+      if (labOpen) { try { if (labOpen.destroy) labOpen.destroy(); } catch (e) { console.warn('[app] R Lab destroy failed', e); } }
+      labOpen = null;
+      if (labHost) { labHost.textContent = ''; labHost.hidden = true; }
+      if (labBtn) { labBtn.textContent = 'Open in R Lab'; labBtn.setAttribute('aria-expanded', 'false'); }
+    };
+    if (typeof q.code === 'string' && q.code.trim()) {
+      const src = q.code.replace(/^\n+|\s+$/g, '');
+      const n = src.split('\n').length;
+      const tools = h('span', { class: 'qv-code-tools' });
+      const scroller = h('div', { class: 'qv-code-scroll', tabindex: '0', role: 'region', 'aria-label': 'R code, ' + n + (n === 1 ? ' line' : ' lines') },
+        n > 3 ? h('pre', { class: 'qv-gut', 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => i + 1).join('\n')) : null,
+        h('pre', { class: 'qv-pre' }, h('code', { class: 'lang-r', html: highlightR(src) })));
+      wrap.appendChild(h('div', { class: 'code qv-code' + (n > 3 ? ' has-gut' : '') }, h('div', { class: 'code-head' }, h('span', { class: 'code-cap' }, q.codeCaption ? String(q.codeCaption) : 'R'), tools), scroller));
+      if (SG.rlab && typeof SG.rlab.mount === 'function') {
+        // available once the question is answered, so running the code cannot give the answer away
+        labBtn = h('button', { type: 'button', class: 'sg-btn ghost qv-lab-btn', disabled: true, 'aria-expanded': 'false', title: 'Answer first, then run and tweak this code in the R Lab' }, 'Open in R Lab');
+        labHost = h('div', { class: 'qv-lab', hidden: true });
+        labBtn.addEventListener('click', () => {
+          if (labOpen) { closeLab(); return; }
+          labHost.hidden = false; labBtn.textContent = 'Close R Lab'; labBtn.setAttribute('aria-expanded', 'true'); sfx('open');
+          try {
+            labOpen = SG.rlab.mount(labHost, { freePlay: false, compact: true, exercises: [{ id: '__free', title: 'Code from this question', hints: [], solution: '',
+              prompt: '<p>The code from the question, loaded into the R Lab. Run it (Ctrl+Enter), change it, break it. Nothing is checked here.</p>', starter: src + '\n' }] }) || {};
+          } catch (e) { console.warn('[app] R Lab could not start', e); labHost.appendChild(errorBox('The R Lab could not start. Use Copy instead.', e)); }
+        });
+        tools.appendChild(labBtn);
+        lab = labHost;
+      }
+      tools.appendChild(copyButton(() => src));
+    }
+    if (typeof q.output === 'string' && q.output.trim()) {
+      wrap.appendChild(h('div', { class: 'qv-out' }, h('div', { class: 'qv-out-head', 'aria-hidden': 'true' }, 'Console'),
+        h('pre', { class: 'qv-out-pre', tabindex: '0', role: 'region', 'aria-label': 'R console output' }, q.output.replace(/^\n+|\s+$/g, ''))));
+    }
+    const api = {
+      el: wrap, lab,
+      start() { if (fig) fig.schedule(); },
+      remount() { if (fig) fig.schedule(); },
+      answered(on) { if (labBtn) { labBtn.disabled = !on; labBtn.title = on ? 'Run and tweak this code in the R Lab' : 'Answer first, then run and tweak this code in the R Lab'; if (!on) closeLab(); } },
+      destroy() { if (!alive) return; alive = false; if (fig) fig.destroy(); closeLab(); }
+    };
+    return api;
+  }
+
   /** makeQuestion(q, qid, {mode:'practice'|'exam', num, modTitle, strikes, onChecked(ok), onCommit(ok), onChange()})
      onChecked fires when the user checks (feedback shown); onCommit when the answer becomes final (recorded). */
   function makeQuestion(q, qid, o) {
@@ -522,6 +633,7 @@
     const text = html('div', 'q-text', q.q);
     const body = h('div', { class: 'q-body' });
     const fb = h('div', { class: 'q-fb', 'aria-live': 'polite' });
+    const media = quizMedia(q, { mode: o.mode, qid });
     let getVal, grade, lock, answered, unlock = () => {}, focusFirst = () => {};
     const qtag = h('fieldset', { class: 'q-set' }, h('legend', { class: 'vh' }, stripTags(q.q).slice(0, 120)));
     if (type === 'mc' || type === 'tf' || type === 'multi') {
@@ -629,6 +741,7 @@
       if (!pool.use()) return;
       if (undoRow) { undoRow.remove(); undoRow = null; }
       unlock(); fb.textContent = ''; fb.className = 'q-fb';
+      if (media) { media.answered(false); media.remount(); }
       el.classList.remove('done', 'ok', 'ko', 'shake', 'pop');
       addCheck();
       sfx('flip'); restartAnim(el, 'rewind');
@@ -641,6 +754,7 @@
       if (result !== null) { if (noUndo) commit(); return result; }
       if (!silent && pool && !pool.holdAll) pool.settle(api);
       result = !!grade(); lock(); showFeedback(result); el.classList.add('done', result ? 'ok' : 'ko');
+      if (media) media.answered(true);
       if (checkBtn) { checkBtn.remove(); checkBtn = null; }
       actions.textContent = '';
       if (!silent) {
@@ -664,8 +778,13 @@
       actions.append(checkBtn, hint);
     }
     if (o.mode !== 'exam') addCheck();
-    el.append(head, h('div', { class: 'win-body' }, text, body, actions, fb));
-    const api = { el, q, qid, finalize, commit, undo, answered: () => answered(), get result() { return result; }, get committed() { return committed; }, get pending() { return result === false && !committed; } };
+    if (media) {
+      el.classList.add('qv-has-media');
+      el.append(head, h('div', { class: 'win-body' }, media.el, h('div', { class: 'qv-side' }, text, body, actions), media.lab, fb));
+      media.start();
+      onCleanup(media.destroy);
+    } else el.append(head, h('div', { class: 'win-body' }, text, body, actions, fb));
+    const api = { el, q, qid, finalize, commit, undo, destroy() { if (media) media.destroy(); }, answered: () => answered(), get result() { return result; }, get committed() { return committed; }, get pending() { return result === false && !committed; } };
     if (pool) pool.add(api);
     return api;
   }
@@ -775,7 +894,9 @@
     summary.hidden = true;
     container.append(statusRow, summary, list, h('div', { class: 'quiz-foot' }, finishBtn));
     onCleanup(settle);
-    return { finish, settle, questions: live.map(x => x.qq), strikes: pool };
+    /** the run is being replaced on the same page: release figure mounts / R Labs */
+    function destroy() { live.forEach(x => x.qq.destroy()); }
+    return { finish, settle, destroy, questions: live.map(x => x.qq), strikes: pool };
   }
   function moduleItems(m) { return arr(m.quiz).map((q, i) => (q && q.type ? { q, qid: m.id + ':q' + i, mod: m } : null)).filter(Boolean); }
 
@@ -1103,7 +1224,7 @@
       box.appendChild(errorBox('This visualization could not start. The text above still covers the idea.', e));
     } finally { SG._current = null; }
   }
-  const stats = { vizMounted: 0, vizErrors: 0 };
+  const stats = { vizMounted: 0, vizErrors: 0, figMounted: 0, figErrors: 0 };
   const phoneMq = mq('(max-width: 640px)');
   const focusDefault = () => (store.focus == null ? !!(phoneMq && phoneMq.matches) : !!store.focus);
 
@@ -1456,6 +1577,8 @@
     const countSel = h('select', { id: 'qb-count' }, ['10', '20', '40', 'all'].map(v => h('option', { value: v }, v === 'all' ? 'All' : v)));
     countSel.value = '20';
     const missedOnly = h('input', { type: 'checkbox', id: 'qb-missed' });
+    const visualOnly = h('input', { type: 'checkbox', id: 'qb-visual' });
+    const nVisual = list.reduce((s, m) => s + (m.isExam ? 0 : arr(m.quiz).filter(hasVisual).length), 0);
     const msg = h('p', { class: 'muted', 'aria-live': 'polite' });
     const runBox = h('div', { class: 'run' });
     let run = null;   // current quiz run; settled (answers made final) before a new one replaces it
@@ -1467,7 +1590,8 @@
         h('div', { class: 'picks' }, checks.map(({ m, c }) => h('label', { class: 'pick' }, c, h('span', null, m.short || m.title, h('small', { class: 'muted' }, ' ' + arr(m.quiz).length)))))),
       h('div', { class: 'qb-row' },
         h('label', { class: 'sg-select', for: 'qb-count' }, h('span', { class: 'sg-lab' }, 'Questions'), countSel),
-        h('label', { class: 'pick', for: 'qb-missed' }, missedOnly, h('span', null, 'Only questions I missed before'))),
+        h('label', { class: 'pick', for: 'qb-missed' }, missedOnly, h('span', null, 'Only questions I missed before')),
+        h('label', { class: 'pick qv-chip', for: 'qb-visual' }, visualOnly, h('span', null, 'With visuals', h('small', { class: 'muted' }, ' ' + nVisual)))),
       h('div', { class: 'qb-row' }, h('button', { type: 'button', class: 'sg-btn primary', onclick: start }, 'Start quiz'), msg));
     page.appendChild(builder);
     builder.hidden = examTab;
@@ -1482,10 +1606,11 @@
       const chosen = checks.filter(x => x.c.checked).map(x => x.m);
       let pool = []; chosen.forEach(m => { pool = pool.concat(moduleItems(m)); });
       if (missedOnly.checked) pool = pool.filter(it => store.wrong[it.qid] && store.wrong[it.qid].n > 0);
-      if (!pool.length) { msg.textContent = missedOnly.checked ? 'No missed questions in those modules yet. Nice.' : 'Pick at least one module.'; return; }
+      if (visualOnly.checked) pool = pool.filter(it => hasVisual(it.q));
+      if (!pool.length) { msg.textContent = !chosen.length ? 'Pick at least one module.' : missedOnly.checked ? 'No missed questions' + (visualOnly.checked ? ' with visuals' : '') + ' in those modules yet. Nice.' : 'No questions with visuals in those modules yet.'; return; }
       msg.textContent = '';
       pool = shuffle(pool); const n = countSel.value === 'all' ? pool.length : Math.min(pool.length, +countSel.value); pool = pool.slice(0, n);
-      if (run) run.settle();
+      if (run) { run.settle(); run.destroy(); }
       runBox.textContent = '';
       runBox.appendChild(h('h2', { tabindex: '-1', class: 'run-h' }, 'Mixed quiz · ' + pool.length + ' questions'));
       run = quizList(runBox, pool, { mode: 'practice', showMod: true, onFinish: results => {
@@ -1495,7 +1620,7 @@
       const hd = runBox.querySelector('.run-h'); try { hd.focus(); hd.scrollIntoView({ block: 'start' }); } catch (e) {}
     }
     function startExam(m) {
-      if (run) run.settle();
+      if (run) { run.settle(); run.destroy(); }
       runBox.textContent = '';
       builder.hidden = true; page.querySelectorAll('.exam-panel').forEach(p => { p.hidden = true; });
       const items = moduleItems(m);
@@ -1859,5 +1984,5 @@
   renderRoute(true);
 
   // test hook (read-only info + route helper; not part of the module contract)
-  SG.app = { stats, route: renderRoute, store: () => store, rateCard };
+  SG.app = { stats, route: renderRoute, store: () => store, rateCard, hasVisual };
 })();

@@ -775,6 +775,123 @@
     return () => { un(); f.destroy(); };
   }
 
+  /* ================= quiz figures (figure(el, SG) on quiz questions / checks) ================= */
+  const lw4 = (food, foot, moto, plain) => { const l = SG.lens(); return l === 'food' ? food : l === 'football' ? foot : l === 'moto' ? moto : plain; };
+  function quizFig(el, draw, height, label) {
+    const f = SG.fig(el, draw, { height, label });
+    const un = SG.onLens(() => f.redraw());
+    return () => { un(); f.destroy(); };
+  }
+  /* shared toy surrogate for the EI / LCB picture questions: 4 evaluations, GP with RBF length 0.09 */
+  const QS_X = [0.1, 0.2, 0.3, 0.9], QS_Y = [0.6, 0.2, 0.5, 0.7];
+  let qsPred = null;
+  const qsModel = () => qsPred || (qsPred = gpFit(QS_X, QS_Y, 0.09));
+  function figSurrogate(el, cands) { // cands: [[letter, lambda], ...]; no acquisition drawn (that would give the answer away)
+    return quizFig(el, (s, W, H) => {
+      const pr = qsModel(), pred = GRID.map(pr), fmin = Math.min(...QS_Y), narrow = W < 520;
+      const m = { l: narrow ? 10 : 34, r: 10, t: 22, b: 30 };
+      const xs = SG.scale([0, 1], [m.l, W - m.r]);
+      const lo = Math.min(...pred.map(p => p.mu - 2 * p.sd)), hi = Math.max(...pred.map(p => p.mu + 2 * p.sd));
+      const ys = SG.scale([lo - 0.05, hi + 0.05], [H - m.b, m.t]);
+      frame(s, m.l, W - m.r, m.t, H - m.b);
+      txt(s, m.l + 4, 14, lw4('taste loss of a recipe setting (lower = better)', 'yards allowed by a scheme setting (lower = better)', 'lap-time loss of a setup (lower = better)', 'loss f(λ) (lower = better)'), { fill: 'var(--muted)' });
+      const band = GRID.map((x, i) => [xs(x), ys(pred[i].mu + 2 * pred[i].sd)]).concat(GRID.slice().reverse().map((x, i) => { const p = pred[GRID.length - 1 - i]; return [xs(x), ys(p.mu - 2 * p.sd)]; }));
+      s.appendChild(SG.svg('path', { d: pathOf(band) + 'Z', fill: 'var(--c1)', 'fill-opacity': 0.2, stroke: 'none' }));
+      s.appendChild(SG.svg('path', { d: pathOf(GRID.map((x, i) => [xs(x), ys(pred[i].mu)]), true), fill: 'none', stroke: 'var(--c1)', 'stroke-width': 2 }));
+      s.appendChild(SG.svg('line', { x1: m.l, x2: W - m.r, y1: ys(fmin), y2: ys(fmin), stroke: 'var(--good)', 'stroke-dasharray': '6 4', 'stroke-width': 1.4 }));
+      txt(s, W - m.r - 4, ys(fmin) - 5, 'f_min', { 'text-anchor': 'end', fill: 'var(--good)' });
+      QS_X.forEach((x, i) => s.appendChild(SG.svg('circle', { cx: xs(x), cy: ys(QS_Y[i]), r: 4.5, fill: 'var(--ink)' })));
+      cands.forEach(([lab, x]) => {
+        s.appendChild(SG.svg('line', { x1: xs(x), x2: xs(x), y1: m.t, y2: H - m.b, stroke: 'var(--accent)', 'stroke-dasharray': '2 3' }));
+        s.appendChild(SG.svg('circle', { cx: xs(x), cy: H - m.b + 13, r: 9, fill: 'var(--panel)', stroke: 'var(--accent)', 'stroke-width': 1.5 }));
+        txt(s, xs(x), H - m.b + 17, lab, { 'text-anchor': 'middle', 'font-weight': 700 });
+      });
+      if (!narrow) txt(s, W - m.r - 4, m.t + 14, '● evaluated · line = μ(λ) · band = μ ± 2σ', { 'text-anchor': 'end', fill: 'var(--muted)' });
+      else txt(s, W - m.r - 4, m.t + 14, 'band = μ ± 2σ', { 'text-anchor': 'end', fill: 'var(--muted)' });
+    }, 300, 'Gaussian-process surrogate with candidate configurations');
+  }
+  function figHBTable(el) { // all Hyperband brackets for eta = 3, R = 9 as slide-style tables (no totals shown)
+    return quizFig(el, (s, W, H) => {
+      const hb = hyperband(9, 3), narrow = W < 520, gap = narrow ? 8 : 16;
+      const tw = (W - gap * (hb.br.length + 1)) / hb.br.length, rh = 26, top = 30;
+      txt(s, 4, 14, narrow ? 'Hyperband, η = 3, R = 9' : `Hyperband, η = 3, R = 9 (budgets in units of the minimum budget) · ${lw4('portions', 'reps', 'laps', 'budget units')}`, { fill: 'var(--muted)' });
+      const heads = narrow ? ['i', 'r', 'n'] : ['stage', 'budget', 'n'];
+      hb.br.forEach((b, k) => {
+        const x0 = gap + k * (tw + gap), cw = tw / 3;
+        txt(s, x0 + tw / 2, top + 6, 'bracket s = ' + b.s, { 'text-anchor': 'middle', 'font-weight': 700 });
+        heads.forEach((hd, j) => txt(s, x0 + cw * j + cw / 2, top + 30, hd, { 'text-anchor': 'middle', 'font-weight': 600 }));
+        s.appendChild(SG.svg('line', { x1: x0, x2: x0 + tw, y1: top + 37, y2: top + 37, stroke: 'var(--ink)' }));
+        b.rounds.forEach((o, i) => {
+          const y = top + 37 + (i + 1) * rh;
+          if (i % 2 === 0) s.appendChild(SG.svg('rect', { x: x0, y: y - rh + 2, width: tw, height: rh - 2, fill: 'var(--grid)', 'fill-opacity': 0.35 }));
+          [i + 1, SG.fmt(o.r), o.n].forEach((v, j) => txt(s, x0 + cw * j + cw / 2, y - 8, String(v), { 'text-anchor': 'middle' }));
+        });
+      });
+    }, 180, 'Hyperband bracket tables for eta 3 and R 9');
+  }
+  /* irace race matrix in the style of the slide illustration (MDA_09 p. 24): last dot = last instance a config was run on */
+  const QI_RUNS = [6, 6, 5, 3, 4, 3, 3, 4];
+  function figIraceRace(el) {
+    return quizFig(el, (s, W, H) => {
+      const narrow = W < 520, lx = narrow ? 30 : 44, top = 40, NI = 6;
+      const cw = (W - lx - 10) / QI_RUNS.length, rh = (H - top - 10) / NI, rad = Math.max(5, Math.min(cw, rh) * 0.34);
+      const cols = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--accent)', 'var(--ink)'];
+      txt(s, 4, 14, narrow ? 'one race: configs × instances' : `One race: configurations (columns) × instances (rows; in HPO: ${lw4('tasting panels = CV folds', 'drills = CV folds', 'tracks = CV folds', 'CV folds')})`, { fill: 'var(--muted)' });
+      s.appendChild(SG.svg('rect', { x: lx - 6, y: top - 6, width: W - lx - 4, height: H - top, rx: 10, fill: 'var(--panel)', stroke: 'var(--grid)' }));
+      for (let j = 0; j < NI; j++) txt(s, 4, top + j * rh + rh / 2 + 4, 'I' + (j + 1), { 'font-style': 'italic' });
+      QI_RUNS.forEach((n, k) => {
+        const x = lx + k * cw + cw / 2;
+        txt(s, x, top - 12, '#' + (k + 1), { 'text-anchor': 'middle', 'font-weight': 600 });
+        for (let j = 0; j < n; j++) s.appendChild(SG.svg('circle', { cx: x, cy: top + j * rh + rh / 2, r: rad, fill: cols[k], stroke: 'var(--bg)', 'stroke-width': 1 }));
+      });
+    }, 280, 'irace race matrix of configurations and instances');
+  }
+  /* CMA-ES: three candidate sampling ellipses on the same rotated valley */
+  function figCmaEllipses(el) {
+    return quizFig(el, (s, W, H) => {
+      const narrow = W < 520, gap = narrow ? 6 : 14, pw = (W - gap * 4) / 3, ph = H - 34, ang = -35;
+      const r = SG.rng(77), pts = Array.from({ length: 14 }, () => [SG.randn(r), SG.randn(r)]);
+      [['A', 1, 1, 0], ['B', 1.6, 0.62, 0], ['C', 1.75, 0.35, ang]].forEach(([lab, a, b, rot], k) => {
+        const x0 = gap + k * (pw + gap), cx = x0 + pw / 2, cy = 30 + ph / 2, sc = Math.min(pw, ph) / 6;
+        s.appendChild(SG.svg('rect', { x: x0, y: 24, width: pw, height: ph, rx: 8, fill: 'none', stroke: 'var(--grid)' }));
+        txt(s, x0 + 8, 18, lab, { 'font-weight': 700 });
+        [0.6, 1.2, 1.8, 2.4].forEach(lv => s.appendChild(SG.svg('ellipse', { cx, cy, rx: lv * sc * 1.25, ry: lv * sc * 0.3, transform: `rotate(${ang} ${cx} ${cy})`, fill: 'none', stroke: 'var(--muted)', 'stroke-opacity': 0.55 })));
+        s.appendChild(SG.svg('text', { x: cx, y: cy + 4, 'font-size': 12, 'text-anchor': 'middle', fill: 'var(--good)' }, '★'));
+        // current mean m: on the valley axis, away from the optimum
+        const t = -1.4 * sc, rad = ang * Math.PI / 180, mx = cx + t * Math.cos(rad), my = cy + t * Math.sin(rad);
+        const rr = rot * Math.PI / 180;
+        pts.forEach(([u, v]) => {
+          const px = u * a * sc * 0.55, py = v * b * sc * 0.55;
+          s.appendChild(SG.svg('circle', { cx: mx + px * Math.cos(rr) - py * Math.sin(rr), cy: my + px * Math.sin(rr) + py * Math.cos(rr), r: 2.2, fill: 'var(--c2)', 'fill-opacity': 0.8 }));
+        });
+        s.appendChild(SG.svg('ellipse', { cx: mx, cy: my, rx: a * sc * 1.1, ry: b * sc * 1.1, transform: `rotate(${rot} ${mx} ${my})`, fill: 'var(--c2)', 'fill-opacity': 0.12, stroke: 'var(--c2)', 'stroke-width': 2 }));
+        s.appendChild(SG.svg('circle', { cx: mx, cy: my, r: 3, fill: 'var(--ink)' }));
+      });
+      if (!narrow) txt(s, W - gap, H - 4, 'grey = contour lines of the loss, ★ = optimum, blue = mutation distribution + samples', { 'text-anchor': 'end', fill: 'var(--muted)' });
+    }, 230, 'three candidate mutation distributions on a rotated valley');
+  }
+  /* critical-difference style rank picture (toy benchmark, made-up numbers) */
+  const QCD = [['BOHB', 'BOHB', 1.85], ['BO (GP)', 'GP-BO', 2.25], ['irace', 'irace', 2.6], ['random search', 'RS', 3.75], ['grid search', 'grid', 4.55]];
+  function figCD(el) {
+    return quizFig(el, (s, W, H) => {
+      const narrow = W < 520, m = { l: 24, r: 24 }, ay = 70;
+      const xs = SG.scale([1, 5], [m.l, W - m.r]);
+      txt(s, 4, 14, narrow ? 'mean ranks, N = 20 tasks' : `Mean rank over N = 20 ${lw4('menus', 'opponents', 'tracks', 'data sets')} (1 = best), Friedman test significant`, { fill: 'var(--muted)' });
+      s.appendChild(SG.svg('line', { x1: xs(1), x2: xs(5), y1: ay, y2: ay, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
+      for (let k = 1; k <= 5; k++) { s.appendChild(SG.svg('line', { x1: xs(k), x2: xs(k), y1: ay - 6, y2: ay, stroke: 'var(--ink)' })); txt(s, xs(k), ay - 10, String(k), { 'text-anchor': 'middle' }); }
+      const cd = 1.36; // q_0.05(k = 5) · sqrt(k(k+1)/(6N)) = 2.728 · 0.5
+      s.appendChild(SG.svg('line', { x1: xs(1), x2: xs(1 + cd), y1: 34, y2: 34, stroke: 'var(--bad)', 'stroke-width': 3 }));
+      [xs(1), xs(1 + cd)].forEach(x => s.appendChild(SG.svg('line', { x1: x, x2: x, y1: 28, y2: 40, stroke: 'var(--bad)', 'stroke-width': 2 })));
+      txt(s, xs(1 + cd) + 6, 38, 'CD = 1.36', { fill: 'var(--bad)' });
+      QCD.forEach(([long, short, rk], i) => {
+        const x = xs(rk), y = ay + 28 + i * ((H - ay - 50) / QCD.length);
+        s.appendChild(SG.svg('circle', { cx: x, cy: ay, r: 4, fill: SG.color(i + 1) }));
+        s.appendChild(SG.svg('polyline', { points: `${x},${ay} ${x},${y} ${i < 3 ? x + 10 : x - 10},${y}`, fill: 'none', stroke: SG.color(i + 1), 'stroke-width': 1.5 }));
+        txt(s, i < 3 ? x + 14 : x - 14, y + 4, `${narrow ? short : long} (${SG.fmt(rk)})`, { 'text-anchor': i < 3 ? 'start' : 'end' });
+      });
+    }, 240, 'critical difference diagram of five tuners');
+  }
+
   /* ======================= MODULE ======================= */
   SG.registerModule({
     id: 'hpo-methods',
@@ -1033,7 +1150,11 @@ surrogate = srlrn(lrn("regr.ranger", predict_type = "se", keep.inbag = TRUE))` }
         id: 'irace',
         title: 'Iterated racing (irace)',
         tldr: 'irace races configurations over instances, drops significantly worse ones via a Friedman test, and samples new configurations around the elites.',
-        check: { type: 'tf', q: 'When irace is used for HPO, an instance is one resampling iteration, such as a CV fold.', answer: true, explain: 'Configurations are evaluated instance by instance, i.e. fold by fold, and losers are dropped early.' },
+        check: { type: 'tf', q: 'In this code, irace treats one resampling iteration (one of the 5 CV folds) as a problem instance.', code: `instance = ti(task = tsk("sonar"),
+  learner = lrn("classif.rpart", cp = to_tune(1e-4, 1e-1, logscale = TRUE)),
+  resampling = rsmp("cv", folds = 5), measures = msr("classif.ce"),
+  terminator = trm("evals", n_evals = 200))
+tnr("irace")$optimize(instance)`, answer: true, explain: 'Configurations are evaluated instance by instance, i.e. fold by fold, and losers are dropped early.' },
         html: `<p><b>irace</b> [López-Ibáñez et al. 2016] is another advanced tool for (multifidelity) algorithm configuration; it uses <b>statistical tests</b> to identify and stop bad configurations.</p>
 <p><b>Racing</b> (one race):</p>
 <ul><li>Sequentially evaluate <b>problem instances</b> (in randomized order) for each configuration.</li>
@@ -1090,7 +1211,12 @@ surrogate = srlrn(lrn("regr.ranger", predict_type = "se", keep.inbag = TRUE))` }
         id: 'tutorial-ex1',
         title: 'Tutorial 08 · Exercise 1: Hyperband on bike_sharing',
         tldr: 'Hyperband needs a budget hyperparameter, here the subsample fraction tagged "budget", and scores are only comparable at the same budget.',
-        check: { type: 'tf', q: 'In the Hyperband archive, a score at frac = 1/27 can be directly compared with a score at frac = 1.', answer: false, explain: 'Models trained on less data usually score worse; only compare scores obtained at the same budget.' },
+        check: { type: 'tf', q: 'In the Hyperband archive below, the RMSE at frac = 1/27 can be directly compared with the RMSE at frac = 1.', code: `library(data.table)
+as.data.table(instance$archive)[, .(subsample.frac, regr.rmse)]`, output: `   subsample.frac regr.rmse
+1:     0.03703704 151.88231
+2:     0.11111111 118.40217
+3:     0.33333333  83.12764
+4:     1.00000000  52.30871`, answer: false, explain: 'Models trained on less data usually score worse; only compare scores obtained at the same budget.' },
         html: `<p><b>Task:</b> tune <code>regr.rpart</code> inside a preprocessing pipeline on <code>tsk("bike_sharing")</code> with Hyperband, using the data fraction of <code>po("subsample")</code> as the budget.</p>
 <ol type="a"><li><b>Familiarize</b>: regression task, target <code>count</code> (rentals per hour), ~17 000 rows; features include a <code>date</code> stored as <em>character</em>, plus factors/logicals/numerics (season, holiday, hour, weather, temperature, humidity, …).</li>
 <li><b>Train rpart directly</b>: fails — <code>regr.rpart</code> does not support <code>character</code> features (error about unsupported feature types).</li>
@@ -1293,7 +1419,104 @@ autoplot(bmr, measure = msr("regr.rmse"))` }]
       { type: 'mc', q: 'Which package provides Hyperband for mlr3?', options: ['mlr3tuning', 'mlr3hyperband', 'mlr3mbo', 'mlr3tuningspaces'], answer: 1, explain: 'mlr3hyperband; BO is mlr3mbo; irace/CMA-ES in mlr3tuning.' },
       { type: 'mc', q: 'Tutorial 08: why does lrn("regr.rpart")$train(tsk("bike_sharing")) fail?', options: ['The target is a factor', 'The task has a character feature (date) that rpart does not support', 'rpart needs scaled features', 'The task has no rows'], answer: 1, explain: 'Character features are unsupported → ppl("robustify") converts them.' },
       { type: 'mc', q: 'How is the budget parameter declared for tnr("hyperband")?', options: ['budget = TRUE in lrn()', 'tags = "budget" in the search space parameter', 'trm("budget")', 'rsmp("budget")'], answer: 1, explain: 'e.g. subsample.frac = p_dbl(3^-3, 1, tags = "budget").' },
-      { type: 'multi', q: 'Select ALL building blocks of a BO tuner in mlr3mbo.', options: ['Loop function (bayesopt_ego)', 'Surrogate (srlrn)', 'Acquisition function (acqf)', 'Acquisition optimizer (acqo)', 'Bracket table'], answer: [0, 1, 2, 3], explain: 'Brackets belong to Hyperband.' }
+      { type: 'multi', q: 'Select ALL building blocks of a BO tuner in mlr3mbo.', options: ['Loop function (bayesopt_ego)', 'Surrogate (srlrn)', 'Acquisition function (acqf)', 'Acquisition optimizer (acqo)', 'Bracket table'], answer: [0, 1, 2, 3], explain: 'Brackets belong to Hyperband.' },
+      /* ---- visual questions: figures, R code, slide recreations ---- */
+      { type: 'mc', q: 'The figure shows a GP surrogate after 4 evaluations (dots): mean μ(λ), band μ ± 2σ, and the best loss so far f<sub>min</sub>. Which candidate A–D does <b>Expected Improvement</b> propose next?',
+        figure: (el) => figSurrogate(el, [['A', 0.35], ['B', 0.2], ['C', 0.85], ['D', 0.6]]),
+        figureCaption: 'EI(λ) = E[max(f_min − f̂(λ), 0)]: only the part of the prediction below f_min counts.',
+        options: ['A: between two evaluated points', 'B: the best evaluated point itself', 'C: next to the right-most evaluation', 'D: in the middle of the wide gap'], answer: 3,
+        explain: 'EI rewards probability mass <em>below</em> f<sub>min</sub> = 0.2. B is already evaluated (σ ≈ 0, μ = f<sub>min</sub>), so EI ≈ 0. A (μ ≈ 0.64, σ ≈ 0.09) and C (μ ≈ 0.67, σ ≈ 0.11) are far above f<sub>min</sub> with narrow bands. D has μ ≈ 0.5 but σ ≈ 0.22, so its band reaches below f<sub>min</sub>: EI ≈ 0.0079, the largest (tiny value shown with 2 significant digits). EI explores here, although D’s mean is worse than B’s.',
+        lens: { food: 'Re-cooking your best dish cannot surprise you; the untasted spice region can.', football: 'Re-running the proven play gains nothing new; the untested look might break a big gain.', moto: 'Re-running the best setup just repeats a known lap time; the untested gearing has upside.' } },
+      { type: 'mc', q: 'Same surrogate as before, now with the lower confidence bound LCB(λ) = μ(λ) − κσ(λ) (minimised; extra, not on the slides). The band edges are μ ± 2σ. Which candidates are picked with κ = 0 and with κ = 2?',
+        figure: (el) => figSurrogate(el, [['A', 0.85], ['B', 0.2], ['C', 0.45], ['D', 0.6]]),
+        figureCaption: 'Tip: with κ = 2 the LCB is exactly the lower edge of the shaded band.',
+        options: ['κ = 0 → B, κ = 2 → B', 'κ = 0 → C, κ = 2 → D', 'κ = 0 → B, κ = 2 → D', 'κ = 0 → D, κ = 2 → B'], answer: 2,
+        explain: 'κ = 0: LCB = μ, so the lowest mean wins → B (μ = 0.2, the incumbent itself): pure exploitation, which here wastes an evaluation on a known point. κ = 2: LCB = lower band edge → B 0.2, C ≈ 0.16, A ≈ 0.45, D ≈ 0.07 → D, an exploration step into the gap.',
+        lens: { food: 'κ is how much the chef values a possible surprise: κ = 0 re-cooks the favourite dish.', football: 'κ = 0 the OC just re-calls his best play; κ = 2 he values the upside of an untested look.', moto: 'κ = 0 the crew chief resends the best setup; κ = 2 he tests the gearing with the widest uncertainty.' } },
+      { type: 'num', q: 'The figure lists every Hyperband bracket for η = 3 and R = 9 (as in the slide table: stage, budget r<sub>i</sub>, number of configs n<sub>i</sub>). Add up the budget actually used, Σ n<sub>i</sub>·r<sub>i</sub> over all brackets and stages.',
+        figure: (el) => figHBTable(el),
+        figureCaption: 'Each row of a table is one stage of a successive-halving run.',
+        answer: 78, tolerance: 0,
+        explain: 's = 2: 9·1 + 3·3 + 1·9 = 27. s = 1: 5·3 + 1·9 = 24. s = 0: 3·9 = 27. Total = 27 + 24 + 27 = 78. The slide formula (⌊log<sub>3</sub> 9⌋ + 1)²·9 = 81 is only an approximation: in bracket s = 1, n = ⌈3/2·3⌉ = 5 and ⌊5/3⌋ = 1, so the rounding makes it a bit cheaper. It is exact when every n is a power of η.',
+        lens: { food: 'Count the spoonfuls: portions × recipes in every tasting round.', football: 'Count total reps: players × reps per player in every cut round.', moto: 'Count laps: bikes × laps per bike in every session.' } },
+      { type: 'multi', q: 'The figure recreates one irace race (MDA_09 p. 24): a column’s last dot is the last instance that configuration was run on. Select ALL configurations that were stopped by the statistical test right after instance I<sub>4</sub>.',
+        figure: (el) => figIraceRace(el),
+        figureCaption: 'Rows = instances in (randomised) order, columns = configurations.',
+        options: ['#3', '#5', '#4', '#8', '#2', '#7'], answer: [1, 3],
+        explain: '#5 and #8 have their last dot at I<sub>4</sub>. #4, #6, #7 were already cut after I<sub>3</sub>, #3 after I<sub>5</sub>. #1 and #2 survive all 6 instances; they are the elites, and the next race samples new configurations around them (EDA). No test is run after the first few instances, which is why every config has at least 3 dots.' },
+      { type: 'mc', q: 'CMA-ES optimises a real-valued loss whose contour lines (grey) form a rotated, narrow valley. Panels A–C show three possible mutation distributions around the current mean. Which one does CMA-ES <em>adapt towards</em> over the generations?',
+        figure: (el) => figCmaEllipses(el),
+        figureCaption: 'Compare the shape of each ellipse with the shape of the contour lines (cf. MDA_07: Gaussian mutation with equal, different or correlated variances).',
+        options: ['C: rotated ellipse along the valley (full covariance matrix, correlated variances)', 'A: a circle (equal variances); only its size changes', 'B: an axis-parallel ellipse (different variances, no correlation)', 'None: CMA-ES keeps the initial distribution fixed'], answer: 0,
+        explain: 'CMA-ES = Covariance Matrix Adaptation evolution strategy: it learns a full covariance matrix (MDA_07’s “correlated variances” case), so the samples stretch and rotate along the valley where good steps lie. A circle wastes most samples across the steep direction, and an axis-parallel ellipse cannot capture the rotation. (How the matrix is updated is extra, not on the slides.) For HPO it is recommended for real-valued spaces with cheap evaluations.' },
+      { type: 'multi', q: 'Toy benchmark (made-up numbers): five tuners ranked on N = 20 tasks; the Friedman test is significant. The figure shows the mean ranks and the Nemenyi critical difference CD = 1.36 (CD diagrams are extra, not on the slides). Select ALL tuners that are significantly worse than the best-ranked one.',
+        figure: (el) => figCD(el),
+        figureCaption: 'Two methods differ significantly if their mean ranks differ by more than CD.',
+        options: ['BO (GP)', 'irace', 'random search', 'grid search'], answer: [2, 3],
+        explain: 'Best = BOHB with mean rank 1.85; the threshold is 1.85 + 1.36 = 3.21. Random search (3.75) and grid search (4.55) lie beyond it; BO (2.25) and irace (2.6) do not, so they cannot be distinguished from BOHB. CD = q<sub>0.05</sub>·√(k(k+1)/(6N)) = 2.728·√(30/120) = 2.728·0.5 ≈ 1.36. irace uses the same idea inside a race: rank-based Friedman test, then drop the significantly worse configurations.',
+        lens: { food: 'Compare average placings across 20 menus, not raw scores.', football: 'Like power rankings averaged over 20 weeks: only gaps bigger than the CD are real.', moto: 'Average finishing positions over 20 tracks: only gaps bigger than the CD count.' } },
+      { type: 'num', q: 'Tutorial-08-style code. Using the slide formula (⌊log<sub>η</sub> R⌋ + 1)²·R, how much total budget (in units of nrounds = 1) does one Hyperband run use?',
+        code: `library(mlr3hyperband)
+search_space = ps(
+  nrounds   = p_int(lower = 1, upper = 16, tags = "budget"),
+  eta       = p_dbl(lower = 1e-4, upper = 1, logscale = TRUE),
+  max_depth = p_int(lower = 1, upper = 20)
+)
+tuner = tnr("hyperband", eta = 2, repetitions = 1)`,
+        answer: 400, tolerance: 0,
+        explain: 'The budget parameter is the one tagged "budget": nrounds ∈ [1, 16] → R = 16/1 = 16. The Hyperband η is the <code>eta = 2</code> passed to <code>tnr()</code>, not xgboost’s learning rate <code>eta</code> in the search space (a naming trap). s<sub>max</sub> = ⌊log<sub>2</sub> 16⌋ = 4 → 5 brackets → (4 + 1)²·16 = 25·16 = 400. Exact here, because R is a power of η.',
+        lens: { food: '5 tasting tournaments, each costing 5 × 16 spoonfuls.', football: '5 camp schedules, each worth 5 × 16 reps.', moto: '5 qualifying formats, each costing 5 × 16 laps.' } },
+      { type: 'mc', q: 'Which HPO method from the lecture does this tuner implement?',
+        code: `library(mlr3mbo)
+tuner = tnr("mbo",
+  loop_function = bayesopt_ego,
+  surrogate     = srlrn(lrn("regr.ranger", predict_type = "se", keep.inbag = TRUE)),
+  acq_function  = acqf("ei"),
+  acq_optimizer = acqo(opt("random_search", batch_size = 100),
+                       terminator = trm("evals", n_evals = 1000)))`,
+        options: ['Classical BO with a Gaussian process (Kriging) surrogate', 'SMAC-style BO: random-forest surrogate + expected improvement', 'Hyperband with random sampling', 'Iterated racing (irace)'], answer: 1,
+        explain: 'tnr("mbo") is Bayesian optimization; the surrogate <code>regr.ranger</code> is a random forest (σ from the spread of the trees, hence predict_type = "se"), which is the SMAC idea. Classical BO would use <code>srlrn(lrn("regr.km"))</code>. The random search inside acqo() only optimizes the cheap acquisition function; it is not the tuner.' },
+      { type: 'tf', q: 'This code can be tuned by tnr("cmaes") as it stands.',
+        code: `learner = lrn("classif.svm", type = "C-classification",
+  cost   = to_tune(1e-4, 1e4, logscale = TRUE),
+  kernel = to_tune(c("linear", "polynomial", "radial")))
+instance = ti(task = tsk("sonar"), learner = learner,
+  resampling = rsmp("cv", folds = 3), measures = msr("classif.ce"),
+  terminator = trm("evals", n_evals = 200))
+tnr("cmaes")$optimize(instance)`,
+        answer: false,
+        explain: 'tnr("cmaes") needs a purely real-valued search space; <code>kernel</code> is categorical. Fix the kernel (e.g. tune only cost and gamma, as in Tutorial 07) or use a tuner that handles categorical parameters: random search, irace or SMAC-style mbo. Slide recommendation: CMA-ES only if all parameters are real-valued and evaluations are cheap.' },
+      { type: 'mc', q: 'Tutorial 08, Exercise 1 (g). The output shows the best configuration. Which <code>cp</code> did the final rpart actually use?',
+        code: `search_space = ps(
+  subsample.frac = p_dbl(lower = 3^-3, upper = 1, tags = "budget"),
+  regr.rpart.cp  = p_dbl(lower = 1e-4, upper = 1e-1, logscale = TRUE)
+)
+# ... tnr("hyperband", eta = 3)$optimize(instance) ...
+instance$result[, .(subsample.frac, regr.rpart.cp, regr.rmse)]`,
+        output: `   subsample.frac regr.rpart.cp regr.rmse
+1:              1     -8.517193  52.30871`,
+        options: ['−8.52: rpart accepts negative cp', '10<sup>−8.52</sup>, because logscale uses log10', 'exp(−8.52) ≈ 0.0002', 'cp was not tuned, so the default 0.01'], answer: 2,
+        explain: 'With <code>logscale = TRUE</code> the tuner searches log(cp) with the natural log; the result table shows the search-space (log) value. The learner received exp(−8.517193) ≈ 0.0002 (cp is a hyperparameter value, so 4 decimals are fine). Use <code>instance$result_learner_param_vals</code> (or the x_domain column) to see transformed values. Also check subsample.frac = 1: the reported best was evaluated at the full budget.' },
+      { type: 'num', q: 'Using the recreated slide table (η = 2, R = 8), how many models are trained with <b>budget 4</b>, summed over all brackets?',
+        slide: { ref: 'MDA_09 p. 20', title: 'Hyperband Brackets',
+          html: '<table><tr><th colspan="3">s = 3</th><th colspan="3">s = 2</th><th colspan="3">s = 1</th><th colspan="3">s = 0</th></tr>' +
+            '<tr><th>stage</th><th>budget</th><th>n</th><th>stage</th><th>budget</th><th>n</th><th>stage</th><th>budget</th><th>n</th><th>stage</th><th>budget</th><th>n</th></tr>' +
+            '<tr><td>1</td><td>1</td><td>8</td><td>1</td><td>2</td><td>6</td><td>1</td><td>4</td><td>4</td><td>1</td><td>8</td><td>4</td></tr>' +
+            '<tr><td>2</td><td>2</td><td>4</td><td>2</td><td>4</td><td>3</td><td>2</td><td>8</td><td>2</td><td></td><td></td><td></td></tr>' +
+            '<tr><td>3</td><td>4</td><td>2</td><td>3</td><td>8</td><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>' +
+            '<tr><td>4</td><td>8</td><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table>' +
+            '<p><small>Figure: HB brackets with η = 2 and R = 8 (mlr3 book).</small></p>' },
+        answer: 9, tolerance: 0,
+        explain: 'Budget 4 appears in s = 3 (stage 3: n = 2), s = 2 (stage 2: n = 3) and s = 1 (stage 1: n = 4) → 2 + 3 + 4 = 9. For the other levels: budget 1 → 8, budget 2 → 4 + 6 = 10, budget 8 → 1 + 1 + 2 + 4 = 8. That is the slide property “approximately the same number of models trained on each budget”.',
+        lens: { food: 'Count every recipe that got a 4-spoon portion, in any tournament.', football: 'Count every player who got exactly 4 reps, in any camp schedule.', moto: 'Count every bike that ran a 4-lap session, in any qualifying format.' } },
+      { type: 'multi', q: 'The recreated slide hides the two assumptions behind the total-budget formula. Select ALL assumptions the lecture states for (⌊log<sub>η</sub> R⌋ + 1)·R.',
+        slide: { ref: 'MDA_09 p. 18', title: 'Parameters of Successive Halving',
+          html: '<ul><li><b>η: budget factor</b>: after each stage the budget is multiplied by η and the number of active configurations divided by η<ul><li>conventional halving: η = 2</li><li>more effective default setting: η = 3</li></ul></li>' +
+            '<li><b>R</b>: final (maximum) budget, relative to the minimum budget, which is assumed to be 1</li>' +
+            '<li>total used budget:<div class="formula" data-tex="\\left(\\lfloor \\log_{\\eta} R \\rfloor + 1\\right) \\cdot R">(⌊log<sub>η</sub> R⌋ + 1) · R</div><ul><li>assumes … (hidden)</li><li>here, … (hidden)</li></ul></li></ul>' },
+        options: ['Re-training is necessary when the budget is increased (no warm start)', 'Every configuration is evaluated at the maximum budget R', 'One configuration is evaluated for the maximum budget', 'The configurations are sampled by Bayesian optimization', 'η must equal 2'],
+        answer: [0, 2],
+        explain: 'Slide: the formula “assumes re-training is necessary when budget is increased” and “here, one configuration is evaluated for the maximum budget”. Then each of the ⌊log<sub>η</sub> R⌋ + 1 stages costs ≈ n<sub>i</sub>·r<sub>i</sub> = R. If every config ran at R it would just be random search at full budget. SH samples configurations randomly, and η = 3 is the recommended default.' }
     ],
     glossary: [
       { term: 'Hyperparameter optimization (HPO)', def: 'Finding λ ∈ Λ minimizing the average validation loss over k resampling splits.' },

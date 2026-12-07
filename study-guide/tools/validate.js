@@ -17,6 +17,24 @@ const err = (f, m) => { errors++; console.log(`  ERROR [${f}] ${m}`); };
 const warn = (f, m) => { warns++; console.log(`  warn  [${f}] ${m}`); };
 const str = v => typeof v === 'string' && v.trim().length > 0;
 const QT = ['mc', 'multi', 'tf', 'num', 'order'];
+const VISUAL_TARGET = 8;
+/** v7 visual fields (code/output/figure/figureCaption/slide) on a quiz question or section check; returns true if visual */
+function checkVisual(name, w, x) {
+  let vis = false;
+  if (x.code !== undefined) { if (!str(x.code)) err(name, `${w}: code must be a non-empty string (R source)`); else vis = true; }
+  if (x.codeCaption !== undefined && typeof x.codeCaption !== 'string') err(name, `${w}: codeCaption must be a string`);
+  if (x.output !== undefined && !str(x.output)) err(name, `${w}: output must be a non-empty string (console text)`);
+  if (x.output !== undefined && x.code === undefined) warn(name, `${w}: output without code`);
+  if (x.figure !== undefined) { if (typeof x.figure !== 'function') err(name, `${w}: figure must be a function (el, SG) => cleanup?`); else vis = true; }
+  if (x.figureCaption !== undefined && !str(x.figureCaption)) err(name, `${w}: figureCaption must be a non-empty string`);
+  if (x.figureCaption !== undefined && x.figure === undefined) warn(name, `${w}: figureCaption without figure`);
+  if (x.slide !== undefined) {
+    const s = x.slide;
+    if (!s || typeof s !== 'object' || Array.isArray(s) || !str(s.title) || !str(s.html)) err(name, `${w}: slide must be { ref, title, html } with title + html strings`);
+    else { vis = true; if (s.ref !== undefined && !str(s.ref)) err(name, `${w}: slide.ref must be a string like 'MDA_03 p. 12'`); if (s.ref === undefined) warn(name, `${w}: slide has no ref (shown as "Recreated from <ref>")`); }
+  }
+  return vis;
+}
 
 for (const file of files) {
   const name = path.basename(file);
@@ -35,11 +53,14 @@ for (const file of files) {
     if (!m.isExam) { if (!str(s.food)) warn(name, `${w}: no food analogy`); if (!str(s.football)) warn(name, `${w}: no football analogy`); if (!str(s.moto)) warn(name, `${w}: no motorcycle analogy`); }
     (s.viz || []).forEach((v, j) => { nviz++; if (!str(v.title) || typeof v.mount !== 'function') err(name, `${w} viz ${j}: title + mount() required`); });
     (s.code || []).forEach((c, j) => { if (!str(c.src)) err(name, `${w} code ${j}: src required`); });
+    if (s.check && typeof s.check === 'object') checkVisual(name, `${w} check`, s.check);
   });
   const q = m.quiz || [];
+  let nvis = 0;
   q.forEach((x, i) => {
     const w = `quiz ${i}`;
     if (!QT.includes(x.type)) return err(name, `${w}: bad type ${x.type}`);
+    if (checkVisual(name, w, x)) nvis++;
     if (!str(x.q) || !str(x.explain)) err(name, `${w}: q + explain required`);
     if (x.type === 'mc' && !(Array.isArray(x.options) && Number.isInteger(x.answer) && x.answer >= 0 && x.answer < x.options.length)) err(name, `${w}: mc needs options + valid answer index`);
     if (x.type === 'multi' && !(Array.isArray(x.options) && Array.isArray(x.answer) && x.answer.length && x.answer.every(a => Number.isInteger(a) && a < x.options.length))) err(name, `${w}: multi needs options + answer[]`);
@@ -55,7 +76,8 @@ for (const file of files) {
     if (fc.length < 15) warn(name, `only ${fc.length} flashcards (aim 20+)`);
     if (nviz < 3) warn(name, `only ${nviz} visualizations (aim 3+)`);
   }
-  console.log(`OK-ish ${name}: id=${m.id} sections=${(m.sections || []).length} viz=${nviz} quiz=${q.length} cards=${fc.length} glossary=${(m.glossary || []).length}`);
+  if (nvis < VISUAL_TARGET) warn(name, `only ${nvis} visual quiz questions with code/figure/slide (aim ${VISUAL_TARGET}+)`);
+  console.log(`OK-ish ${name}: id=${m.id} sections=${(m.sections || []).length} viz=${nviz} quiz=${q.length} visual=${nvis} cards=${fc.length} glossary=${(m.glossary || []).length}`);
 }
 console.log(`\n${errors} errors, ${warns} warnings`);
 process.exit(errors ? 1 : 0);

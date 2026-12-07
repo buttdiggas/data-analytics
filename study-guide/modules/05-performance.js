@@ -668,6 +668,138 @@
     return () => { un(); F.destroy(); };
   }
 
+  /* ================================================================ v4 quiz figures (figure(el, SG) on quiz questions / checks) */
+  // Fixed, deterministic instances so the drawn picture always matches the stored answer.
+  const Q_CV4 = instantiate('cv', 12, { k: 4 }, SG.rng(41));
+  const Q_SUB = instantiate('subsampling', 12, { repeats: 4, ratio: 2 / 3 }, SG.rng(23));
+  const Q_HO3 = [1, 2, 3].map(sd => instantiate('holdout', 12, { ratio: 2 / 3 }, SG.rng(sd * 17))[0]);
+  const Q_CV5 = instantiate('cv', 10, { k: 5 }, SG.rng(9));
+  const Q_BOOT = [3, 7, 1, 7, 10, 4, 3, 9, 1, 6];   // one bootstrap sample of n = 10 → OOB = #2, #5, #8
+
+  /** Generic split grid: columns = observations, rows = iterations; no strategy name is shown. */
+  function qSplits(el, inst, n, o = {}) {
+    const F = SG.fig(el, (s, W, H) => {
+      const narrow = W < 520, rows = inst.length, left = narrow ? 30 : 64, right = 10, top = 24, bottom = 34;
+      const cw = (W - left - right) / n, ch = Math.max(8, Math.min(30, (H - top - bottom) / rows));
+      for (let j = 0; j < n; j++) txt(s, left + (j + 0.5) * cw, 15, String(j + 1), { 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' });
+      inst.forEach((it, r) => {
+        const y = top + r * ch, cnt = new Array(n).fill(0);
+        it.train.forEach(i => { cnt[i]++; });
+        txt(s, left - 5, y + ch * 0.65, narrow ? String(r + 1) : (o.rowLabel || 'iter') + ' ' + (r + 1), { 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)' });
+        for (let j = 0; j < n; j++) {
+          const isTest = it.test.includes(j);
+          s.appendChild(SG.svg('rect', { x: left + j * cw + 1, y: y + 1, width: Math.max(1, cw - 2), height: Math.max(1, ch - 2), rx: 3,
+            fill: isTest ? 'var(--c2)' : 'var(--c1)', 'fill-opacity': isTest ? 0.9 : 0.45 }));
+          if (cnt[j] > 1 && cw >= 14) txt(s, left + (j + 0.5) * cw, y + ch * 0.68, '×' + cnt[j], { 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--ink)' });
+        }
+      });
+      const ly = top + rows * ch + 16;
+      [['var(--c1)', 0.45, 'training rows'], ['var(--c2)', 0.9, 'test rows']].forEach(([c, op, lab], k) => {
+        const lx = left + k * (narrow ? 110 : 140);
+        s.appendChild(SG.svg('rect', { x: lx, y: ly - 10, width: 14, height: 12, rx: 3, fill: c, 'fill-opacity': op }));
+        txt(s, lx + 20, ly, lab, { 'font-size': 12 });
+      });
+    }, { height: o.height || 230, label: o.label || 'train/test splits per iteration' });
+    return () => F.destroy();
+  }
+
+  /** One bootstrap sample drawn in order (lens items on top, drawn numbers below). Does not mark OOB items. */
+  function qBoot(el) {
+    const SC = kit(), n = 10;
+    const F = SG.fig(el, (s, W, H) => {
+      const w = SC.words(SC.world()), narrow = W < 520, cw = (W - 16) / n, sz = Math.max(16, Math.min(38, cw * 0.75));
+      txt(s, 8, 15, narrow ? `the ${n} original ${w.items}` : `the ${n} original ${w.items} of the data set`, { 'font-size': 12, fill: 'var(--muted)' });
+      range(n).forEach(i => {
+        const cx = 8 + (i + 0.5) * cw;
+        SC.role(s, 'item', { x: cx, y: 24 + sz / 2, size: sz * 0.85, state: 'neutral', cls: (i % 6) + 1 });
+        txt(s, cx, 24 + sz + 12, '#' + (i + 1), { 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' });
+      });
+      const y0 = 24 + sz + 38;
+      txt(s, 8, y0, narrow ? '10 draws, with replacement:' : 'one bootstrap sample: 10 draws with replacement, in drawing order', { 'font-size': 12 });
+      Q_BOOT.forEach((v, j) => {
+        const cx = 8 + (j + 0.5) * cw, c = SG.color(((v - 1) % 6) + 1);
+        s.appendChild(SG.svg('rect', { x: cx - cw * 0.4, y: y0 + 10, width: cw * 0.8, height: 28, rx: 8, fill: c, 'fill-opacity': 0.25, stroke: c }));
+        txt(s, cx, y0 + 29, '#' + v, { 'text-anchor': 'middle', 'font-size': narrow ? 11 : 13, 'font-weight': 600 });
+        if (!narrow) txt(s, cx, y0 + 54, 'draw ' + (j + 1), { 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' });
+      });
+    }, { height: 220, label: 'one bootstrap sample' });
+    const un = SC.onWorld(() => F.redraw());
+    return () => { un(); F.destroy(); };
+  }
+
+  /** Learning curve with two marked training sizes (A = 40 rows, B = 54 rows) and the final model (60 rows). */
+  function qLearn(el) {
+    const err = m => 0.12 + 4.5 / (m + 5);
+    const F = SG.fig(el, (s, W, H) => {
+      const narrow = W < 520, L = narrow ? 40 : 52, R = 14, T = 16, B = 40;
+      const x = lin([0, 62], [L, W - R]), y = lin([0.15, 0.5], [H - B, T]);
+      gridY(s, y, L, W - R, 5, v => SG.fmt(v, 2));
+      [0, 10, 20, 30, 40, 50, 60].forEach(v => { if (!narrow || v % 20 === 0) txt(s, x(v), H - B + 15, String(v), { 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }); });
+      txt(s, W - R, H - 6, narrow ? 'training rows' : 'number of training rows the model learns from', { 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)' });
+      txt(s, W - R, T + 10, 'expected test error', { 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)' });
+      const pts = []; for (let m = 8; m <= 60; m += 1) pts.push([x(m), y(err(m))]);
+      s.appendChild(SG.svg('path', { d: curve(pts), fill: 'none', stroke: 'var(--c2)', 'stroke-width': 2.5 }));
+      line(s, L, y(err(60)), W - R, y(err(60)), { stroke: 'var(--good)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' });
+      txt(s, x(60) - 4, y(err(60)) + 16, narrow ? 'all 60' : 'final model (all 60 rows)', { 'text-anchor': 'end', 'font-size': 11, fill: 'var(--good)' });
+      [['A', 40, 3], ['B', 54, 4]].forEach(([lab, m, c]) => {
+        line(s, x(m), y(0.15), x(m), y(err(m)), { stroke: SG.color(c), 'stroke-width': 2, 'stroke-dasharray': '4 3' });
+        s.appendChild(SG.svg('circle', { cx: x(m), cy: y(err(m)), r: 6, fill: SG.color(c), stroke: 'var(--bg)', 'stroke-width': 1.5 }));
+        txt(s, x(m), y(err(m)) - 12, lab, { 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: SG.color(c) });
+      });
+    }, { height: 280, label: 'learning curve with two marked training sizes' });
+    return () => F.destroy();
+  }
+
+  /** Boxplots of 10 per-fold classif.ce values for three anonymous learners. */
+  const Q_BOX = {
+    'learner A': [0.24, 0.31, 0.36, 0.28, 0.22, 0.39, 0.33, 0.27, 0.3, 0.35],
+    'learner B': [0.2, 0.23, 0.18, 0.25, 0.21, 0.27, 0.19, 0.22, 0.24, 0.17],
+    'learner C': [0.26, 0.27, 0.25, 0.26, 0.28, 0.27, 0.26, 0.25, 0.27, 0.26]
+  };
+  function qBox(el) {
+    const F = SG.fig(el, (s, W, H) => {
+      const narrow = W < 520, L = 46, R = 10, T = 14, B = 30;
+      const y = lin([0.15, 0.42], [H - B, T]), names = Object.keys(Q_BOX), bw = (W - L - R) / names.length, jr = SG.rng(5);
+      gridY(s, y, L, W - R, 5, v => SG.fmt(v, 2));
+      txt(s, L + 4, T + 2, narrow ? 'classif.ce per fold' : 'classif.ce per fold (10-fold CV, identical folds)', { 'font-size': 11, fill: 'var(--muted)' });
+      names.forEach((nm, i) => {
+        const v = Q_BOX[nm], cx = L + (i + 0.5) * bw, c = SG.color(i + 1), w = Math.min(70, bw * 0.45);
+        const q1 = quantile(v, 0.25), q2 = quantile(v, 0.5), q3 = quantile(v, 0.75);
+        line(s, cx, y(Math.min(...v)), cx, y(q1), { stroke: c }); line(s, cx, y(q3), cx, y(Math.max(...v)), { stroke: c });
+        s.appendChild(SG.svg('rect', { x: cx - w / 2, y: y(q3), width: w, height: Math.max(1, y(q1) - y(q3)), fill: c, 'fill-opacity': 0.2, stroke: c }));
+        line(s, cx - w / 2, y(q2), cx + w / 2, y(q2), { stroke: c, 'stroke-width': 2.5 });
+        v.forEach(e => s.appendChild(SG.svg('circle', { cx: cx + (jr() - 0.5) * w * 1.1, cy: y(e), r: 2.8, fill: c, 'fill-opacity': 0.7 })));
+        txt(s, cx, H - 10, nm, { 'text-anchor': 'middle', 'font-size': 12 });
+      });
+    }, { height: 280, label: 'boxplots of per-fold scores of three learners' });
+    return () => F.destroy();
+  }
+
+  /** Train/test error vs kNN's k (15 → 1, i.e. complexity grows to the right) with markers 1–3; no zone labels. */
+  function qOverfit(el) {
+    const tr = k => 0.3 * Math.pow((k - 1) / 14, 1.3);
+    const te = k => { const c = 15 - k; return 0.2 + (c < 11 ? 0.0012 : 0.012) * (c - 11) * (c - 11); };
+    const F = SG.fig(el, (s, W, H) => {
+      const narrow = W < 520, L = narrow ? 40 : 50, R = 12, T = 16, B = 40;
+      const x = lin([15, 1], [L, W - R]), y = lin([0, 0.4], [H - B, T]);
+      gridY(s, y, L, W - R, 4, v => SG.fmt(v, 2));
+      [15, 13, 11, 9, 7, 5, 3, 1].forEach(k => { if (!narrow || k % 4 === 3 || k === 1) txt(s, x(k), H - B + 15, String(k), { 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }); });
+      txt(s, W - R, H - 6, narrow ? 'k of kNN (15 → 1)' : 'k of kNN (from 15 down to 1)', { 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)' });
+      [['test data', te, 'var(--c2)'], ['training data', tr, 'var(--c1)']].forEach(([lab, f, c], i) => {
+        const pts = []; for (let k = 15; k >= 1; k -= 0.25) pts.push([x(k), y(f(k))]);
+        s.appendChild(SG.svg('path', { d: curve(pts), fill: 'none', stroke: c, 'stroke-width': 2.5 }));
+        s.appendChild(SG.svg('line', { x1: L + 10, y1: H - B - 36 + 16 * i, x2: L + 28, y2: H - B - 36 + 16 * i, stroke: c, 'stroke-width': 3 }));
+        txt(s, L + 34, H - B - 32 + 16 * i, lab, { 'font-size': 11 });
+      });
+      [[13, '1'], [4, '2'], [1, '3']].forEach(([k, lab]) => {
+        line(s, x(k), T + 36, x(k), H - B, { stroke: 'var(--ink)', 'stroke-dasharray': '3 4' });
+        s.appendChild(SG.svg('circle', { cx: x(k) - (k === 1 ? 12 : 0), cy: T + 44, r: 10, fill: 'var(--panel)', stroke: 'var(--ink)' }));
+        txt(s, x(k) - (k === 1 ? 12 : 0), T + 48, lab, { 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700 });
+      });
+    }, { height: 280, label: 'training and test error versus k of kNN' });
+    return () => F.destroy();
+  }
+
   /* ================================================================ MODULE */
   SG.registerModule({
     id: 'performance',
@@ -784,7 +916,7 @@
         id: 'holdout',
         title: 'Holdout',
         tldr: 'Holdout uses one random train/test split: simple, but its estimate has high variance and needs a large data set.',
-        check: { type: 'mc', q: 'What is the main weakness of a single holdout split?', options: ['It can only be used for regression', 'It always trains on 100 % of the data', 'It requires fitting k models', 'Its estimate depends heavily on the random split'], answer: 3, explain: 'With only one split, the estimate varies strongly with which observations land in the test set, so its variance is high.' },
+        check: { type: 'mc', q: 'What is the main weakness of a single holdout split?', figure: el => qSplits(el, Q_HO3, 12, { rowLabel: 'run', height: 190, label: 'three holdout runs' }), figureCaption: 'Three separate runs of rsmp("holdout", ratio = 2/3) on the same 12 observations.', options: ['It can only be used for regression', 'It always trains on 100 % of the data', 'It requires fitting k models', 'Its estimate depends heavily on the random split'], answer: 3, explain: 'With only one split, the estimate varies strongly with which observations land in the test set, so its variance is high.' },
         html: `<p><b>Holdout</b>: split the data set <b>exactly once</b> into two parts:</p>
 <ul><li><b>training data</b> for training ("fitting") the model,</li><li><b>test data</b> to evaluate/assess the model's quality (the "holdout").</li></ul>
 <p>Observations are distributed <b>randomly</b>; usually <b>50–90 %</b> of the data is used for training, the rest for testing.</p>
@@ -835,7 +967,7 @@
         id: 'kfold',
         title: 'k-fold cross-validation & the number of folds',
         tldr: 'k-fold CV: k random blocks, each the test set exactly once while the other k − 1 train.',
-        check: { type: 'mc', q: 'In 5-fold CV, how often is each observation in a test set?', options: ['Exactly once', 'Exactly 4 times', 'It depends on the random draw', 'Exactly 5 times'], answer: 0, explain: 'Each of the 5 blocks is the test set exactly once, so each observation is tested once (and trained on 4 times).' },
+        check: { type: 'mc', q: 'In 5-fold CV, how often is each observation in a test set?', figure: el => qSplits(el, Q_CV5, 10, { label: 'five-fold CV on 10 observations' }), figureCaption: 'rsmp("cv", folds = 5) instantiated on 10 observations.', options: ['Exactly once', 'Exactly 4 times', 'It depends on the random draw', 'Exactly 5 times'], answer: 0, explain: 'Each of the 5 blocks is the test set exactly once, so each observation is tested once (and trained on 4 times).' },
         html: `<ul><li>Split data <b>randomly</b> into <b>k blocks</b> of (roughly) equal size.</li>
 <li>Create <b>k training-test splits</b> (called <b>folds</b>).</li>
 <li>Each of the k blocks acts as <b>test data exactly once</b>; the remaining <b>k − 1</b> blocks are the training data of that fold.</li>
@@ -858,7 +990,7 @@
         id: 'cv-variants',
         title: 'Special CV variants: LOO and repeated CV',
         tldr: 'LOO is CV with k = n (deterministic); repeated CV reruns k-fold with new fold assignments and aggregates everything.',
-        check: { type: 'mc', q: 'How many train/test iterations does rsmp("repeated_cv", repeats = 5, folds = 10) produce?', options: ['10', '15', '50', '5'], answer: 2, explain: 'Each of the 5 repetitions runs a full 10-fold CV, so 5 × 10 = 50 iterations.' },
+        check: { type: 'mc', q: 'How many train/test iterations does rsmp("repeated_cv", repeats = 5, folds = 10) produce?', code: 'r = rsmp("repeated_cv", repeats = 5, folds = 10)\nr$iters      # number of train/test iterations', options: ['10', '15', '50', '5'], answer: 2, explain: 'Each of the 5 repetitions runs a full 10-fold CV, so 5 × 10 = 50 iterations.' },
         html: `<p><b>Leave-one-out (LOO) CV</b></p>
 <ul><li>every observation is a block of its own (k = n);</li><li>given a data set, LOO is <b>deterministic</b> (no randomness in the split);</li><li><b>computationally expensive</b>: fitting <b>n models</b> on <b>n − 1</b> observations each.</li></ul>
 <div class="formula" data-label="LOO = CV with k = n · mlr3: rsmp(&quot;loo&quot;)" data-tex="k = n: \\qquad \\big|Z_{\\text{train}}^{(i)}\\big| = n - 1, \\quad \\big|Z_{\\text{test}}^{(i)}\\big| = 1, \\quad n \\text{ model fits}">rsmp("loo"): k = n, train n − 1, test 1, n fits</div>
@@ -1095,7 +1227,65 @@
       { type: 'order', q: 'Order the steps of one resampling run.', items: ['Draw training set Z_train^(i) from Z', 'Set Z_test^(i) = Z \\ Z_train^(i)', 'Train f̂ on Z_train^(i)', 'Predict ŷ_test for Z_test^(i)', 'Compute averaged loss L^(i)', 'Aggregate L^(1..k), e.g. mean'], explain: 'This is the "Basic concept of resampling" slide.' },
       { type: 'order', q: 'Order the mlr3 benchmark workflow.', items: ['Define tasks, learners and resampling (tsk/lrn/rsmp)', 'design = benchmark_grid(tasks, learners, resamplings)', 'bmr = benchmark(design)', 'bmr$aggregate()', 'autoplot(bmr)'], explain: 'Prepare → design → execute → aggregate → visualise.' },
       { type: 'mc', q: 'Why does benchmark_grid() make learner comparisons fair?', options: ['It tunes all learners', 'It instantiates the resampling per task, so all learners use identical train/test splits', 'It uses LOO', 'It removes the featureless learner'], answer: 1, explain: 'Same splits ⇒ differences are due to the learners, not to lucky splits.', lens: { food: 'Cook-off on identical tasting panels.', football: 'Coordinators compared on the same schedule.', moto: 'Tuners compared on identical track days, same laps, same weather.' } },
-      { type: 'mc', q: 'LOO-CV on n = 100 — compared with 10×10 repeated CV (Tutorial Ex. 1b), which is a disadvantage of LOO?', options: ['Uses too little training data', 'Each instance is tested only once — risky with special instances or stochastic learners', 'Duplicates in the training set', 'It is random'], answer: 1, explain: 'LOO exploits training data maximally but tests each instance once and is inflexible in the number of iterations.' }
+      { type: 'mc', q: 'LOO-CV on n = 100 — compared with 10×10 repeated CV (Tutorial Ex. 1b), which is a disadvantage of LOO?', options: ['Uses too little training data', 'Each instance is tested only once — risky with special instances or stochastic learners', 'Duplicates in the training set', 'It is random'], answer: 1, explain: 'LOO exploits training data maximally but tests each instance once and is inflexible in the number of iterations.' },
+
+      /* ---- v4 visual questions: figures, R code, slide recreations ---- */
+      { type: 'mc', q: 'The figure shows every train/test split a resampling strategy produced on a data set with 12 observations (columns = observations, rows = iterations). Which strategy, with which setting, is it?',
+        figure: el => qSplits(el, Q_CV4, 12, { label: 'resampling splits, picture 1' }), figureCaption: 'Read the rows: which observations are tested, how often, and how many iterations are there?',
+        options: ['Subsampling with 4 repeats, ratio 3/4', 'Holdout with ratio 3/4', '4-fold CV', '3-fold CV'], answer: 2,
+        explain: '4 iterations, each testing 3 of the 12 observations, and <b>every observation is tested exactly once</b> (trained on in the other 3 iterations) — the signature of k-fold CV with k = 4 (training size 3/4 · 12 = 9). Subsampling would give overlapping test sets and leave some rows untested; holdout has a single iteration; 3-fold CV would show 3 rows with 4 test observations each.',
+        lens: { food: 'Count the tasting rounds, then check how often each regular is tasted by the critic.', football: 'Count the film/test cycles, then check how often each game is the test game.', moto: 'Count the track days, then check how often each lap is timed for the verdict.' } },
+      { type: 'mc', q: 'Same kind of picture, again 12 observations and 4 iterations. Which strategy produced these splits?',
+        figure: el => qSplits(el, Q_SUB, 12, { label: 'resampling splits, picture 2' }), figureCaption: 'Columns = observations, rows = iterations.',
+        options: ['3-fold CV', 'Bootstrap with 4 repeats', 'Holdout with ratio 2/3', 'Subsampling with 4 repeats, ratio 2/3'], answer: 3,
+        explain: 'Every row trains on 8 <b>distinct</b> observations (no duplicates ⇒ not bootstrap) and tests the other 4. But the test sets <b>overlap</b>: observations 2 and 11 are tested 3 times, observations 5, 7 and 10 never ⇒ not CV. Several independent random splits without replacement at a fixed ratio = <b>subsampling</b> (bootstrap idea + holdout). A single holdout would be just one row.' },
+      { type: 'num', q: 'One bootstrap iteration on a data set with 10 observations: the figure lists the 10 drawn observation numbers in drawing order. How many observations are <b>out-of-bag</b> (OOB) in this iteration?',
+        figure: el => qBoot(el), figureCaption: 'Drawing with replacement: an observation can be drawn several times.',
+        answer: 3, tolerance: 0,
+        explain: 'Drawn (unique): #1, #3, #4, #6, #7, #9, #10 = 7 in-bag observations (#1, #3 and #7 twice each). Never drawn: <b>#2, #5, #8 ⇒ 3 OOB</b> = this iteration\'s test set. The training set still has 10 rows (incl. duplicates). For comparison, theory expects (1 − 1/10)<sup>10</sup> · 10 ≈ 3.49 OOB observations.',
+        lens: { food: 'Ten names pulled from a hat of 10 regulars, name back in each time: who never got a seat at the cooking class?', football: 'A 10-game bootstrap "season" drawn from 10 games: which games never made the film package?', moto: 'Ten lap slips pulled from a helmet of 10, slip back each time: which laps never got used for tuning?' } },
+      { type: 'mc', q: 'The curve shows a learner\'s expected test error vs. the number of training rows, for a data set of n = 60. Marker A = training size of a holdout with ratio 2/3, marker B = training size of 10-fold CV. Which statement is correct?',
+        figure: el => qLearn(el), figureCaption: 'Learning curve; the dashed horizontal line is the error of the final model trained on all 60 rows.',
+        options: ['A\'s estimate is more pessimistic than B\'s: A trains on 40 rows, B on 54, both fewer than the final model\'s 60', 'Both estimates are optimistic, because both points lie above the final model\'s line', 'B is more pessimistic than A, because 10-fold CV fits 10 models', 'Neither is biased; the two strategies only differ in variance'], answer: 0,
+        explain: 'Resampling estimates the error of a model trained on <em>fewer</em> rows than the final model. Holdout 2/3 → 40 rows, 10-fold CV → 9/10 · 60 = 54 rows. On a falling learning curve, fewer rows = higher error ⇒ both are <b>pessimistic</b> (higher than the final model\'s error), A more so. Hence the slide rule "the training set should not be much smaller than the original data set". The number of fits affects cost and variance, not this bias.' },
+      { type: 'multi', q: 'The boxplots show per-fold classification error (classif.ce, lower is better) of three learners on identical 10-fold CV splits. Select ALL correct readings.',
+        figure: el => qBox(el), figureCaption: 'Like autoplot(bmr): one box per learner, dots = single iterations.',
+        options: ['Learner B has the lowest median error', 'Learner C is the most stable across folds (smallest spread)', 'Learner A wins, because its box sits highest', 'Learner C must be the best learner because it is the most stable', 'Each dot is one resampling iteration, i.e. one row of $score()'], answer: [0, 1, 4],
+        explain: 'For classif.ce, <b>lower is better</b>: B\'s median ≈ 0.22 beats C (≈ 0.26) and A (≈ 0.3). C has by far the smallest spread (0.25–0.28), so it is the most <em>stable</em>, but stable ≠ best: B is better in almost every fold. A is worst and also the most variable. Each dot is one iteration\'s score (one row of <code>$score()</code>); the aggregate is their mean.',
+        lens: { food: 'Three apprentices, ten tasting rounds each: B gets the fewest complaints; C is the most consistent, but consistently mediocre.', football: 'Three coordinators graded over 10 games on turnovers per drive: B lowest on average; C has the steadiest film but not the best.', moto: 'Three tuners, ten track days, scored by missed shifts: B misses least; C is the most repeatable, but repeatably slower.' } },
+      { type: 'mc', q: 'The plot mirrors the lecture\'s under-/overfitting slide: kNN error on training and test data as k shrinks from 15 to 1. At which marker is the model clearly <b>overfitting</b>?',
+        figure: el => qOverfit(el), figureCaption: 'Model complexity grows to the right (smaller k = more flexible kNN).',
+        options: ['Marker 1 (k = 13)', 'Marker 3 (k = 1)', 'Marker 2 (k = 4)', 'None: test error does not depend on k'], answer: 1,
+        explain: 'At k = 1 the training error is 0 (1-NN memorises every training point) while the test error has risen again: a large train–test gap = <b>overfitting</b>. Marker 1 (k = 13) is the underfitting side (both errors high); marker 2 (k = 4) sits near the minimum of the U-shaped test error, the sweet spot.' },
+      { type: 'mc', q: 'Per-fold scores of a 4-fold CV on <code>tsk("sonar")</code> (208 rows) are shown below. What does <code>res$aggregate()</code> return for this ResampleResult?',
+        code: 'task = tsk("sonar")\nres = resample(task, lrn("classif.rpart"), rsmp("cv", folds = 4))\nres$score()[, .(iteration, classif.ce)]',
+        output: '   iteration classif.ce\n       <int>      <num>\n1:         1  0.2115385\n2:         2  0.2500000\n3:         3  0.1730769\n4:         4  0.2884615',
+        options: ['classif.ce ≈ 0.29', 'classif.ce ≈ 0.92', 'classif.ce ≈ 0.23', 'classif.ce ≈ 0.17'], answer: 2,
+        explain: '<code>$aggregate()</code> combines the <code>$score()</code> rows into ONE number per measure, by default the mean over iterations: (0.21 + 0.25 + 0.17 + 0.29)/4 = 0.92/4 = <b>0.23</b> (R prints <code>classif.ce 0.2307692</code>). 0.92 is the sum, 0.17/0.29 are the best/worst fold. Each fold tests 208/4 = 52 rows, so the scores are 11/52, 13/52, 9/52, 15/52.' },
+      { type: 'mc', q: 'Tutorial 05&06, Ex. 2 setup. How many rows does <code>bmr$aggregate()</code> return?',
+        code: 'task = tsk("german_credit")\nlearners = lrns(c("classif.rpart", "classif.ranger",\n                  "classif.kknn", "classif.featureless"), predict_type = "prob")\ndesign = benchmark_grid(task, learners, rsmp("bootstrap", repeats = 100))\nbmr = benchmark(design)\nbmr',
+        output: '<BenchmarkResult> of 400 rows with 4 resampling runs\n nr       task_id          learner_id resampling_id iters warnings errors\n  1 german_credit       classif.rpart     bootstrap   100        0      0\n  2 german_credit      classif.ranger     bootstrap   100        0      0\n  3 german_credit        classif.kknn     bootstrap   100        0      0\n  4 german_credit classif.featureless     bootstrap   100        0      0',
+        options: ['400', '4', '1', '100'], answer: 1,
+        explain: '<code>$aggregate()</code> gives <b>one row per resample run</b> (task × learner): 1 task × 4 learners = <b>4</b> rows, each holding the mean over its 100 bootstrap iterations (tutorial: ranger acc ≈ 0.76, featureless bacc = 0.5). The "400 rows" are the single iterations (4 × 100) — those are what <code>bmr$score()</code> lists.',
+        lens: { food: 'Four cooks × 100 tasting panels = 400 score sheets, but the final ranking board has 4 lines.', football: '4 coordinators × 100 graded cycles = 400 grade rows; the season standings still have 4 lines.', moto: '4 tuners × 100 track days = 400 time sheets; the championship table has 4 lines.' } },
+      { type: 'multi', q: 'A bootstrap resampling is instantiated on a task with 10 rows (row ids 1–10). Select ALL row ids in <code>r$test_set(1)</code>.',
+        code: 'r = rsmp("bootstrap", repeats = 3)\nr$instantiate(task)      # task has 10 rows\nr$train_set(1)',
+        output: ' [1] 1 2 2 4 5 5 5 8 9 9',
+        options: ['3', '5', '6', '7', '9', '10'], answer: [0, 2, 3, 5],
+        explain: 'The bootstrap training (in-bag) set has n = 10 entries incl. duplicates (2 twice, 5 three times, 9 twice) but only 6 unique rows: 1, 2, 4, 5, 8, 9. The test set is the <b>out-of-bag</b> rows that were never drawn: <b>3, 6, 7, 10</b> (4 of 10 = 0.4, close to the theoretical 0.35). 5 and 9 are duplicated in training, not tested.' },
+      { type: 'num', q: 'Use the formula on this slide for a tiny data set with n = 5: what is the probability that a given observation ends up (at least once) in a bootstrap training set? (2 decimals)',
+        slide: { ref: 'MDA_06 p. 19', title: 'Bootstrap Sampling', html: '<ul><li>also known as <b>e0-bootstrap</b></li><li>create B samples of training–test splits</li><li>each split: draw randomly <b>with replacement n</b> observations from the original data set (of size n)</li><li>drawn observations = training data of the fold (<b>in-bag</b>)</li><li>non-drawn observations are used for testing (<b>out-of-bag</b>, OOB)</li><li>asymptotically, 63.2 % of the original observations end up (at least once) in a fold\'s training set:</li></ul><div class="formula" data-tex="1 - \\left(1 - \\frac{1}{n}\\right)^{n} \\;\\longrightarrow\\; 1 - e^{-1} \\approx 63.2\\,\\%">1 − (1 − 1/n)<sup>n</sup> → 1 − e<sup>−1</sup> ≈ 63.2 %</div><p><code>&gt; rsmp("bootstrap", repeats = 200)</code></p>' },
+        answer: 0.67, tolerance: 0.005,
+        explain: 'P(not drawn in one draw) = 1 − 1/5 = 0.8; in 5 independent draws: 0.8<sup>5</sup> ≈ 0.33. So P(in-bag) = 1 − 0.33 = <b>0.67</b>. For small n the value is a bit above the limit 1 − e<sup>−1</sup> ≈ 0.63; it falls toward it as n grows.',
+        lens: { food: '5 regulars, 5 draws from the hat with names put back: chance a given regular cooks in class at least once.', football: '5 games, 5 draws with replacement: chance Week 2 makes the film package at least once.', moto: '5 laps, 5 slips pulled with replacement: chance lap 3 is used for tuning at least once.' } },
+      { type: 'num', q: 'A colleague runs the call from this slide on a data set with n = 250 rows. How many rows are in the <b>test</b> set of each iteration?',
+        slide: { ref: 'MDA_06 p. 21', title: 'Subsampling', html: '<ul><li>combines the concepts of <b>bootstrap</b> and <b>holdout</b></li><li>create B samples of training–test splits</li><li>each split: draw randomly <b>without replacement</b> a predefined fraction of the original data set → training set of the fold</li><li>items that were not drawn → corresponding test set</li><li>common split ratios: 4/5 and 9/10</li><li>common numbers of subsamples: 100 to 1 000</li></ul><p><code>&gt; rsmp("subsampling", repeats = 200, ratio = 4/5)</code></p>' },
+        answer: 50, tolerance: 0,
+        explain: 'ratio = 4/5 ⇒ 4/5 · 250 = 200 distinct training rows (no duplicates, drawn without replacement), the remaining 250 − 200 = <b>50</b> rows are the test set. This is repeated 200 times with fresh random splits, so test sets can overlap between iterations.' },
+      { type: 'tf', q: 'True or false: the bullet "Usually underestimates performance of final model" means the bootstrap (OOB) estimate tends to be <em>pessimistic</em>, i.e. the estimated error is typically higher than the error the final model (trained on all n rows) will really have.',
+        slide: { ref: 'Tutorial 05&06, Ex. 1(b) solution', title: 'Advantages and disadvantages of the resampling strategies (n = 100)', html: '<table><tr><th>strategy</th><th>remarks</th></tr><tr><td>Repeated CV</td><td>+ trains and tests multiple times on each instance<br>− may leave some potential training data untapped compared to LOO-CV</td></tr><tr><td>LOO-CV</td><td>+ exploits the training data as much as possible each iteration<br>− inflexible regarding the number of iterations<br>− tests each instance only once (bad with "special" instances or a stochastic learner)</td></tr><tr><td>Bootstrap</td><td>+ most flexible for scaling the assessment up / down<br>− duplicates may be problematic for some learners<br>− usually underestimates performance of the final model</td></tr></table>' },
+        answer: true,
+        explain: 'True. Each bootstrap model learns from only ≈ 63.2 % unique observations, so it is weaker than the final model trained on all data: its OOB error is too high, i.e. performance is <b>under</b>estimated. MDA_06 p. 20 says the same: "OOB sample can be too pessimistic (underfitting)".' }
     ],
     glossary: [
       { term: 'Surrogate / meta-model', def: 'Cheap model (f̂) approximating an expensive real-world problem (f).' },

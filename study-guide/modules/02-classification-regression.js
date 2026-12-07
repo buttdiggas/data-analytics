@@ -663,6 +663,199 @@
     return () => f.destroy();
   }
 
+  /* ================= v7: static figures for quiz questions / quick checks =================
+     Each qf*(el, SG) draws a read-only picture (never the answer), sized from el's width, and
+     returns a cleanup that unsubscribes the lens listener and disconnects the resize observer. */
+  function qfig(el, SG, height, label, draw) {
+    const f = SG.fig(el, (s, W, H) => draw(s, Math.max(240, W), H), { height, label });
+    const un = onWorld(SG, () => f.redraw());
+    return () => { un(); f.destroy(); };
+  }
+  // standard normal CDF (Abramowitz–Stegun 7.1.26), used for smooth binormal ROC curves
+  function Phi(z) {
+    const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x);
+    const e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return z >= 0 ? 0.5 * (1 + e) : 0.5 * (1 - e);
+  }
+  // square ROC frame: grid, ticks, axis titles, dashed random diagonal → {X, Y, side}
+  function rocFrame(SG, s, W, H, o) {
+    const nar = narrow(W), ml = nar ? 34 : 50, side = Math.min(W - ml - 12, H - (nar ? 40 : 46), 300);
+    const x0 = ml + Math.max(0, (W - ml - 12 - side) / 2), y0 = 8;
+    const X = SG.scale([0, 1], [x0, x0 + side]), Y = SG.scale([0, 1], [y0 + side, y0]);
+    const gx = (o && o.gx) || [0, 0.25, 0.5, 0.75, 1], gy = (o && o.gy) || [0, 0.25, 0.5, 0.75, 1];
+    gx.forEach(v => s.appendChild(SG.svg('line', { x1: X(v), x2: X(v), y1: Y(0), y2: Y(1), stroke: 'var(--grid)' })));
+    gy.forEach(v => s.appendChild(SG.svg('line', { x1: X(0), x2: X(1), y1: Y(v), y2: Y(v), stroke: 'var(--grid)' })));
+    s.appendChild(SG.svg('rect', { x: X(0), y: Y(1), width: side, height: side, fill: 'none', stroke: 'var(--muted)' }));
+    s.appendChild(SG.svg('line', { x1: X(0), y1: Y(0), x2: X(1), y2: Y(1), stroke: 'var(--muted)', 'stroke-dasharray': '5 4' }));
+    const lx = nar ? gx.filter((v, i) => i === 0 || i === gx.length - 1 || v === 0.5) : gx;
+    const ly = nar ? gy.filter((v, i) => i === 0 || i === gy.length - 1) : gy;
+    lx.forEach(v => s.appendChild(txt(SG, X(v), Y(0) + 14, SG.fmt(v), { 'text-anchor': 'middle', fill: 'var(--muted)' })));
+    ly.forEach(v => s.appendChild(txt(SG, X(0) - 5, Y(v) + 4, SG.fmt(v), { 'text-anchor': 'end', fill: 'var(--muted)' })));
+    s.appendChild(txt(SG, X(0.5), Y(0) + (nar ? 28 : 32), nar ? 'FPR' : 'False positive rate (1 − specificity)', { 'text-anchor': 'middle' }));
+    const yc = Y(0.5), xl = Math.max(11, X(0) - (nar ? 22 : 36));
+    s.appendChild(txt(SG, xl, yc, nar ? 'TPR' : 'True positive rate', { transform: `rotate(-90 ${xl} ${yc})`, 'text-anchor': 'middle' }));
+    return { X, Y, side };
+  }
+  const polyD = (pts, X, Y) => 'M' + pts.map(p => `${X(p.fpr).toFixed(1)},${Y(p.tpr).toFixed(1)}`).join('L');
+
+  // Q-fig 1: two binormal ROC curves that cross (negatives ~ N(0,1), positives ~ N(mu, sd))
+  const binormal = (mu, sd) => { const pts = []; for (let t = 7; t >= -5; t -= 0.04) pts.push({ fpr: 1 - Phi(t), tpr: 1 - Phi((t - mu) / sd) }); pts.unshift({ fpr: 0, tpr: 0 }); pts.push({ fpr: 1, tpr: 1 }); return pts; };
+  const ROC_A = binormal(1.4, 0.6), ROC_B = binormal(1.6, 2.0);
+  function qfRocCross(el, SG) {
+    return qfig(el, SG, 330, 'two ROC curves, model A and model B', (s, W, H) => {
+      const { X, Y } = rocFrame(SG, s, W, H);
+      s.appendChild(SG.svg('path', { d: polyD(ROC_A, X, Y), fill: 'none', stroke: 'var(--c1)', 'stroke-width': 3 }));
+      s.appendChild(SG.svg('path', { d: polyD(ROC_B, X, Y), fill: 'none', stroke: 'var(--c2)', 'stroke-width': 3, 'stroke-dasharray': '9 4' }));
+      const lx = X(0.56), ly = Y(0.26);
+      s.appendChild(SG.svg('line', { x1: lx, x2: lx + 22, y1: ly, y2: ly, stroke: 'var(--c1)', 'stroke-width': 3 }));
+      s.appendChild(txt(SG, lx + 28, ly + 4, 'model A'));
+      s.appendChild(SG.svg('line', { x1: lx, x2: lx + 22, y1: ly + 20, y2: ly + 20, stroke: 'var(--c2)', 'stroke-width': 3, 'stroke-dasharray': '9 4' }));
+      s.appendChild(txt(SG, lx + 28, ly + 24, 'model B'));
+    });
+  }
+
+  // Q-fig 2: staircase ROC of 5 positives / 4 negatives (grid cell = 1/20 of the square)
+  const STAIR = [0.95, 0.85, 0.6, 0.45, 0.3].map(p => ({ y: 1, p })).concat([0.7, 0.5, 0.4, 0.15].map(p => ({ y: 0, p })));
+  function qfRocStair(el, SG) {
+    return qfig(el, SG, 330, 'step-shaped ROC curve on a grid', (s, W, H) => {
+      const { X, Y } = rocFrame(SG, s, W, H, { gx: [0, 0.25, 0.5, 0.75, 1], gy: [0, 0.2, 0.4, 0.6, 0.8, 1] });
+      const pts = rocPoints(STAIR);
+      s.appendChild(SG.svg('path', { d: polyD(pts, X, Y) + `L${X(1)},${Y(0)}Z`, fill: 'var(--c3)', 'fill-opacity': 0.16 }));
+      s.appendChild(SG.svg('path', { d: polyD(pts, X, Y), fill: 'none', stroke: 'var(--c3)', 'stroke-width': 3 }));
+      pts.forEach(p => s.appendChild(SG.svg('circle', { cx: X(p.fpr), cy: Y(p.tpr), r: 3.5, fill: 'var(--c3)' })));
+    });
+  }
+
+  // Q-fig 3: Tutorial 02 flights ROC with four marked thresholds (letters only, no θ values)
+  const FL_MARKS = [['A', 0.6], ['B', 0.2], ['C', 0.8], ['D', 0.4]];
+  function qfRocMarks(el, SG) {
+    return qfig(el, SG, 330, 'ROC curve with four marked points A to D', (s, W, H) => {
+      const { X, Y } = rocFrame(SG, s, W, H, { gx: [0, 1 / 6, 2 / 6, 0.5, 4 / 6, 5 / 6, 1], gy: [0, 1 / 6, 2 / 6, 0.5, 4 / 6, 5 / 6, 1] });
+      s.appendChild(SG.svg('path', { d: polyD(rocPoints(FLIGHTS), X, Y), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 2 }));
+      FL_MARKS.forEach(([lab, t]) => {
+        const c = cm(FLIGHTS, t), fx = c.FP / (c.FP + c.TN), ty = c.TP / (c.TP + c.FN);
+        s.appendChild(SG.svg('circle', { cx: X(fx), cy: Y(ty), r: 7, fill: 'var(--accent)', stroke: 'var(--ink)', 'stroke-width': 2 }));
+        const top = ty > 0.95;
+        s.appendChild(txt(SG, X(fx) + (fx < 0.05 ? 12 : 0), Y(ty) + (top ? 22 : -11), lab, { 'text-anchor': fx < 0.05 ? 'start' : 'middle', 'font-weight': 'bold', 'font-size': 14 }));
+      });
+    });
+  }
+
+  // Q-fig 4: confusion matrix drawn only as items (no counts) — TP 6, FP 2, FN 3, TN 9
+  const CM_ICONS = { TP: 6, FP: 2, FN: 3, TN: 9 };
+  function qfCMIcons(el, SG) {
+    return qfig(el, SG, 320, 'confusion matrix drawn as items in four cells', (s, W, H) => {
+      const w = worldOf(SG), L = lensNames(SG), nar = narrow(W), m = 6, lw = nar ? 22 : 30, top = 22;
+      const bw = (W - 2 * m - lw) / 2, bh = (H - top - 6) / 2;
+      s.appendChild(txt(SG, m + lw + bw / 2, 15, 'true ' + L.pos, { 'text-anchor': 'middle', 'font-weight': 'bold' }));
+      s.appendChild(txt(SG, m + lw + 1.5 * bw, 15, 'true ' + L.neg, { 'text-anchor': 'middle', 'font-weight': 'bold' }));
+      [0, 1].forEach(r => { const cy = top + r * bh + bh / 2, cx = m + 12; s.appendChild(txt(SG, cx, cy, 'pred. ' + (r ? L.neg : L.pos), { transform: `rotate(-90 ${cx} ${cy})`, 'text-anchor': 'middle', 'font-weight': 'bold' })); });
+      [['TP', 0, 0, 1], ['FP', 0, 1, 0], ['FN', 1, 0, 1], ['TN', 1, 1, 0]].forEach(([k, r, c, yTrue]) => {
+        const x0 = m + lw + c * bw + 3, y0 = top + r * bh + 3, ww = bw - 6, hh = bh - 6, n = CM_ICONS[k];
+        s.appendChild(SG.svg('rect', { x: x0, y: y0, width: ww, height: hh, rx: 10, fill: 'var(--panel)', stroke: 'var(--muted)', 'stroke-width': 1.5 }));
+        const cols = 5, gap = Math.min(ww / cols, hh / 2), sz = Math.max(12, Math.min(34, gap * 0.8));
+        for (let i = 0; i < n; i++) {
+          const x = x0 + (ww - cols * gap) / 2 + gap / 2 + (i % cols) * gap, y = y0 + (hh - 2 * gap) / 2 + gap / 2 + Math.floor(i / cols) * gap;
+          sprite(SG, s, 'item', { x, y, size: sz, state: yTrue ? posState(w) : negState(w), world: w });
+        }
+      });
+    });
+  }
+
+  // Q-fig 5: three kNN decision maps of the same 50 training points (k = 7, 45, 1 in panels i, ii, iii)
+  const KNN3 = (() => {
+    const r = mulberry(42), pts = [];
+    const blob = (cx, cy, sd, n, c) => { for (let i = 0; i < n; i++) pts.push({ x: clamp10(cx + sd * r.n()), y: clamp10(cy + sd * r.n()), c }); };
+    blob(3.6, 4, 1.6, 30, 0); blob(6.6, 6.3, 1.4, 20, 1);
+    return pts;
+  })();
+  function clamp10(v) { return Math.max(0.3, Math.min(9.7, v)); }
+  // deterministic generator independent of SG (module data is built before any mount); Box–Muller normals
+  function mulberry(seed) {
+    let a = seed >>> 0;
+    const u = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    return { u, n: () => { const u1 = Math.max(1e-9, u()), u2 = u(); return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); } };
+  }
+  const knnCls = (pts, k, x, y) => {
+    const nb = pts.map(p => ({ c: p.c, d: (p.x - x) ** 2 + (p.y - y) ** 2 })).sort((a, b) => a.d - b.d).slice(0, k);
+    const v = [0, 0]; nb.forEach(o => v[o.c]++);
+    return v[1] > v[0] ? 1 : v[0] > v[1] ? 0 : nb[0].c;
+  };
+  const KNN3_K = [7, 45, 1];
+  function qfKnn3(el, SG) {
+    const cache = {};
+    return qfig(el, SG, 250, 'three kNN decision maps of the same training data, panels i to iii', (s, W, H) => {
+      const L = lensNames(SG), nar = narrow(W), gap = nar ? 6 : 14, side = Math.min((W - 2 * gap - 4) / 3, H - 26), x00 = (W - 3 * side - 2 * gap) / 2;
+      const res = nar ? 22 : 34, cs = side / res;
+      KNN3_K.forEach((k, pi) => {
+        const ox = x00 + pi * (side + gap), oy = 20;
+        const key = k + ':' + res;
+        if (!cache[key]) { cache[key] = []; for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) cache[key].push(knnCls(KNN3, k, (i + 0.5) * 10 / res, 10 - (j + 0.5) * 10 / res)); }
+        cache[key].forEach((c, idx) => { const i = idx % res, j = Math.floor(idx / res); s.appendChild(SG.svg('rect', { x: ox + i * cs, y: oy + j * cs, width: cs + 0.4, height: cs + 0.4, fill: c ? 'var(--c2)' : 'var(--c1)', 'fill-opacity': 0.3 })); });
+        s.appendChild(SG.svg('rect', { x: ox, y: oy, width: side, height: side, fill: 'none', stroke: 'var(--muted)' }));
+        const px = v => ox + v / 10 * side, py = v => oy + side - v / 10 * side, rr = nar ? 2 : 3;
+        KNN3.forEach(p => s.appendChild(p.c ? SG.svg('rect', { x: px(p.x) - rr, y: py(p.y) - rr, width: 2 * rr, height: 2 * rr, fill: 'var(--c2)', stroke: 'var(--ink)', 'stroke-width': 0.6 }) : SG.svg('circle', { cx: px(p.x), cy: py(p.y), r: rr, fill: 'var(--c1)', stroke: 'var(--ink)', 'stroke-width': 0.6 })));
+        s.appendChild(txt(SG, ox + side / 2, 14, '(' + ['i', 'ii', 'iii'][pi] + ')', { 'text-anchor': 'middle', 'font-weight': 'bold' }));
+      });
+      if (!nar) s.appendChild(txt(SG, W / 2, H - 2, `● ${L.A}   ■ ${L.B}   (${L.x1} → , ${L.x2} ↑)`, { 'text-anchor': 'middle', fill: 'var(--muted)' }));
+    });
+  }
+
+  // Q-fig 6: residual plots of two regression models on the same 10 test observations
+  const RES_A = [0.3, -0.2, 0.25, -0.3, 0.2, -0.25, 0.3, -0.2, 6, -0.3], RES_B = [1.2, -1.2, 1.2, -1.2, 1.2, -1.2, 1.2, -1.2, 1.2, -1.2];
+  function qfResid(el, SG) {
+    return qfig(el, SG, 260, 'residual plots of model A and model B', (s, W, H) => {
+      const nar = narrow(W), gap = nar ? 8 : 20, ml = nar ? 22 : 30, pw = (W - 2 * ml - gap) / 2;
+      const Y = SG.scale([-2, 7], [H - 26, 22]);
+      [['model A', RES_A], ['model B', RES_B]].forEach(([name, res], k) => {
+        const ox = ml + k * (pw + gap + ml), X = SG.scale([0.5, 10.5], [ox, ox + pw]), col = k ? 'var(--c2)' : 'var(--c1)';
+        [-2, 0, 2, 4, 6].forEach(v => {
+          s.appendChild(SG.svg('line', { x1: X(0.5), x2: X(10.5), y1: Y(v), y2: Y(v), stroke: v === 0 ? 'var(--ink)' : 'var(--grid)', 'stroke-width': v === 0 ? 1.5 : 1 }));
+          s.appendChild(txt(SG, ox - 4, Y(v) + 4, String(v), { 'text-anchor': 'end', fill: 'var(--muted)' }));
+        });
+        res.forEach((e, i) => {
+          s.appendChild(SG.svg('line', { x1: X(i + 1), x2: X(i + 1), y1: Y(0), y2: Y(e), stroke: col, 'stroke-width': 2 }));
+          s.appendChild(SG.svg('circle', { cx: X(i + 1), cy: Y(e), r: 4, fill: col }));
+        });
+        s.appendChild(txt(SG, X(5.5), 14, name + (nar ? '' : ': residual y − ŷ'), { 'text-anchor': 'middle', 'font-weight': 'bold' }));
+        s.appendChild(txt(SG, X(5.5), H - 8, nar ? 'obs. 1–10' : 'test observation 1–10', { 'text-anchor': 'middle', fill: 'var(--muted)' }));
+      });
+    });
+  }
+
+  // Q-fig 7: SSTot vs SSRes bars for three models (gridlines every 20)
+  const R2BARS = [['SSTot', 'SSTot', 240, 'var(--c4)'], ['SSRes · model A', 'A', 180, 'var(--c5)'], ['SSRes · model B', 'B', 60, 'var(--c5)'], ['SSRes · model C', 'C', 260, 'var(--c5)']];
+  function qfR2Bars(el, SG) {
+    return qfig(el, SG, 250, 'bars of the total sum of squares and the residual sums of squares of models A, B and C', (s, W, H) => {
+      const nar = narrow(W), ml = nar ? 34 : 118, X = SG.scale([0, 280], [ml, W - 14]), top = 8, bot = H - 22, bh = (bot - top) / R2BARS.length;
+      for (let v = 0; v <= 280; v += 20) {
+        s.appendChild(SG.svg('line', { x1: X(v), x2: X(v), y1: top, y2: bot, stroke: v % 40 ? 'var(--grid)' : 'var(--muted)', 'stroke-opacity': v % 40 ? 1 : 0.5 }));
+        if (v % (nar ? 80 : 40) === 0) s.appendChild(txt(SG, X(v), H - 6, String(v), { 'text-anchor': 'middle', fill: 'var(--muted)' }));
+      }
+      R2BARS.forEach(([lab, short, v, col], i) => {
+        const y = top + i * bh + bh * 0.2;
+        s.appendChild(SG.svg('rect', { x: X(0), y, width: X(v) - X(0), height: bh * 0.6, fill: col, 'fill-opacity': 0.85 }));
+        s.appendChild(txt(SG, ml - 6, y + bh * 0.3 + 4, nar ? short : lab, { 'text-anchor': 'end' }));
+      });
+    });
+  }
+
+  // quick-check figure: kNN query with its k = 5 nearest neighbours (3 class A, 2 class B)
+  function qfKnnCheck(el, SG) {
+    const P = [[5.6, 5.4, 0], [4.3, 5.9, 0], [5.2, 4.1, 0], [3.9, 4.6, 1], [6.1, 6.3, 1], [1.5, 8.5, 1], [8.6, 2.2, 0], [8.8, 8.4, 1], [1.4, 1.6, 0], [2.4, 6.9, 1], [7.9, 4.6, 0]];
+    const q = { x: 5, y: 5.1 };
+    return qfig(el, SG, 260, 'query point with its five nearest neighbours circled', (s, W, H) => {
+      const nar = narrow(W), sx = SG.scale([0, 10], [16, W - 16]), sy = SG.scale([0, 10], [H - 22, 10]);
+      const nb = P.map(p => ({ p, d: Math.hypot(p[0] - q.x, p[1] - q.y) })).sort((a, b) => a.d - b.d).slice(0, 5);
+      const rad = nb[4].d;
+      s.appendChild(SG.svg('ellipse', { cx: sx(q.x), cy: sy(q.y), rx: Math.abs(sx(rad) - sx(0)) + 10, ry: Math.abs(sy(0) - sy(rad)) + 10, fill: 'var(--accent)', 'fill-opacity': 0.08, stroke: 'var(--accent)', 'stroke-dasharray': '6 4', 'stroke-width': 2 }));
+      nb.forEach(o => s.appendChild(SG.svg('line', { x1: sx(q.x), y1: sy(q.y), x2: sx(o.p[0]), y2: sy(o.p[1]), stroke: 'var(--ink)', 'stroke-opacity': 0.5, 'stroke-dasharray': '3 3' })));
+      P.forEach(p => s.appendChild(p[2] ? SG.svg('rect', { x: sx(p[0]) - 6, y: sy(p[1]) - 6, width: 12, height: 12, fill: 'var(--c2)' }) : SG.svg('circle', { cx: sx(p[0]), cy: sy(p[1]), r: 6.5, fill: 'var(--c1)' })));
+      s.appendChild(SG.svg('path', { d: `M${sx(q.x) - 8},${sy(q.y)}h16M${sx(q.x)},${sy(q.y) - 8}v16`, stroke: 'var(--ink)', 'stroke-width': 3 }));
+      s.appendChild(txt(SG, W / 2, H - 5, nar ? '● class A  ■ class B  + new x' : '● class A   ■ class B   + new observation x   (dashed ring: its k = 5 nearest neighbours)', { 'text-anchor': 'middle', fill: 'var(--muted)' }));
+    });
+  }
+
   /* ======================= MODULE ======================= */
   SG.registerModule({
     id: 'classification-regression',
@@ -739,7 +932,7 @@
         id: 'knn',
         title: 'k-Nearest Neighbour (kNN) classifier',
         tldr: "kNN predicts the majority class among the k nearest training points; class probabilities are neighbour shares.",
-        check: { type: 'mc', q: "With k = 5, three neighbours are class A and two are class B. What is p̂_A(x)?", options: ["0.4","0.5","1","0.6"], answer: 3, explain: "p̂_Cg(x) = (1/k)·#neighbours of class Cg = 3/5 = 0.6, and the predicted label is A." },
+        check: { type: 'mc', figure: qfKnnCheck, figureCaption: 'The new observation x and its k = 5 nearest neighbours.', q: "With k = 5, three neighbours are class A and two are class B (see figure). What is p̂_A(x)?", options: ["0.4","0.5","1","0.6"], answer: 3, explain: "p̂_Cg(x) = (1/k)·#neighbours of class Cg = 3/5 = 0.6, and the predicted label is A." },
         html: `<p><b>Extremely simple idea:</b> for each (test) point x = (x<sub>1</sub>, …, x<sub>p</sub>) we want a prediction for, compute its neighbourhood <b>N<sub>k</sub>(x)</b> of the <b>k nearest neighbours</b> in the training data. The new observation <b>inherits the majority class</b> of its neighbourhood:</p>
 <div class="formula" data-label="kNN prediction = majority vote" data-tex="\\hat f(\\mathbf{x}) = \\arg\\max_{C_g \\in \\{C_1,\\dots,C_G\\}} \\sum_{\\tilde{\\mathbf{x}} \\in N_k(\\mathbf{x})} \\mathbb{1}\\big(f(\\tilde{\\mathbf{x}}) = C_g\\big)">f̂(x) = arg max<sub>C<sub>g</sub></sub> Σ<sub>x̃ ∈ N<sub>k</sub>(x)</sub> 𝟙(f(x̃) = C<sub>g</sub>)</div>
 <p>Similarly, the <b>class probabilities</b> are the ratios of neighbours belonging to each class:</p>
@@ -979,7 +1172,7 @@
         id: 'tutorial',
         title: 'Tutorial 02 — worked solutions',
         tldr: "Compute metrics from a confusion matrix, ROC points from thresholds, and R²/adjusted R² from a fitted lm.",
-        check: { type: 'mc', q: "Spam example: TP = 4, FP = 0, FN = 2, TN = 4. What is the recall?", options: ["1","0.8","0.5","2/3"], answer: 3, explain: "Recall = TP/(TP+FN) = 4/6 = 2/3. Precision is 4/4 = 1, accuracy 0.8." },
+        check: { type: 'mc', code: 'conv_mat = table(classification, ground_truth)\nconv_mat', output: '              ground_truth\nclassification spam valid\n         spam     4     0\n         valid    2     4', q: "Spam example (positive = spam): from the printed confusion matrix, TP = 4, FP = 0, FN = 2, TN = 4. What is the recall?", options: ["1","0.8","0.5","2/3"], answer: 3, explain: "Recall = TP/(TP+FN) = 4/6 = 2/3. Precision is 4/4 = 1, accuracy 0.8." },
         html: `<h4>Exercise 1 — spam classifier (positive = spam)</h4>
 <p>10 mails, classification vs. ground truth: (spam,spam), (valid,valid), (valid,<b>spam</b>), (valid,valid), (valid,valid), (spam,spam), (spam,spam), (valid,valid), (spam,spam), (valid,<b>spam</b>).</p>
 <table><tr><th></th><th>True: spam</th><th>True: valid</th></tr><tr><th>Pred.: spam</th><td>4</td><td>0</td></tr><tr><th>Pred.: valid</th><td>2</td><td>4</td></tr></table>
@@ -1092,7 +1285,62 @@
       { type: 'mc', q: 'SSReg measures …', options: ['Σ(y<sub>i</sub> − ȳ)², total variation', 'Σ(ŷ<sub>i</sub> − ȳ)², variation explained by the model', 'Σ(y<sub>i</sub> − ŷ<sub>i</sub>)², residual variation', 'Σ|y<sub>i</sub> − ŷ<sub>i</sub>|'], answer: 1, explain: 'SSReg = deviation of predictions from the mean = explained variation; a good model has SSReg → SSTot.' },
       { type: 'tf', q: 'SSTot depends on the fitted regression model.', answer: false, explain: 'SSTot = Σ(y<sub>i</sub> − ȳ)² only uses the true targets — the two SSTot plots on slide 29 are identical.' },
       { type: 'order', q: 'Put the kNN prediction steps in order.', items: ['Scale the features', 'Compute the distance from x to every training point', 'Select the k nearest neighbours N<sub>k</sub>(x)', 'Count the classes in N<sub>k</sub>(x) (probabilities = shares)', 'Predict the majority class'], explain: 'Scaling first so no feature dominates; then distances, neighbourhood, vote counts, arg max.' },
-      { type: 'order', q: 'Order the steps of constructing an ROC curve (Tutorial Ex. 2).', items: ['Predict class probabilities', 'Choose a threshold θ and convert probabilities to labels (≥ θ → positive)', 'Build the confusion matrix', 'Compute (fpr, tpr) and plot the point', 'Repeat for other thresholds and connect the points'], explain: 'Each threshold gives one confusion matrix and one (fpr, tpr) pair; connecting them yields the ROC curve.' }
+      { type: 'order', q: 'Order the steps of constructing an ROC curve (Tutorial Ex. 2).', items: ['Predict class probabilities', 'Choose a threshold θ and convert probabilities to labels (≥ θ → positive)', 'Build the confusion matrix', 'Compute (fpr, tpr) and plot the point', 'Repeat for other thresholds and connect the points'], explain: 'Each threshold gives one confusion matrix and one (fpr, tpr) pair; connecting them yields the ROC curve.' },
+      /* ---------- v7 visual questions: figures, R code + console output, slide recreations ---------- */
+      { type: 'mc', q: 'The figure shows the ROC curves of two models evaluated on the same test set. Which conclusion is justified?', figure: qfRocCross, figureCaption: 'Two ROC curves (dashed diagonal = random baseline).',
+        options: ['Model A is better at every threshold, because its curve encloses the larger area', 'Model B is better at every threshold, because its curve rises faster at the very start', 'Neither model is superior everywhere: B is preferable if only very few false positives are tolerated, A everywhere else', 'Both models are worse than random, because their curves cross'], answer: 2,
+        explain: 'Slide remark (MDA_03 p. 22): if ROC curves of different models cross each other, none of them is superior. Left of the crossing (FPR below ≈ 0.09) B reaches the higher TPR; to the right A dominates. A has the larger AUC (≈ 0.88 vs ≈ 0.76), but AUC summarises the whole curve and hides the crossing. Both curves lie above the diagonal, so both beat random guessing.',
+        lens: { food: 'Critic B is the one to hire if binning even one fresh dish is a disaster; critic A wins as soon as a little waste is acceptable.', football: 'Scout B is your man if you can afford almost no wasted picks; scout A is better once a few busts are acceptable.', moto: 'Inspector B is best if failing a safe bike is almost never allowed; inspector A is better once a few angry owners are acceptable.' } },
+      { type: 'num', q: 'The test set has 5 positives and 4 negatives. The figure redraws the curve that <code>autoplot(pred, type = "roc")</code> produced. Compute the AUC.', figure: qfRocStair, figureCaption: 'ROC curve of the test-set prediction; one grid cell = 1/4 FPR × 1/5 TPR.',
+        code: 'learner = lrn("classif.kknn", predict_type = "prob")\nlearner$train(task, row_ids = train_ids)\npred = learner$predict(task, row_ids = test_ids)\nautoplot(pred, type = "roc")   # mlr3viz',
+        answer: 0.7, tolerance: 0.005,
+        explain: 'The square is split into 4 × 5 = 20 cells of area 1/20 each. The shaded area under the step curve covers 14 cells, so AUC = 14/20 = 0.7. Pairwise check: each (positive, negative) pair with the positive scored higher counts 1, giving 14 of the 5 · 4 = 20 pairs. The curve needs probabilities, which is why the learner was built with <code>predict_type = "prob"</code>.' },
+      { type: 'mc', q: 'Tutorial 02 flights: the four marked points belong to the thresholds θ = 0.2, 0.4, 0.6 and 0.8 (rule: predict late if prob ≥ θ), in unknown order. Which point is θ = 0.4?', figure: qfRocMarks, figureCaption: 'ROC curve of the 12 flights; grid lines at multiples of 1/6.',
+        options: ['Point A', 'Point B', 'Point C', 'Point D'], answer: 3,
+        explain: 'The lower the threshold, the more flights are predicted late, so the point moves up and to the right. θ = 0.8 → C (0, 2/6); θ = 0.6 → A (0, 5/6); θ = 0.4 → D (4/6, 1): all 6 late flights plus the on-time flights with 0.45, 0.57, 0.55, 0.42; θ = 0.2 → B (5/6, 1), because the 0.28 flight is now flagged too. A (θ = 0.6) is the point closest to the ideal top-left corner.',
+        lens: { food: 'A pickier taster (lower θ) bins more dishes of BOTH kinds, so his point moves up and to the right.', football: 'Lowering the draft-grade bar puts more names on the board, so you land more starters AND more busts.', moto: 'A stricter inspector (lower θ) fails more bikes of both kinds, so her point moves up and to the right.' } },
+      { type: 'num', q: 'The figure shows a classifier\'s test results as a confusion matrix of items: rows = predicted class, columns = true class, as on the slides. Count the items and compute the <b>specificity (TNR)</b>. Round to 2 decimals.', figure: qfCMIcons, figureCaption: 'Each icon is one test observation; it sits in the cell of its (predicted, true) class pair.',
+        answer: 0.82, tolerance: 0.005,
+        explain: 'Counts: TP = 6 (top left), FP = 2 (top right), FN = 3 (bottom left), TN = 9 (bottom right). Specificity = TN/(TN + FP) = 9/11 ≈ 0.82. Only the right column (truly negative) is used. For comparison: recall = 6/9 ≈ 0.67, precision = 6/8 = 0.75, accuracy = 15/20 = 0.75.',
+        lens: { food: 'Of all truly fresh dishes (right column), what share did the critic serve?', football: 'Of all the eventual busts (right column), what share did the scouts correctly pass on?', moto: 'Of all truly safe bikes (right column), what share did the inspector pass?' } },
+      { type: 'mc', q: 'The three panels show kNN decision maps of the same 50 training points (Euclidean distance, scaled features), computed with k = 1, k = 7 and k = 45, in some order. Which assignment is correct?', figure: qfKnn3, figureCaption: 'Shaded background = predicted class at each location; symbols = training data.',
+        options: ['(i) k = 1, (ii) k = 7, (iii) k = 45', '(i) k = 7, (ii) k = 45, (iii) k = 1', '(i) k = 45, (ii) k = 1, (iii) k = 7', '(i) k = 7, (ii) k = 1, (iii) k = 45'], answer: 1,
+        explain: 'k = 1 learns the training data by heart: every point gets its own little island, so the map is jagged (iii). k = 45 out of 50 is almost a majority vote over the whole data set, so nearly everything gets the majority class (ii): underfitting. k = 7 gives one smooth boundary between the two groups (i).' },
+      { type: 'multi', q: 'The residual plots show two regression models on the same 10 test observations. Select ALL measures by which <b>model B</b> is better (lower) than model A.', figure: qfResid, figureCaption: 'Residuals y − ŷ of each test observation.',
+        options: ['MSE', 'MAE', 'RMSE', 'SSRes'], answer: [0, 2, 3],
+        explain: 'Model A: nine residuals of about ±0.25 and one outlier of 6. Model B: all residuals ±1.2. Squared-error measures are dominated by A\'s outlier: SSRes ≈ 36.61 vs 14.4, MSE ≈ 3.66 vs 1.44, RMSE ≈ 1.91 vs 1.2, so B looks better. MAE uses the L1 loss: A ≈ 0.83 vs B = 1.2, so A looks better. MAE puts the least emphasis on large residuals.',
+        lens: { food: 'Model A misses almost every plate by a few grams but one plate by a lot; squaring punishes that single disaster hard.', football: 'Projection A is almost perfect except for one huge miss; squared measures punish that one miss hard.', moto: 'Predictor A nails every lap except one far-off lap; squaring makes that lap dominate.' } },
+      { type: 'num', q: 'Read the chart: the top bar is SSTot of the test targets, the others are the residual sums of squares of three models. Compute R² of <b>model B</b>.', figure: qfR2Bars, figureCaption: 'Sums of squares on one axis (grid lines every 20).',
+        answer: 0.75, tolerance: 0.005,
+        explain: 'SSTot = 240, SSRes(B) = 60 → R² = 1 − 60/240 = 0.75. Model A: 1 − 180/240 = 0.25. Model C: SSRes = 260 is longer than the whole SSTot bar → R² = 1 − 260/240 ≈ −0.08, worse than always predicting the mean.',
+        lens: { food: 'The top bar is the plate-weight variation to explain; the shorter the leftover bar, the better.', football: 'The top bar is the spread in rushing yards; a short leftover bar means a strong projection.', moto: 'The top bar is the lap-time spread; the shorter the leftover bar, the better the predictor.' } },
+      { type: 'num', q: 'A spam filter (positive class = "spam") is evaluated on a test set. Compute its <b>recall</b> from the printed confusion matrix.', code: 'learner = lrn("classif.rpart")\nlearner$train(task, row_ids = train_ids)\npred = learner$predict(task, row_ids = test_ids)\npred$confusion',
+        output: '        truth\nresponse spam valid\n   spam    18     6\n   valid    2    24',
+        answer: 0.9, tolerance: 0.005,
+        explain: 'mlr3 prints <code>$confusion</code> with rows = response (predicted) and columns = truth, the same layout as the slides. TP = 18, FP = 6, FN = 2, TN = 24. Recall = TP/(TP + FN) = 18/20 = 0.9. Precision would be 18/24 = 0.75 and accuracy 42/50 = 0.84.',
+        lens: { food: 'Of the 20 truly spoiled dishes, how many did the critic catch?', football: 'Of the 20 real starters in the class, how many did you draft?', moto: 'Of the 20 truly unsafe bikes, how many did the inspector fail?' } },
+      { type: 'multi', q: 'Tutorial 02 flights as an mlr3 prediction (positive class = "late", default threshold 0.5). After <code>pred$set_threshold(0.6)</code>, which rows change their response? Select ALL.',
+        code: 'learner = lrn("classif.rpart", predict_type = "prob")\nlearner$train(task, row_ids = train_ids)\npred = learner$predict(task, row_ids = test_ids)\npred\npred$set_threshold(0.6)',
+        output: '<PredictionClassif> for 6 observations:\n row_ids  truth response prob.late prob.ontime\n       1   late     late      0.92        0.08\n       4   late     late      0.68        0.32\n       5 ontime     late      0.57        0.43\n       6 ontime     late      0.55        0.45\n       9   late     late      0.55        0.45\n      12 ontime   ontime      0.08        0.92',
+        options: ['row 1', 'row 4', 'row 5', 'row 6', 'row 9', 'row 12'], answer: [2, 3, 4],
+        explain: 'With θ = 0.6 a row is predicted "late" only if prob.late reaches 0.6. Rows 5 (0.57), 6 (0.55) and 9 (0.55) drop below it and become "ontime". Rows 5 and 6 turn from FP into TN, but row 9 turns from TP into FN. That is the trade-off: fewer false alarms, but lower recall. set_threshold() only works on probability predictions, so the learner needs <code>predict_type = "prob"</code>.' },
+      { type: 'mc', q: 'You also want the AUC of this prediction. What do you have to change?', code: 'learner = lrn("classif.kknn")\nlearner$train(task, row_ids = train_ids)\npred = learner$predict(task, row_ids = test_ids)\npred$score(msrs(c("classif.ce", "classif.acc")))',
+        output: ' classif.ce classif.acc \n       0.16        0.84 ',
+        options: ['Construct the learner with predict_type = "prob" (lrn("classif.kknn", predict_type = "prob")), re-train and predict again, then score with msr("classif.auc")', 'Nothing: add "classif.auc" to msrs(); the AUC is computed from the response column', 'Call pred$set_threshold(0.5) first, then score with msr("classif.auc")', 'Replace the train/test split with rsmp("cv"); the AUC is only defined for cross-validation'], answer: 0,
+        explain: 'In mlr_measures, classif.auc has predict_type "prob" (and needs a two-class task). An ROC curve needs a score per observation to vary the threshold, but this prediction only has labels. Slides (MDA_05): the prediction type must be declared when the learner is constructed, and any change to the learner requires re-training. set_threshold() itself needs probabilities. Note ce + acc = 0.16 + 0.84 = 1.' },
+      { type: 'num', q: 'Use the slide: a Covid-19 test is applied to 250 people who are <b>not</b> infected and comes back negative for 230 of them. What is the "probability of false alarm"?',
+        slide: { ref: 'MDA_03 p. 19', title: 'Measuring Classification Performance — Binary Classification, Part IV',
+          html: '<p><b>true negative rate (tnr)</b> — synonyms: specificity (spec) or selectivity</p><div class="formula" data-tex="\\mathrm{tnr} = \\mathrm{spec} := \\frac{TN}{TN + FP} \\in [0, 1]">tnr = spec := TN/(TN + FP) ∈ [0, 1]</div><ul><li>rate of detecting negatives among all truly negative observations</li><li>example: rate of a "negative" Covid-19 test if one is not infected</li><li>complements the false positive rate ("probability of false alarm"):</li></ul><div class="formula" data-tex="\\mathrm{fpr} := \\frac{FP}{TN + FP} = 1 - \\mathrm{tnr}">fpr := FP/(TN + FP) = 1 − tnr</div>' },
+        answer: 0.08, tolerance: 0.005,
+        explain: 'Not infected = truly negative: TN = 230, FP = 250 − 230 = 20. tnr = 230/250 = 0.92, so fpr = FP/(TN + FP) = 20/250 = 0.08 = 1 − 0.92. Infected people play no role in either rate.',
+        lens: { food: '250 fresh dishes, 230 served, the rest binned. What share of fresh food got binned?', football: '250 prospects who will bust, 230 passed on. What share of busts did you wrongly draft?', moto: '250 safe bikes, 230 passed. What share of safe bikes were wrongly failed?' } },
+      { type: 'tf', q: 'Tutorial 02, Exercise 3: adding a third, pure-noise feature to this model can lower the Adjusted R-squared, but it cannot lower the Multiple R-squared.',
+        code: 'model <- lm(Volume ~ Girth + Height, data = trees)\nsummary(model)',
+        output: 'Residual standard error: 3.882 on 28 degrees of freedom\nMultiple R-squared:  0.948,\tAdjusted R-squared:  0.9442 \nF-statistic:   255 on 2 and 28 DF,  p-value: < 2.2e-16',
+        slide: { ref: 'MDA_03 p. 35', title: 'Common Performance Measures in Regression — Part II',
+          html: '<p><b>Adjusted coefficient of determination</b> (R²<sub>adj</sub>)</p><ul><li>R² increases when additional features are added to the model</li><li>to counteract this issue, the metric is adjusted:</li></ul><div class="formula" data-tex="R^2_{adj} = 1 - (1 - R^2)\\cdot\\frac{n - 1}{n - p - 1} = 1 - \\frac{SS_{Res}/(n - p - 1)}{SS_{Tot}/(n - 1)}">R²adj = 1 − (1 − R²)·(n − 1)/(n − p − 1) = 1 − [SSRes/(n − p − 1)] / [SSTot/(n − 1)]</div><ul><li>with n observations and p features</li><li>this metric is to be preferred over R²</li></ul>' },
+        answer: true,
+        explain: 'Least squares with an extra feature can always reproduce the old fit (coefficient 0), so SSRes cannot grow and R² = 1 − SSRes/SSTot cannot drop (slide: "R² increases when additional features are added"). R²<sub>adj</sub> divides SSRes by n − p − 1, which shrinks from 28 to 27 here. If the noise feature barely reduces SSRes, R²<sub>adj</sub> falls. That is why the slide prefers R²<sub>adj</sub>. Check: 1 − (1 − 0.948)·30/28 ≈ 0.94.' }
     ],
     glossary: [
       { term: 'Binary / multi-class classification', def: 'Target space with 2 classes ({0,1} or {−1,+1}) vs. G ≥ 3 classes.' },

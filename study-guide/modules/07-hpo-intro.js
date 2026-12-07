@@ -716,6 +716,168 @@
     return () => { un(); fg.destroy(); };
   }
 
+  /* ===================== v7 QUIZ FIGURES (static pictures for quiz questions / checks) =====================
+     Each qf*(el, SG) draws a static SVG sized to el's width (max 640 px), redraws on resize/lens change and
+     returns a cleanup. Labels never reveal the answer. */
+  function qfig(el, draw, opts) {
+    const H = (opts && opts.height) || 300;
+    const s = SG.svg('svg', { role: 'img', 'aria-label': (opts && opts.label) || 'quiz figure', style: 'display:block;width:100%;max-width:640px;height:' + H + 'px' });
+    el.appendChild(s);
+    let lastW = -1;
+    const redraw = (force) => {
+      const W = Math.round(Math.max(280, Math.min(640, s.clientWidth || el.clientWidth || 640)));
+      if (!force && W === lastW) return;
+      lastW = W;
+      while (s.firstChild) s.removeChild(s.firstChild);
+      s.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      draw(s, W, H);
+    };
+    redraw(true);
+    const safe = (force) => { try { redraw(force); } catch (e) { console.error('[07 quiz figure]', e); } };
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => safe(false)); ro.observe(el); }
+    const un = onWorld(() => safe(true));
+    return () => { un(); if (ro) ro.disconnect(); if (s.parentNode) s.parentNode.removeChild(s); };
+  }
+  const hpAxes = () => pick({ plain: ['important HP', 'unimportant HP'], food: ['oven temp (matters)', 'rack height (barely)'], football: ['blitz rate (matters)', 'jersey color (barely)'], moto: ['shock preload (matters)', 'mirror angle (barely)'] });
+
+  /* Q-FIG 1: two search patterns with the same budget (A = random, B = 4×4 grid) */
+  function qfGridRandom(el) {
+    const xStar = 0.58;
+    const f = (x) => 0.6 - 0.45 * Math.exp(-((x - xStar) ** 2) / (2 * 0.05 ** 2));
+    const r = SG.rng(19), rand = [];
+    for (let i = 0; i < 16; i++) rand.push([0.03 + 0.94 * r(), 0.03 + 0.94 * r()]);
+    const grid = [];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) grid.push([i / 3, j / 3]);
+    return qfig(el, (svg, W, H) => {
+      const narrow = W < 520, ax = hpAxes(), pad = 12, gap = narrow ? 14 : 26;
+      const pw = (W - 2 * pad - gap) / 2, ph = H - 78, y0 = 26;
+      [['A', rand, 'var(--c2)'], ['B', grid, 'var(--c1)']].forEach((p, k) => {
+        const x0 = pad + k * (pw + gap);
+        const sx = SG.scale([0, 1], [x0 + 8, x0 + pw - 8]), sy = SG.scale([0, 1], [y0 + ph - 8, y0 + 8]);
+        const cells = 24;
+        for (let i = 0; i < cells; i++) svg.appendChild(R(x0 + i * pw / cells, y0, pw / cells + 0.5, ph, { fill: 'var(--c3)', opacity: (0.6 - f((i + 0.5) / cells)) / 0.45 * 0.45 + 0.03 }));
+        svg.appendChild(R(x0, y0, pw, ph, { fill: 'none', stroke: 'var(--muted)', rx: 4 }));
+        svg.appendChild(T(x0, y0 - 8, 'Panel ' + p[0] + ' · 16 configurations', { 'font-weight': 'bold', 'font-size': narrow ? 12 : 13 }));
+        const stripY = y0 + ph + 12;
+        svg.appendChild(L(x0, stripY, x0 + pw, stripY, { stroke: 'var(--muted)' }));
+        p[1].forEach(q => {
+          svg.appendChild(C(sx(q[0]), sy(q[1]), narrow ? 3.5 : 4.5, { fill: p[2], stroke: 'var(--bg)' }));
+          svg.appendChild(L(sx(q[0]), stripY - 5, sx(q[0]), stripY + 5, { stroke: p[2], 'stroke-width': 2 }));
+        });
+      });
+      svg.appendChild(T(pad, H - 22, 'x: ' + ax[0] + ' · y: ' + ax[1], { fill: 'var(--muted)', 'font-size': 12 }));
+      svg.appendChild(T(pad, H - 6, narrow ? 'shading: darker = lower loss · ticks: x-projection' : 'shading: darker = lower loss (depends on x only) · tick strip: projection onto x', { fill: 'var(--muted)', 'font-size': 12 }));
+    }, { height: 300, label: 'two panels of 16 configurations each' });
+  }
+
+  /* Q-FIG 2: archive scatter cp (log axis) vs classif.ce with four labelled rows */
+  function qfArchive(el) {
+    const r = SG.rng(23), bg = [];
+    for (let i = 0; i < 26; i++) {
+      const cp = Math.pow(10, -3 + r() * (Math.log10(0.5) + 3)), ms = 1 + Math.floor(r() * 10);
+      bg.push([cp, Math.max(0.3, surrogateCE(cp, ms) + 0.03 + 0.015 * SG.randn(r))]);
+    }
+    const lab = [['A', 0.25, 0.38], ['B', 0.0015, 0.31], ['C', 0.0047, 0.28], ['D', 0.05, 0.33]];
+    return qfig(el, (svg, W, H) => {
+      const narrow = W < 520, pl = narrow ? 40 : 50, pr = 14, pt = 18, pb = 40;
+      const lo = -3, hi = Math.log10(0.5), ylo = 0.26, yhi = 0.42;
+      const sx = SG.scale([lo, hi], [pl, W - pr]), sy = SG.scale([ylo, yhi], [H - pb, pt]);
+      svg.appendChild(R(pl, pt, W - pr - pl, H - pb - pt, { fill: 'none', stroke: 'var(--grid)' }));
+      [0.28, 0.32, 0.36, 0.4].forEach(v => { svg.appendChild(L(pl, sy(v), W - pr, sy(v))); svg.appendChild(T(pl - 6, sy(v) + 4, SG.fmt(v), { 'text-anchor': 'end', fill: 'var(--muted)' })); });
+      [0.001, 0.01, 0.1].forEach(v => { const x = sx(Math.log10(v)); svg.appendChild(L(x, H - pb, x, H - pb + 4, { stroke: 'var(--muted)' })); svg.appendChild(T(x, H - pb + 16, String(v) /* cp tick values (2dp exception: cp spans 0.001–0.5) */, { 'text-anchor': 'middle', fill: 'var(--muted)' })); });
+      bg.forEach(p => svg.appendChild(C(sx(Math.log10(p[0])), sy(Math.min(yhi, p[1])), 3.5, { fill: 'var(--c1)', opacity: 0.55 })));
+      lab.forEach(p => {
+        const x = sx(Math.log10(p[1])), y = sy(p[2]);
+        svg.appendChild(C(x, y, 6, { fill: 'var(--c4)', stroke: 'var(--bg)', 'stroke-width': 1.5 }));
+        svg.appendChild(T(x + 9, y - 6, p[0], { 'font-weight': 'bold', 'font-size': 13 }));
+      });
+      svg.appendChild(T((pl + W - pr) / 2, H - 6, narrow ? 'cp (log axis)' : 'cp (log axis) · y: classif.ce of each archive row', { 'text-anchor': 'middle', fill: 'var(--muted)' }));
+    }, { height: 290, label: 'scatter of archive rows: cp versus classification error' });
+  }
+
+  /* Q-FIG 3: nested resampling diagram with neutral loop names */
+  function qfNested(el) {
+    return qfig(el, (svg, W, H) => {
+      const narrow = W < 520, pad = 10, K = 5, J = 3, wd = words();
+      const bw = W - 2 * pad, fw = bw / K;
+      svg.appendChild(T(pad, 16, 'Loop ① · all data, ' + K + ' folds (iteration 2 shown)', { 'font-weight': 'bold', 'font-size': narrow ? 12 : 13 }));
+      for (let k = 0; k < K; k++) {
+        const test = k === 1;
+        svg.appendChild(R(pad + k * fw + 1, 26, fw - 2, 30, { rx: 4, fill: test ? 'var(--panel)' : 'var(--c1)', stroke: test ? 'var(--c4)' : 'none', 'stroke-width': 2, opacity: test ? 1 : 0.85 }));
+        svg.appendChild(T(pad + k * fw + fw / 2, 46, test ? 'test' : 'train', { 'text-anchor': 'middle', fill: test ? 'var(--ink)' : 'var(--bg)', 'font-size': 12 }));
+      }
+      role(svg, 'judge', { x: pad + 1.5 * fw, y: 84, size: narrow ? 26 : 32, state: 'neutral' });
+      // bracket from training part to loop 2
+      const iy = 118;
+      svg.appendChild(SG.svg('path', { d: 'M' + (pad + 2) + ',60 L' + (pad + 2) + ',' + (iy - 6) + ' M' + (W - pad - 2) + ',60 L' + (W - pad - 2) + ',' + (iy - 6), stroke: 'var(--c2)', 'stroke-dasharray': '4 3', fill: 'none' }));
+      svg.appendChild(T(pad + (narrow ? 8 : 2 * fw + 6), iy - 10, narrow ? 'Loop ② · train part, ' + J + ' folds' : 'Loop ② · only the 4 train folds of ①, split into ' + J + ' folds', { 'font-weight': 'bold', 'font-size': narrow ? 12 : 13 }));
+      const rowH = 24, ix = pad + (narrow ? 0 : 30), iw = W - pad - ix;
+      for (let j = 0; j < J; j++) {
+        for (let g = 0; g < J; g++) {
+          const val = g === j;
+          svg.appendChild(R(ix + g * iw / J + 1, iy + j * (rowH + 4), iw / J - 2, rowH, { rx: 3, fill: val ? 'var(--c5)' : 'var(--c2)', opacity: 0.8 }));
+          if (!narrow || val) svg.appendChild(T(ix + g * iw / J + iw / J / 2, iy + j * (rowH + 4) + 16, val ? 'validate' : 'fit', { 'text-anchor': 'middle', fill: 'var(--bg)', 'font-size': 12 }));
+        }
+      }
+      const ly = iy + J * (rowH + 4) + 8;
+      role(svg, 'learner', { x: pad + 24, y: ly + 30, size: narrow ? 28 : 34, state: 'highlight' });
+      const cands = narrow ? 4 : 6;
+      for (let c = 0; c < cands; c++) svg.appendChild(T(pad + 60 + c * (narrow ? 44 : 52), ly + 30, 'ϑ' + (c + 1), { fill: 'var(--muted)', 'font-size': 13 }));
+      svg.appendChild(T(pad + 60, ly + 50, narrow ? 'every candidate ϑ runs all ' + J + ' rows' : 'every candidate ϑ is fitted/validated on all ' + J + ' rows by the ' + wd.learner, { fill: 'var(--muted)', 'font-size': 12 }));
+    }, { height: 300, label: 'two nested resampling loops' });
+  }
+
+  /* Q-FIG 4: simulated-annealing acceptance probability exp(-Δ/T) for three temperatures */
+  function qfSAAccept(el) {
+    // A = T 0.5, B = T 2, C = T 0.2 (letters deliberately not in temperature order)
+    const curves = [['A', 0.5, 'var(--c1)'], ['B', 2, 'var(--c2)'], ['C', 0.2, 'var(--c4)']];
+    return qfig(el, (svg, W, H) => {
+      const narrow = W < 520, pl = 40, pr = 16, pt = 16, pb = 38, dmax = 2;
+      const sx = SG.scale([0, dmax], [pl, W - pr]), sy = SG.scale([0, 1], [H - pb, pt]);
+      svg.appendChild(R(pl, pt, W - pr - pl, H - pb - pt, { fill: 'none', stroke: 'var(--grid)' }));
+      [0, 0.25, 0.5, 0.75, 1].forEach(v => { svg.appendChild(L(pl, sy(v), W - pr, sy(v))); svg.appendChild(T(pl - 6, sy(v) + 4, SG.fmt(v), { 'text-anchor': 'end', fill: 'var(--muted)' })); });
+      (narrow ? [0, 1, 2] : [0, 0.5, 1, 1.5, 2]).forEach(v => svg.appendChild(T(sx(v), H - pb + 16, SG.fmt(v), { 'text-anchor': 'middle', fill: 'var(--muted)' })));
+      curves.forEach(c => {
+        let d = '';
+        for (let i = 0; i <= 80; i++) { const x = dmax * i / 80; d += (i ? 'L' : 'M') + sx(x).toFixed(1) + ',' + sy(Math.exp(-x / c[1])).toFixed(1); }
+        svg.appendChild(SG.svg('path', { d, fill: 'none', stroke: c[2], 'stroke-width': 2.5 }));
+        const lx = c[1] === 0.2 ? 0.35 : 1.2, ly = Math.exp(-lx / c[1]);
+        svg.appendChild(C(sx(lx), sy(ly), 4, { fill: c[2] }));
+        svg.appendChild(T(sx(lx) + 7, sy(ly) - 7, c[0], { 'font-weight': 'bold', 'font-size': 14, fill: c[2] }));
+      });
+      svg.appendChild(T((pl + W - pr) / 2, H - 6, narrow ? 'Δ = c(new) − c(old) > 0' : 'Δ = c(new) − c(old) (how much worse the proposal is) · y: acceptance probability', { 'text-anchor': 'middle', fill: 'var(--muted)' }));
+    }, { height: 280, label: 'three acceptance-probability curves' });
+  }
+
+  /* Q-FIG 5: 40 sampled cost values on a log10 axis + per-decade counts */
+  function qfLogSamples(el) {
+    const r = SG.rng(31), vals = [];
+    for (let i = 0; i < 40; i++) vals.push(Math.exp(Math.log(1e-5) + r() * (Math.log(1e5) - Math.log(1e-5))));
+    const counts = new Array(10).fill(0);
+    vals.forEach(v => { counts[Math.min(9, Math.max(0, Math.floor(Math.log10(v)) + 5))]++; });
+    return qfig(el, (svg, W, H) => {
+      const narrow = W < 520, pl = 26, pr = 16;
+      const sx = SG.scale([-5, 5], [pl, W - pr]);
+      svg.appendChild(T(pl, 16, '40 sampled values of cost ∈ [1e-5, 1e5], drawn on a log10 axis', { 'font-weight': 'bold', 'font-size': narrow ? 12 : 13 }));
+      const ay = 70;
+      svg.appendChild(L(pl, ay, W - pr, ay, { stroke: 'var(--muted)' }));
+      for (let e = -5; e <= 5; e++) { const x = sx(e); svg.appendChild(L(x, ay - 4, x, ay + 4, { stroke: 'var(--muted)' })); if (!narrow || e % 2 !== 0) svg.appendChild(T(x, ay + 18, sci(Math.pow(10, e)), { 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 11 })); }
+      const jr = SG.rng(5);
+      vals.forEach(v => svg.appendChild(C(sx(Math.log10(v)), ay - 10 - jr() * 22, 3.5, { fill: 'var(--c2)', opacity: 0.8 })));
+      // per-decade bars
+      const by = 110, bh = H - by - 40, cmax = Math.max(...counts), bw = (W - pl - pr) / 10;
+      svg.appendChild(T(pl, by - 4, 'values per decade', { fill: 'var(--muted)', 'font-size': 12 }));
+      counts.forEach((c, i) => {
+        const h = bh * c / Math.max(cmax, 1);
+        svg.appendChild(R(pl + i * bw + 3, by + 14 + bh - h, bw - 6, h, { fill: 'var(--c3)', rx: 2 }));
+        svg.appendChild(T(pl + i * bw + bw / 2, by + 10 + bh - h, String(c), { 'text-anchor': 'middle', 'font-size': 12 }));
+      });
+      svg.appendChild(L(pl, by + 14 + bh, W - pr, by + 14 + bh, { stroke: 'var(--muted)' }));
+      svg.appendChild(T(pl, H - 6, narrow ? 'bars: 1e-5–1e-4 … 1e4–1e5' : 'bars from left to right: decades 1e-5–1e-4, …, 1e4–1e5', { fill: 'var(--muted)', 'font-size': 12 }));
+    }, { height: 280, label: 'sampled values on a logarithmic axis' });
+  }
+
   /* ================================ MODULE ================================ */
   SG.registerModule({
     id: 'hpo-intro',
@@ -869,7 +1031,7 @@ search_space %>% as_tibble` }]
         id: 'custom-space',
         title: 'Customizing the search space: scale, trafo, logscale, depends, to_tune()',
         tldr: 'Search spaces can be log-scaled (trafo, logscale = TRUE), conditional (depends), or marked inside the learner with to_tune().',
-        check: { type: 'mc', q: 'With p_dbl(-1, 1, trafo = function(x) 10^x), which values does the learner actually receive?', options: ['−1 to 1', '0.1 to 10', '1 to 10', '0 to 1'], answer: 1, explain: 'The tuner searches −1..1 and the trafo maps it to 10^−1..10^1 = 0.1..10.' },
+        check: { type: 'mc', code: 'search_space_trafo = ps(\n  C = p_dbl(lower = -1, upper = 1, trafo = function(x) 10^x)\n)\ngenerate_design_grid(search_space_trafo, 3L)$transpose()', q: 'With p_dbl(-1, 1, trafo = function(x) 10^x), which values does the learner actually receive?', options: ['−1 to 1', '0.1 to 10', '1 to 10', '0 to 1'], answer: 1, explain: 'The tuner searches −1..1 and the trafo maps it to 10^−1..10^1 = 0.1..10.' },
         html: `<p><b>Regular scale by default.</b> A grid-like approach splits numeric parameters into equidistant values; factor levels stay untouched:</p>
 <div class="formula" data-label="Regular scale, resolution 3" data-tex="C \\in \\{0.10,\\ 5.05,\\ 10.00\\} \\times \\{\\texttt{polydot}, \\texttt{rbfdot}\\} \\;\\Rightarrow\\; 3 \\cdot 2 = 6 \\text{ rows}">C = p_dbl(0.1, 10), kernel = p_fct(c("polydot","rbfdot")), resolution 3 → C ∈ {0.10, 5.05, 10.00} × 2 kernels = 6 rows</div>
 <p><b>Log scale via trafo.</b> Often 0.1 vs 1 has a similar effect as 1 vs 10 → search on a log scale: <code>C = p_dbl(lower = -1, upper = 1, trafo = function(x) 10^x)</code>.</p>
@@ -923,7 +1085,7 @@ generate_design_grid(lrn.svm$param_set$search_space(), 3)   # degree 1, 2, 3` }]
         id: 'terminators',
         title: 'Terminators: when to stop tuning',
         tldr: 'Terminators decide when tuning stops, e.g. after a number of evaluations, a run time, a performance target or stagnation.',
-        check: { type: 'tf', q: 'Grid search with trm("evals", n_evals = 1000) on a 49-point grid evaluates 1000 configurations.', answer: false, explain: 'Grid search stops once the grid is exhausted, even if the terminator would allow more evaluations.' },
+        check: { type: 'tf', code: 'search_space = ps(cp = p_dbl(0.001, 0.5), minsplit = p_int(1, 10))\ninstance = ti(task, lrn("classif.rpart"), rsmp("cv", folds = 5L), msr("classif.ce"),\n  search_space = search_space, terminator = trm("evals", n_evals = 1000))\ntnr("grid_search", resolution = 7L)$optimize(instance)', q: 'Grid search with trm("evals", n_evals = 1000) on a 49-point grid evaluates 1000 configurations.', answer: false, explain: 'Grid search stops once the grid is exhausted, even if the terminator would allow more evaluations.' },
         html: `<p><code>trm()</code> (from <b>bbotk</b>) constructs the termination criterion:</p>
 <table><tr><th>call</th><th>stops …</th></tr>
 <tr><td><code>trm("evals", n_evals = 10)</code></td><td>after a fixed number of evaluations (configurations)</td></tr>
@@ -1128,7 +1290,7 @@ instance_grid$result_y                    # 0.2955378` }]
         id: 'random-search',
         title: 'Random search',
         tldr: 'Random search samples configurations uniformly; it is a baseline that beats grid search when only a few hyperparameters matter.',
-        check: { type: 'tf', q: 'With the same budget, random search tries more distinct values of each single hyperparameter than grid search.', answer: true, explain: 'With k² evaluations a grid uses only k values per parameter, random search up to k² distinct values.' },
+        check: { type: 'tf', figure: qfGridRandom, figureCaption: 'Same budget of 16 evaluations: Panel A random search, Panel B a 4 × 4 grid. Ticks under each panel = values of the x-axis hyperparameter.', q: 'With the same budget, random search tries more distinct values of each single hyperparameter than grid search.', answer: true, explain: 'With k² evaluations a grid uses only k values per parameter, random search up to k² distinct values.' },
         html: `<ul><li>Completely random search procedure [Bergstra &amp; Bengio 2012] exploring the entire search space.</li>
 <li>Serves as a <b>baseline</b>.</li>
 <li>Easy to use — needs only little information about the search space.</li>
@@ -1478,7 +1640,181 @@ at_learners <- c(learners, at_random_search, at_cmaes)
       { type: 'multi', q: 'Tutorial 07 Ex. 1: which preprocessing steps were needed for classif.svm on penguins?', options: ['po("imputemedian")', 'po("imputemode")', 'po("encode")', 'po("scale") is mandatory', 'po("pca")'], answer: [0, 1, 2], explain: 'SVM cannot handle NAs (impute) or factors (one-hot encode).' },
       { type: 'mc', q: 'Simulated annealing at high temperature mainly does …', options: ['exploitation', 'exploration', 'gradient descent', 'grid enumeration'], answer: 1, explain: 'Heating: particles move faster/further → exploration; cooling → exploitation.' },
       { type: 'tf', q: 'CMA-ES adapts the covariance matrix Σ of its Gaussian mutation distribution in each iteration.', answer: true, explain: 'That is the "covariance matrix adaptation" — it learns the landscape\'s scaling and correlations.' },
-      { type: 'mc', q: 'What does <code>trm("none")</code> imply?', options: ['Tuning never starts', 'No termination criterion — only sensible if the number of HPO experiments is fixed (e.g. full grid)', 'Stops after one evaluation', 'Stops on stagnation'], answer: 1, explain: 'Slide: should only be used if the number of HPO experiments is fixed.', lens: { food: 'No closing time — fine only if exactly 12 batches are planned.', football: 'No deadline — fine only if the chart has a fixed number of plays.', moto: 'No chequered flag — fine only if the plan has a fixed number of setups.' } }
+      { type: 'mc', q: 'What does <code>trm("none")</code> imply?', options: ['Tuning never starts', 'No termination criterion — only sensible if the number of HPO experiments is fixed (e.g. full grid)', 'Stops after one evaluation', 'Stops on stagnation'], answer: 1, explain: 'Slide: should only be used if the number of HPO experiments is fixed.', lens: { food: 'No closing time — fine only if exactly 12 batches are planned.', football: 'No deadline — fine only if the chart has a fixed number of plays.', moto: 'No chequered flag — fine only if the plan has a fixed number of setups.' } },
+      /* ---------- v7 visual questions: R code, figures, slide recreations ---------- */
+      {
+        type: 'num',
+        code: `search_space = ps(
+  cp       = p_dbl(lower = 0.001, upper = 0.5),
+  minsplit = p_int(lower = 1, upper = 10)
+)
+instance = ti(
+  task = task, learner = lrn("classif.rpart"),
+  resampling = rsmp("cv", folds = 5L), measure = msr("classif.ce"),
+  search_space = search_space,
+  terminator = trm("evals", n_evals = 100)
+)
+tnr("grid_search", resolution = 12L)$optimize(instance)`,
+        q: 'How many configurations does this tuning run evaluate before it stops? (count)',
+        answer: 100, tolerance: 0,
+        explain: 'The grid has 12 cp values × min(12, 10) = 10 distinct minsplit integers = <b>120</b> points. That is more than n_evals = 100, so this time the <em>terminator</em> stops the run after 100 evaluations (the grid is evaluated in random order, so 20 random grid points are never tried). Compare the slide: resolution 7 → 49 points < 50 (grid exhausted first); resolution 15 → 150 points < 250. Each evaluation is itself a 5-fold CV, i.e. 500 model fits.',
+        lens: { food: '120 planned test bakes, but the kitchen closes after 100 — the last 20 cards stay in the box.', football: '120 plays on the call sheet, but the clock allows only 100 snaps.', moto: '120 setups on the plan sheet, but the session ends after 100 runs.' }
+      },
+      {
+        type: 'mc',
+        code: `search_space = ps(
+  gamma = p_dbl(lower = -2, upper = 2, trafo = function(x) 2^x)
+)
+generate_design_grid(search_space, 5L)`,
+        output: `<Design> with 5 rows:
+   gamma
+1:    -2
+2:    -1
+3:     0
+4:     1
+5:     2`,
+        q: 'Which gamma values does the learner actually receive when these 5 design points are evaluated?',
+        options: ['-2, -1, 0, 1, 2', '0.01, 0.1, 1, 10, 100', '0.25, 0.5, 1, 2, 4', '0.14, 0.37, 1, 2.72, 7.39'],
+        answer: 2,
+        explain: 'The design prints values <em>before</em> the transformation (as on the slide with 10^x). The trafo 2^x maps −2, −1, 0, 1, 2 to 0.25, 0.5, 1, 2, 4 — that is what the learner gets (reveal it with <code>$transpose()</code>). 0.01…100 would be 10^x, 0.14…7.39 would be exp(x).'
+      },
+      {
+        type: 'mc',
+        code: `learner = lrn("classif.rpart",
+  cp       = to_tune(1e-3, 0.5, logscale = TRUE),
+  minsplit = to_tune(1, 10)
+)
+learner$param_set$search_space()`,
+        output: `<ParamSet(2)>
+         id    class     lower      upper nlevels
+     <char>   <char>     <num>      <num>   <num>
+1:       cp ParamDbl -6.907755 -0.6931472     Inf
+2: minsplit ParamInt  1.000000 10.0000000      10
+Trafo is set.`,
+        q: 'Why does the search space show negative bounds (≈ −6.91 and −0.69) for cp?',
+        options: ['to_tune() rejects cp values below 1 and flips their sign', 'rpart stores cp internally as a negative penalty', 'The bounds are log10(cp), and the learner receives 10^x', 'With logscale = TRUE the tuner searches log(cp) uniformly between log(0.001) and log(0.5); the trafo exp() converts back before rpart sees cp'],
+        answer: 3,
+        explain: 'logscale = TRUE uses the natural log: log(0.001) ≈ −6.91 and log(0.5) ≈ −0.69. The tuner works on that scale, and the automatically added trafo exp() (hence "Trafo is set.") turns every sample back into a cp in [0.001, 0.5]. to_tune() inside lrn() is the short form of passing ps(cp = p_dbl(1e-3, 0.5, logscale = TRUE), minsplit = p_int(1, 10)) to ti().'
+      },
+      {
+        type: 'num',
+        code: `search_space = ps(cp = p_dbl(0.001, 0.5), minsplit = p_int(1, 10))
+
+auto.rpart = auto_tuner(
+  learner      = lrn("classif.rpart", id = "auto rpart"),
+  resampling   = rsmp("cv", folds = 3L),
+  measure      = msr("classif.ce"),
+  search_space = search_space,
+  terminator   = trm("evals", n_evals = 50),
+  tuner        = tnr("grid_search", resolution = 7L)
+)
+rr = resample(task, auto.rpart, rsmp("cv", folds = 5L), store_models = TRUE)`,
+        q: 'How many times is rpart trained in total by <code>resample()</code> here (all inner fits plus one refit per outer fold)? (count)',
+        answer: 740, tolerance: 0,
+        explain: 'Trap: the grid has only 7 × 7 = 49 points (< n_evals = 50), so each tuning run evaluates 49 configurations. Per outer fold: 49 configurations × 3 inner folds + 1 refit of ϑ* on the whole outer-train part = 148. Five outer folds: 5 × 148 = <b>740</b> fits.',
+        lens: { food: 'Five guest dinners; before each, 49 recipes × 3 test tastings plus one final bake of the winner.', football: 'Five games; before each, 49 schemes × 3 scrimmages plus one final install of the winner.', moto: 'Five races; before each, 49 setups × 3 practice sessions plus one final build of the winning setup.' }
+      },
+      {
+        type: 'mc',
+        code: `tnr("grid_search", resolution = 7L)$optimize(instance)
+as.data.table(instance$archive)[, .(cp, minsplit, classif.ce)]`,
+        output: `          cp minsplit classif.ce
+       <num>    <int>      <num>
+1: 0.2505000        7  0.3912574
+2: 0.0010000        2  0.2848381
+3: 0.0841667        4  0.3357310
+4: 0.0010000        9  0.2967742
+5: 0.1673333        1  0.3912574
+6: 0.0841667       10  0.3357310`,
+        q: 'Suppose these six rows were the whole archive. What do <code>instance$result_y</code> and <code>instance$result_learner_param_vals</code> report?',
+        options: ['classif.ce ≈ 0.28 with cp = 0.001, minsplit = 2 (row 2)', 'classif.ce ≈ 0.39 with cp ≈ 0.25, minsplit = 7 (row 1, the first evaluation)', 'classif.ce ≈ 0.3 with cp = 0.001, minsplit = 9 (row 4, the latest cp = 0.001 row)', 'The mean classif.ce of all six rows (≈ 0.34) with the averaged hyperparameters'],
+        answer: 0,
+        explain: 'classif.ce is minimized, so the result is the archive row with the lowest score: row 2 (cp = 0.001, minsplit = 2, ce 0.2848381 — exactly the slide\'s grid-search result). <code>$archive</code> logs every evaluation; <code>$result…</code> only reports the best one (result_learner_param_vals additionally lists the fixed xval = 0). Remember: this selected minimum is optimistic.'
+      },
+      {
+        type: 'multi',
+        figure: qfGridRandom,
+        figureCaption: 'Same budget (16 evaluations) and same loss landscape; only the x-axis hyperparameter really matters.',
+        q: 'Select ALL statements that match the picture.',
+        options: ['Panel A was produced by tnr("random_search")', 'Panel B corresponds to tnr("grid_search", resolution = 4)', 'Panel B tests 16 distinct values of the important x-axis hyperparameter', 'Panel A tests 16 distinct values of the important x-axis hyperparameter', 'Re-running Panel B\'s tuner with another seed would move its points'],
+        answer: [0, 1, 3],
+        explain: 'A is an irregular uniform scatter (random search): its 16 ticks on the strip are 16 different x-values. B is a 4 × 4 lattice (grid search, resolution 4): only 4 distinct x-values, each re-tested with 4 irrelevant y-values. A grid is deterministic — another seed only changes the evaluation order, not the points. This is the Bergstra &amp; Bengio argument for random search when few hyperparameters matter.',
+        lens: { food: 'Panel B bakes 4 oven temperatures four times each at different rack heights; Panel A tries 16 temperatures.', football: 'Panel B scouts only 4 blitz rates (each with 4 jersey colors); Panel A tests 16 blitz rates.', moto: 'Panel B tries 4 preload settings with 4 mirror angles each; Panel A tries 16 preloads.' }
+      },
+      {
+        type: 'mc',
+        figure: qfArchive,
+        figureCaption: 'Each dot is one row of instance$archive (rpart on the vehicle task, measure classif.ce). Four rows are labelled.',
+        q: 'Which labelled configuration does <code>instance$result_learner_param_vals</code> return?',
+        options: ['A (cp = 0.25, minsplit = 7)', 'B (cp = 0.0015, minsplit = 2)', 'C (cp = 0.0047, minsplit = 4)', 'D (cp = 0.05, minsplit = 9)'],
+        answer: 2,
+        explain: 'classif.ce is to be minimized, so the result is the lowest dot in the whole archive: C (ce ≈ 0.28). Being far left (small cp) is a good sign on this task, but B is higher (≈ 0.31), so "smallest cp" is not the rule — the lowest measured score is. The best-looking point is also the most optimistic one (winner\'s curse).'
+      },
+      {
+        type: 'mc',
+        figure: qfNested,
+        figureCaption: 'Two nested resampling loops, one iteration of the upper loop shown.',
+        q: 'Which part of the diagram selects the hyperparameter configuration ϑ* that is then refit and evaluated?',
+        options: ['Loop ①: ϑ* is the configuration with the best score on the grey test fold', 'Both loops vote and the average ϑ is used', 'Neither: ϑ* is the configuration with the lowest training error on all data', 'Loop ②: it resamples only the training part of the current ① iteration and picks the ϑ with the best mean validation score'],
+        answer: 3,
+        explain: 'Loop ② is the <b>inner</b> loop (inside the outer-train part): every candidate ϑ is fitted/validated on all inner folds and ϑ* is the best mean. ϑ* is refit on the whole outer-train part, and only then does Loop ① (the <b>outer</b> loop) score it on its test fold. If the outer test fold chose ϑ*, the reported score would be optimistic again. In mlr3: the AutoTuner\'s resampling = ②, resample()/benchmark() = ①.',
+        lens: { food: 'Test-kitchen tastings choose the recipe; the blind guest tasting only grades it.', football: 'Scrimmages pick the scheme; regular-season games only grade it.', moto: 'Practice sessions pick the setup; the race only times it.' }
+      },
+      {
+        type: 'mc',
+        figure: qfSAAccept,
+        figureCaption: 'Simulated annealing: probability of accepting a worse proposal, exp(−Δ/T), for three temperatures T ∈ {0.2, 0.5, 2}.',
+        q: 'Which curve belongs to the hottest temperature, T = 2?',
+        options: ['Curve A', 'Curve B', 'Curve C', 'None — T does not change the acceptance probability'],
+        answer: 1,
+        explain: 'A larger T makes −Δ/T closer to 0, so exp(−Δ/T) stays high: the flattest, highest curve is the hottest one (B). At Δ = 1: T = 2 → e^(−0.5) ≈ 0.61, T = 0.5 → e^(−2) ≈ 0.14, T = 0.2 → e^(−5) ≈ 0.0067 (2 significant digits). Hot = exploration (worse moves often accepted), cold = exploitation; GenSA lowers T over time.',
+        lens: { food: 'A relaxed morning chef still keeps a slightly worse batch; by dinner service only improvements make it.', football: 'Early in camp the coach lets a worse scheme get reps; by the playoffs only proven improvements are called.', moto: 'On Friday practice a slower setup still gets laps; on race day only faster changes survive.' }
+      },
+      {
+        type: 'tf',
+        figure: qfLogSamples,
+        figureCaption: 'Where 40 sampled values of cost landed (top) and how many fell into each order of magnitude (bottom).',
+        q: 'These 40 values were sampled by random search from <code>p_dbl(1e-5, 1e5)</code> on the regular (linear) scale.',
+        answer: false,
+        explain: 'On a linear scale about 90% of the values would fall into the top decade 1e4–1e5 (that decade is 90% of the interval length), and values below 1 would practically never appear. Here every decade gets roughly the same share (≈ 10%), which is the signature of <code>p_dbl(1e-5, 1e5, logscale = TRUE)</code> (or a trafo like 10^x on [−5, 5]), as in Tutorial 07 Ex. 2(d).'
+      },
+      {
+        type: 'mc',
+        slide: {
+          ref: 'MDA_08 p. 32',
+          title: 'AutoTuner (3/4): benchmark on the vehicle task',
+          html: '<p>The performance of the AutoTuner is likely more realistic.</p>' +
+            '<p><code>bmr3 = benchmark(benchmark_grid(task, list(lrn.rpart, lrn.svm, lrn.rpart.tuned, auto.rpart), rsmp.cv))</code></p>' +
+            '<table><thead><tr><th>learner_id</th><th>iters</th><th>classif.ce</th></tr></thead><tbody>' +
+            '<tr><td>classif.rpart</td><td>5</td><td>0.34</td></tr>' +
+            '<tr><td>classif.svm</td><td>5</td><td>0.23</td></tr>' +
+            '<tr><td>tuned classif.rpart</td><td>5</td><td>0.28</td></tr>' +
+            '<tr><td>auto rpart.tuned</td><td>5</td><td>0.3</td></tr></tbody></table>' +
+            '<ul><li><i>tuned classif.rpart</i>: ϑ* = instance$result_learner_param_vals, found by tuning on the same 5 CV folds, then benchmarked on them.</li>' +
+            '<li><i>auto rpart.tuned</i>: AutoTuner with inner 3-fold CV, grid resolution 7, n_evals = 50.</li></ul>'
+        },
+        q: 'Which number should you report as the expected error of a tuned decision tree on new vehicle data, and why?',
+        options: ['0.28 — tuning found the best configuration, so its score is the true error', '0.3 — the AutoTuner tunes inside each outer training set (nested resampling), so the outer test folds never influenced the choice of ϑ', '0.23 — the SVM\'s score is the best achievable for any tuned learner', '0.34 — only untuned defaults give an honest estimate'],
+        answer: 1,
+        explain: 'The 0.28 learner had its configuration chosen on the very folds it is then tested on ("same data for tuning and testing" — slide p. 26), so it is optimistically biased. The AutoTuner repeats tuning inside every outer fold, so 0.3 is the realistic (nested) estimate. It is still better than the default rpart (0.34) but behind the SVM (0.23).',
+        lens: { food: 'Don\'t quote the rating from the tasters who picked the recipe; quote the blind guests.', football: 'Don\'t grade the scheme on the film you used to design it; grade it on new games.', moto: 'Don\'t quote the lucky qualifying lap from the session you set the bike up in; quote the race pace.' }
+      },
+      {
+        type: 'multi',
+        slide: {
+          ref: 'Tutorial 07',
+          title: 'Exercise 2 (d): AutoTuner for the SVM on tsk("moneyball")',
+          html: '<p>Define an AutoTuner with the SVM learner (the <code>ppl("robustify")</code> GraphLearner from (b)), optimizing its <b>cost</b> and <b>gamma</b> parameters.</p>' +
+            '<ul><li>Both parameters in the range 10<sup>−5</sup> to 10<sup>5</sup> with a log-transformation.</li>' +
+            '<li>Inner resampling: <b>holdout</b>.</li><li>Measure: <b>root mean squared error</b>.</li>' +
+            '<li>Tuner: <b>CMA-ES</b>; terminate after <b>100 evaluations</b>.</li></ul>' +
+            '<p>Hint: look up the learner\'s <code>$param_set</code> for the exact parameter names. Is there a compact way to apply the log-transformation while defining the parameters, without a trafo?</p>'
+        },
+        q: 'Select ALL building blocks that the solution of this exercise uses.',
+        options: ['rsmp("holdout") as the AutoTuner\'s resampling', 'rsmp("cv", folds = 3) as the AutoTuner\'s resampling', 'msr("regr.rmse")', 'msr("regr.mse") (the default measure of the benchmark in (c))', 'tnr("cmaes") with trm("evals", n_evals = 100)', 'tnr("grid_search", resolution = 100)', 'regr.svm.cost = p_dbl(1e-5, 1e5, logscale = TRUE) and the same for regr.svm.gamma'],
+        answer: [0, 2, 4, 6],
+        explain: 'Solution: <code>search_space = ps(regr.svm.cost = p_dbl(1e-5, 1e5, logscale = TRUE), regr.svm.gamma = p_dbl(1e-5, 1e5, logscale = TRUE))</code>, <code>rsmp("holdout")</code>, <code>msr("regr.rmse")</code>, <code>tnr("cmaes")</code>, <code>trm("evals", n_evals = 100)</code>, passed to <code>AutoTuner$new(…)</code>. logscale = TRUE is the compact log-transformation; the <code>regr.svm.</code> prefix is needed because the SVM sits inside a GraphLearner. regr.mse was only the default of the plain benchmark.'
+      }
     ],
     glossary: [
       { term: 'Hyperparameter', def: 'Setting of the learning algorithm fixed before training (e.g. cp, minsplit, cost, gamma).' },

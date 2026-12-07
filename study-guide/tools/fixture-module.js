@@ -5,7 +5,42 @@
     { type: 'multi', q: 'Select ALL resampling strategies.', options: ['cv', 'holdout', 'ranger', 'bootstrap'], answer: [0, 1, 3], explain: 'ranger is a learner.' },
     { type: 'tf', q: 'Accuracy = 1 − classification error.', answer: true, explain: 'By definition.' },
     { type: 'num', q: 'Gini of (0.5, 0.5)? (2 decimals)', answer: 0.5, tolerance: 0.01, explain: '1 − 0.25 − 0.25 = 0.5' },
-    { type: 'order', q: 'Order the mlr3 workflow.', items: ['tsk()', 'lrn()', '$train()', '$predict()'], explain: 'Task, learner, train, predict.' }
+    { type: 'order', q: 'Order the mlr3 workflow.', items: ['tsk()', 'lrn()', '$train()', '$predict()'], explain: 'Task, learner, train, predict.' },
+    // ---- v7 visual quiz demos (code + output, figure, slide) ----
+    { type: 'mc', q: 'What does the last line print?',
+      code: 'library(mlr3)\ntask = tsk("penguins")\nsplit = partition(task, ratio = 0.8)\n# 344 rows in total\nlength(split$test)  # <- this line',
+      output: '[1] 69',
+      options: ['275', '69', '344', '0.8'], answer: 1, explain: '20 % of 344 rows go to the test set: 344 × 0.2 ≈ 69 (partition rounds per class).' },
+    { type: 'num', q: 'The figure shows the per-fold accuracy of a 4-fold CV. What does <code>rr$aggregate()</code> report? (2 decimals)',
+      figure(el, SG) {
+        const acc = [0.9, 0.8, 0.85, 0.75];
+        const lab = { food: 'tasting round', football: 'game', moto: 'lap', plain: 'fold' };
+        const f = SG.fig(el, (s, W, H) => {
+          const m = { l: 40, r: 10, t: 14, b: 28 }, iw = W - m.l - m.r, ih = H - m.t - m.b, word = lab[SG.lens()] || 'fold';
+          if (window.d3) {
+            const d3 = window.d3, g = d3.select(s).append('g').attr('transform', `translate(${m.l},${m.t})`);
+            const x = d3.scaleBand().domain(acc.map((_, i) => word + ' ' + (i + 1))).range([0, iw]).padding(0.3), y = d3.scaleLinear().domain([0, 1]).range([ih, 0]);
+            g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x)).attr('font-size', 12);
+            g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(SG.fmt)).attr('font-size', 12);
+            g.selectAll('rect').data(acc).join('rect').attr('x', (_, i) => x(word + ' ' + (i + 1))).attr('width', x.bandwidth()).attr('y', d => y(d)).attr('height', d => ih - y(d)).attr('fill', SG.color(1));
+          } else {
+            const bw = iw / acc.length;
+            acc.forEach((a, i) => {
+              s.appendChild(SG.svg('rect', { x: m.l + i * bw + bw * 0.15, y: m.t + ih * (1 - a), width: bw * 0.7, height: ih * a, fill: SG.color(1) }));
+              s.appendChild(SG.svg('text', { x: m.l + i * bw + bw / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink)' }, word + ' ' + (i + 1)));
+            });
+          }
+        }, { height: 200 });
+        el.dataset.lensAtMount = SG.lens();
+        return () => f.destroy();
+      },
+      figureCaption: 'Accuracy per fold of a 4-fold cross-validation (bars).',
+      answer: 0.83, tolerance: 0.01, explain: 'Mean of the fold scores: (0.9 + 0.8 + 0.85 + 0.75) / 4 = 0.825 ≈ 0.83.' },
+    { type: 'tf', q: 'On this slide, a model with TP = 40 and FN = 10 has a TPR of 0.8.',
+      slide: { ref: 'MDA_05 p. 14', title: 'True positive rate (sensitivity)',
+        html: '<ul><li>share of actual positives that are predicted positive</li><li>also called <em>recall</em></li></ul><div class="formula" data-tex="\\mathrm{TPR} = \\frac{TP}{TP + FN}">TPR = TP / (TP + FN)</div>' +
+          '<svg viewBox="0 0 200 40" width="200" height="40" aria-hidden="true"><rect x="0" y="8" width="160" height="24" fill="var(--c2)"/><rect x="160" y="8" width="40" height="24" fill="var(--c4)"/></svg>' },
+      answer: true, explain: '40 / (40 + 10) = 0.8.' }
   ];
   SG.registerModule({
     id: 'fixture', order: 0, title: 'Fixture Module', short: 'Fixture', lecture: 'TEST_00 · Tutorial 0',
@@ -26,7 +61,8 @@
             } },
           { title: 'Broken viz', caption: 'Should show an error box.', mount() { throw new Error('intentional fixture failure'); } }
         ] },
-      { id: 'second', title: 'Second section', html: '<p>Only html.</p>', food: '<p>Food 2</p>', football: '<p>Football 2</p>', keyPoints: ['k'] },
+      { id: 'second', title: 'Second section', html: '<p>Only html.</p>', food: '<p>Food 2</p>', football: '<p>Football 2</p>', keyPoints: ['k'],
+        check: { type: 'mc', q: 'Which learner does this code build?', code: 'learner = lrn("classif.rpart", cp = 0.01)\nlearner$id', output: '[1] "classif.rpart"', options: ['A decision tree', 'k-NN', 'A random forest'], answer: 0, explain: 'rpart = recursive partitioning, a CART tree.' } },
       { id: 'sparse', title: 'Sparse section (missing optional fields)', html: '<p>No analogies, no arrays.</p>' }
     ],
     pitfalls: ['Exam trap: confusing Gini and entropy.', 'Exam trap: forgetting to set a seed.'],
