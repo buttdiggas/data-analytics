@@ -173,7 +173,7 @@
   --formula-bg: light-dark(#fbf9f4, #2b251f);
   --formula-edge: var(--c1);
 }
-:root[data-skin=gdr] .formula-card { border-color: var(--win-border); border-left-width: 6px; box-shadow: 3px 3px 0 light-dark(rgba(90, 72, 58, .14), rgba(0, 0, 0, .45));
+:root[data-skin=gdr] .formula-card { border-color: var(--win-border); box-shadow: 3px 3px 0 light-dark(rgba(90, 72, 58, .14), rgba(0, 0, 0, .45));
   background-image: linear-gradient(transparent 27px, light-dark(rgba(61, 106, 102, .10), rgba(127, 181, 174, .08)) 27px 28px); background-size: 100% 28px; }
 :root[data-skin=gdr] .formula-card .formula { background: none; border: 0; }
 :root[data-skin=gdr] .formula-label { font-family: var(--font-label); color: var(--c1); }
