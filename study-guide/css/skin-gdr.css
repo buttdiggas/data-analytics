@@ -1,6 +1,6 @@
 /* skin-gdr.css — "GDR retro": 1970s East German product design with a modern spin.
    Robotron beige/cream, orange, brown; mustard + teal secondary; Plattenbau facade in the header band;
-   circle-segment motifs; Righteous headings, Barlow text, Courier Prime typewriter labels; houseplants.
+   circle-segment motifs; Righteous headings, Fira Sans text, Courier Prime typewriter labels; houseplants.
    Every rule is scoped under :root[data-skin=gdr]. Day/night via light-dark() (follows data-theme / prefers-color-scheme). */
 
 :root[data-skin=gdr] {
@@ -35,8 +35,8 @@
   --turf-edge: light-dark(#aab98a, #4f6140);
   --turf-ink: light-dark(#45582a, #b9d39a);
 
-  --font-head: "Righteous", "Barlow", "Segoe UI", system-ui, sans-serif;
-  --font-text: "Barlow", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-head: "Righteous", "Fira Sans", "Segoe UI", system-ui, sans-serif;
+  --font-text: "Fira Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-label: "Courier Prime", "Courier New", ui-monospace, monospace;
   --radius: 10px;
 
@@ -178,8 +178,8 @@
 :root[data-skin=gdr] .formula-card .formula { background: none; border: 0; }
 :root[data-skin=gdr] .formula-label { font-family: var(--font-label); color: var(--c1); }
 
-/* v5: Barlow is narrow, so a shorter measure keeps lines near 70 characters */
-:root[data-skin=gdr] { --measure: 58ch; }
+/* Fira Sans: legible humanist text face; measure keeps lines near 70 characters */
+:root[data-skin=gdr] { --measure: 66ch; }
 
 /* quiz strikes: stamped tokens */
 :root[data-skin=gdr] .strike { border-radius: 4px; font-family: var(--font-label, inherit); box-shadow: 1px 1px 0 var(--win-border, var(--line)); }
