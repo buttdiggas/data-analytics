@@ -1271,7 +1271,7 @@
 <p>To train only on part of the data, pass <b>row ids</b>: <code>learner$train(task, row_ids = train_set)</code>. Two ways to create the split:</p>
 <ul><li>cheat sheet: <code>train_set = sample(task$nrow, 0.8 * task$nrow)</code>; <code>test_set = setdiff(seq_len(task$nrow), train_set)</code>;</li>
 <li><code>splits = partition(task, ratio = 0.67)</code> → <code>splits$train</code>, <code>splits$test</code>: a plain random split, default ratio 0.67.</li>
-<li>Stratification: current mlr3 stratifies only if the task has a <code>stratum</code> column role — older versions stratified by the target automatically.</li></ul>
+<li>Stratification: since mlr3 0.21 (incl. 1.x) <code>partition(task, ratio = 0.67)</code> has no <code>stratify</code> argument and stratifies only if the task has a <code>stratum</code> column role (e.g. <code>task$set_col_roles("Class", add_to = "stratum")</code>). Up to mlr3 0.20 the signature was <code>partition(task, ratio = 0.67, stratify = TRUE)</code>, i.e. it stratified by the target by default. Check <code>?partition</code> for your version.</li></ul>
 <div class="formula" data-label="partition(): split sizes" data-tex="|\\text{train}| \\approx \\text{ratio}\\cdot n = 0.67 \\cdot 846 \\approx 567, \\qquad |\\text{test}| = n - |\\text{train}|">|train| ≈ ratio · n = 0.67 · 846 ≈ 567, |test| = n − |train|</div>
 <div class="formula" data-label="rpart node loss (misclassified if predicting the majority class)" data-tex="\\text{loss} = n_{\\text{node}} - n_{\\text{majority}} = 846 - 218 = 628">loss = n_node − n_majority = 846 − 218 = 628</div>
 <p><b>Reading the trained rpart model</b> (vehicle data):</p>
@@ -1282,7 +1282,7 @@
         food: `<p><code>$train()</code> is the chef <b>practising</b> on the training tickets: the notebook (<code>$model</code>) is blank before and filled after. <code>row_ids</code> picks the practice tickets; the rest wait for the blind tasting.</p>`,
         football: `<p><code>$train()</code> is <b>training camp</b>: the game-plan folder (<code>$model</code>) is empty before and installed after. <code>row_ids = splits$train</code> is the film the staff may study; scrimmage tape stays locked away so the grade is honest.</p>`,
         moto: `<p><code>$train()</code> is the <b>dyno session</b>: no map before (<code>$model</code> = <code>NULL</code>), the map sits in the ECU after. <code>row_ids = splits$train</code> are the runs put on the dyno; <code>partition()</code> only draws run numbers and doesn't touch the logbook.</p>`,
-        keyPoints: ["partition(task, ratio = 0.67) returns list(train, test) row ids", "Stratifies only if the task has a stratum column role", "rpart print: node), split, n, loss, yval, (yprob); * = leaf"],
+        keyPoints: ["partition(task, ratio = 0.67) returns list(train, test) row ids", "mlr3 ≥ 0.21: no stratify argument; stratifies only via a stratum column role (≤ 0.20: stratify = TRUE by default)", "rpart print: node), split, n, loss, yval, (yprob); * = leaf"],
         code: [{ caption: 'Lecture + cheat sheet: training', src: 'lrn.rpart = lrn("classif.rpart")\nlrn.rpart$model          # NULL\nlrn.rpart$train(task = task)\nlrn.rpart$model\n#> n= 846\n#> 1) root 846 628 bus (0.2577 0.2506 0.2565 0.2352)\n#>   2) ELONGATEDNESS< 41.5 382 234 saab (...)\n#>     4) MAX.LENGTH_ASPECT_RATIO< 7.5 107 21 bus (...) *\n#>   ...\n\n# train on a subset only\ntrain_set = sample(task$nrow, 0.8 * task$nrow)\ntest_set  = setdiff(seq_len(task$nrow), train_set)\nlrn.rpart$train(task, row_ids = train_set)' }],
         viz: [{ title: 'Scene: partition() sends row_ids into train and test', caption: 'Re-run partition(): an unstratified random draw, so the class mix fluctuates.', mount: mountPartitionScene },
           { title: 'Train & predict, step by step', caption: 'A depth-1 Gini split is fit on TRAIN rows only, then predicts TEST rows.', mount: mountTrainPredict }]
@@ -1545,7 +1545,7 @@
       { type: 'num', q: 'Cheat-sheet split by hand. How many row ids end up in <code>test_set</code>?',
         code: 'task = tsk("sonar")     # task$nrow is 208\ntrain_set = sample(task$nrow, 0.75 * task$nrow)\ntest_set  = setdiff(seq_len(task$nrow), train_set)\nlength(test_set)',
         answer: 52, tolerance: 0,
-        explain: '<code>sample(208, 156)</code> draws 0.75 · 208 = 156 distinct row ids for training. <code>setdiff()</code> keeps the other 208 − 156 = 52 ids. Which ids land in each set is random; the sizes are fixed. Like <code>partition()</code>, this is a plain random split with no stratification.' },
+        explain: '<code>sample(208, 156)</code> draws 0.75 · 208 = 156 distinct row ids for training. <code>setdiff()</code> keeps the other 208 − 156 = 52 ids. Which ids land in each set is random; the sizes are fixed. Like <code>partition()</code> in current mlr3 (≥ 0.21, task without a stratum column role), this is a plain random split with no stratification.' },
       { type: 'mc', q: 'You run these lines one after another. Which line stops with an error?',
         code: 'task = tsk("sonar")                   # line 1\nlearner = lrn("classif.rpart")        # line 2\nlearner$model                         # line 3\npred = learner$predict(task)          # line 4\nlearner$train(task)                   # line 5',
         options: ['Line 3: an untrained learner has no $model field', 'Line 4: you cannot predict with a learner that has not been trained', 'Line 5: $train() needs row_ids', 'None: mlr3 trains automatically when you predict'], answer: 1,
@@ -1612,7 +1612,7 @@
       { term: 'classif.ce', def: 'Classification error = share of misclassified observations = 1 − accuracy.' },
       { term: 'Confusion matrix', def: 'Frequency table of (true, predicted) class pairs; diagonal = correct predictions.' },
       { term: 'row_ids', def: 'Identifiers of task rows used to train/predict on subsets: $train(task, row_ids).' },
-      { term: 'partition()', def: 'Helper creating a train/test split of a task\'s row ids (default ratio 0.67).' },
+      { term: 'partition()', def: 'Helper creating a train/test split of a task\'s row ids (default ratio 0.67). mlr3 ≥ 0.21: stratified only if the task has a stratum column role; up to 0.20 it had stratify = TRUE by default.' },
       { term: 'Featureless learner', def: 'Baseline learner ignoring features; regression: predicts the training mean of the target.' },
       { term: 'mlr3learners / mlr3extralearners', def: 'Core cherry-picked learners (CRAN) vs. all additional learners (GitHub).' },
       { term: 'Threshold', def: 'Cut-off on the positive class probability turning probabilities into responses; prediction$set_threshold().' }

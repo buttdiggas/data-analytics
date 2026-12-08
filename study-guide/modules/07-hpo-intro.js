@@ -1691,7 +1691,7 @@ learner$param_set$search_space()`,
 1:       cp ParamDbl -6.907755 -0.6931472     Inf
 2: minsplit ParamInt  1.000000 10.0000000      10
 Trafo is set.`,
-        q: 'Why does the search space show negative bounds (≈ −6.91 and −0.69) for cp?',
+        q: 'Why does the search space show negative bounds (≈ −6.91 and −0.69) for cp? (Print-out shortened: real paradox output also lists default/levels columns.)',
         options: ['to_tune() rejects cp values below 1 and flips their sign', 'rpart stores cp internally as a negative penalty', 'The bounds are log10(cp), and the learner receives 10^x', 'With logscale = TRUE the tuner searches log(cp) uniformly between log(0.001) and log(0.5); the trafo exp() converts back before rpart sees cp'],
         answer: 3,
         explain: 'logscale = TRUE uses the natural log: log(0.001) ≈ −6.91 and log(0.5) ≈ −0.69. The tuner works on that scale, and the automatically added trafo exp() (hence "Trafo is set.") turns every sample back into a cp in [0.001, 0.5]. to_tune() inside lrn() is the short form of passing ps(cp = p_dbl(1e-3, 0.5, logscale = TRUE), minsplit = p_int(1, 10)) to ti().'
@@ -1723,11 +1723,11 @@ as.data.table(instance$archive)[, .(cp, minsplit, classif.ce)]`,
 1: 0.2505000        7  0.3912574
 2: 0.0010000        2  0.2848381
 3: 0.0841667        4  0.3357310
-4: 0.0010000        9  0.2967742
+4: 0.0010000        8  0.2967742
 5: 0.1673333        1  0.3912574
 6: 0.0841667       10  0.3357310`,
         q: 'Suppose these six rows were the whole archive. What do <code>instance$result_y</code> and <code>instance$result_learner_param_vals</code> report?',
-        options: ['classif.ce ≈ 0.28 with cp = 0.001, minsplit = 2 (row 2)', 'classif.ce ≈ 0.39 with cp ≈ 0.25, minsplit = 7 (row 1, the first evaluation)', 'classif.ce ≈ 0.3 with cp = 0.001, minsplit = 9 (row 4, the latest cp = 0.001 row)', 'The mean classif.ce of all six rows (≈ 0.34) with the averaged hyperparameters'],
+        options: ['classif.ce ≈ 0.28 with cp = 0.001, minsplit = 2 (row 2)', 'classif.ce ≈ 0.39 with cp ≈ 0.25, minsplit = 7 (row 1, the first evaluation)', 'classif.ce ≈ 0.3 with cp = 0.001, minsplit = 8 (row 4, the latest cp = 0.001 row)', 'The mean classif.ce of all six rows (≈ 0.34) with the averaged hyperparameters'],
         answer: 0,
         explain: 'classif.ce is minimized, so the result is the archive row with the lowest score: row 2 (cp = 0.001, minsplit = 2, ce 0.2848381 — exactly the slide\'s grid-search result). <code>$archive</code> logs every evaluation; <code>$result…</code> only reports the best one (result_learner_param_vals additionally lists the fixed xval = 0). Remember: this selected minimum is optimistic.'
       },

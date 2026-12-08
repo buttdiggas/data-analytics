@@ -1211,7 +1211,7 @@ tnr("irace")$optimize(instance)`, answer: true, explain: 'Configurations are eva
         id: 'tutorial-ex1',
         title: 'Tutorial 08 · Exercise 1: Hyperband on bike_sharing',
         tldr: 'Hyperband needs a budget hyperparameter, here the subsample fraction tagged "budget", and scores are only comparable at the same budget.',
-        check: { type: 'tf', q: 'In the Hyperband archive below, the RMSE at frac = 1/27 can be directly compared with the RMSE at frac = 1.', code: `library(data.table)
+        check: { type: 'tf', q: 'In the Hyperband archive below (illustrative numbers), the RMSE at frac = 1/27 can be directly compared with the RMSE at frac = 1.', code: `library(data.table)
 as.data.table(instance$archive)[, .(subsample.frac, regr.rmse)]`, output: `   subsample.frac regr.rmse
 1:     0.03703704 151.88231
 2:     0.11111111 118.40217
@@ -1486,7 +1486,7 @@ instance = ti(task = tsk("sonar"), learner = learner,
 tnr("cmaes")$optimize(instance)`,
         answer: false,
         explain: 'tnr("cmaes") needs a purely real-valued search space; <code>kernel</code> is categorical. Fix the kernel (e.g. tune only cost and gamma, as in Tutorial 07) or use a tuner that handles categorical parameters: random search, irace or SMAC-style mbo. Slide recommendation: CMA-ES only if all parameters are real-valued and evaluations are cheap.' },
-      { type: 'mc', q: 'Tutorial 08, Exercise 1 (g). The output shows the best configuration. Which <code>cp</code> did the final rpart actually use?',
+      { type: 'mc', q: 'Tutorial 08, Exercise 1 (g). Suppose the output shows this best configuration (illustrative numbers). Which <code>cp</code> did the final rpart actually use?',
         code: `search_space = ps(
   subsample.frac = p_dbl(lower = 3^-3, upper = 1, tags = "budget"),
   regr.rpart.cp  = p_dbl(lower = 1e-4, upper = 1e-1, logscale = TRUE)
